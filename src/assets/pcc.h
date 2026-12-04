@@ -1,0 +1,64 @@
+#ifndef KELLOGG_ASSETS_PCC_H_
+#define KELLOGG_ASSETS_PCC_H_
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace kellogg::assets {
+
+inline constexpr std::size_t kPaletteSize = 256;
+
+struct RgbColor {
+  std::uint8_t r = 0;
+  std::uint8_t g = 0;
+  std::uint8_t b = 0;
+
+  bool operator==(const RgbColor&) const = default;
+};
+
+struct VgaColor6 {
+  std::uint8_t r = 0;
+  std::uint8_t g = 0;
+  std::uint8_t b = 0;
+
+  bool operator==(const VgaColor6&) const = default;
+};
+
+using Palette = std::array<RgbColor, kPaletteSize>;
+using VgaPalette6 = std::array<VgaColor6, kPaletteSize>;
+
+struct PccImage {
+  int width = 0;
+  int height = 0;
+  std::vector<std::uint8_t> pixels;
+  VgaPalette6 palette6{};
+  Palette palette{};
+};
+
+[[nodiscard]] RgbColor Vga6ToRgb8(VgaColor6 color) noexcept;
+[[nodiscard]] Palette Vga6PaletteToRgb8(const VgaPalette6& palette6) noexcept;
+
+[[nodiscard]] PccImage DecodePcc(std::span<const std::uint8_t> data);
+
+struct GameplayPaletteSources {
+  const VgaPalette6& character;
+  const VgaPalette6& ants;
+  const VgaPalette6& world;
+  const VgaPalette6& chocos;
+  const VgaPalette6& gamebar;
+};
+
+[[nodiscard]] VgaPalette6 BuildGameplayPalette6(
+  const GameplayPaletteSources& sources
+) noexcept;
+
+[[nodiscard]] Palette BuildGameplayPalette(
+  const GameplayPaletteSources& sources
+) noexcept;
+
+}  // namespace kellogg::assets
+
+#endif

@@ -4,6 +4,7 @@ project(kellogg LANGUAGES CXX)
 
 option(KELLOGG_BUILD_APP "Build the SDL3 platform layer and application" ON)
 option(KELLOGG_ENABLE_SANITIZERS "Enable ASan and UBSan on project targets" OFF)
+option(KELLOGG_ENABLE_DEBUG_UI "Compile debug-only asset inspector UI" OFF)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,6 +20,18 @@ add_library(kellogg_engine STATIC
 target_include_directories(kellogg_engine PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(kellogg_engine PUBLIC kellogg_project_options)
 
+add_library(kellogg_assets STATIC
+    src/assets/floppy_archive.cc
+    src/assets/ico.cc
+    src/assets/level.cc
+    src/assets/pcc.cc
+    src/assets/srb.cc
+    src/assets/tfmx.cc
+    src/assets/zip_implode.cc
+)
+target_include_directories(kellogg_assets PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(kellogg_assets PUBLIC kellogg_project_options)
+
 if(KELLOGG_BUILD_APP)
     kellogg_fetch_sdl()
 
@@ -31,8 +44,12 @@ if(KELLOGG_BUILD_APP)
             kellogg_engine
             kellogg_project_options
         PRIVATE
+            kellogg_assets
             SDL3::SDL3-static
     )
+    if(KELLOGG_ENABLE_DEBUG_UI AND NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+        target_compile_definitions(kellogg_platform PRIVATE KELLOGG_DEBUG_UI=1)
+    endif()
 
     add_executable(kellogg_app
         src/app/main.cc
@@ -60,6 +77,23 @@ if(BUILD_TESTING)
             Catch2::Catch2WithMain
     )
     catch_discover_tests(kellogg_engine_tests
+        PROPERTIES LABELS "headless"
+    )
+
+    add_executable(kellogg_assets_tests
+        tests/assets/assets_test.cc
+    )
+    target_compile_definitions(kellogg_assets_tests
+        PRIVATE
+            KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+    )
+    target_link_libraries(kellogg_assets_tests
+        PRIVATE
+            kellogg_assets
+            kellogg_project_options
+            Catch2::Catch2WithMain
+    )
+    catch_discover_tests(kellogg_assets_tests
         PROPERTIES LABELS "headless"
     )
 

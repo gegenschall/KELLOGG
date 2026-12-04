@@ -21,7 +21,8 @@
       "displayName": "Native development application",
       "inherits": "base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
+        "CMAKE_BUILD_TYPE": "Debug",
+        "KELLOGG_ENABLE_DEBUG_UI": true
       }
     },
     {
@@ -37,7 +38,8 @@
       "displayName": "Optimized native application",
       "inherits": "base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "KELLOGG_ENABLE_DEBUG_UI": false
       }
     },
     {
@@ -45,7 +47,8 @@
       "displayName": "Engine tests without SDL or a window system",
       "inherits": "debug",
       "cacheVariables": {
-        "KELLOGG_BUILD_APP": false
+        "KELLOGG_BUILD_APP": false,
+        "KELLOGG_ENABLE_DEBUG_UI": false
       }
     }
   ],

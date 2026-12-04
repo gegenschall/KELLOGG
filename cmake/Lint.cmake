@@ -26,9 +26,11 @@ endif()
 set(lint_sources)
 foreach(target IN ITEMS
     kellogg_engine
+    kellogg_assets
     kellogg_platform
     kellogg_app
     kellogg_engine_tests
+    kellogg_assets_tests
     kellogg_platform_tests
 )
     if(TARGET "${target}")
