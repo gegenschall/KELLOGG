@@ -15,11 +15,15 @@
 #include "game/audio_controller.h"
 #include "game/game_strings.h"
 #include "game/input_state.h"
-#include "game/level_objects.h"
-#include "game/player_physics.h"
 #include "game/run_state.h"
-#include "game/tile_collision.h"
 #include "presentation/small_font_renderer.h"
+#include "world/actor_pool.h"
+#include "world/camera.h"
+#include "world/moving_platforms.h"
+#include "world/player_controller.h"
+#include "world/tile_collision.h"
+#include "world/tile_effects.h"
+#include "world/world_context.h"
 
 namespace kellogg::game {
 
@@ -43,9 +47,9 @@ struct GameplayStepResult {
   int total_vitamins = 0;
 };
 
-// Full 70 Hz playable gameplay screen: coordinates level loading, 4-character
-// physics, LevelObjects simulation, door warps, character-switch booth, pause,
-// and rendering onto the playfield + GAMEBAR HUD.
+// Thin screen orchestrator for 70 Hz gameplay: owns level loading, timer,
+// pause, switch booth, door warp fades, audio feedback dispatch, and generic
+// tilemap + RenderQueue + HUD rendering.
 class GameplayScreen {
  public:
   GameplayScreen(
@@ -82,7 +86,7 @@ class GameplayScreen {
   }
 
   [[nodiscard]] int CollectedFlakes() const noexcept {
-    return data_.has_value() ? data_->objects.CollectedFlakes() : 0;
+    return data_.has_value() ? data_->tile_effects.CollectedFlakes() : 0;
   }
 
   [[nodiscard]] int TimerSeconds() const noexcept {
@@ -108,16 +112,18 @@ class GameplayScreen {
     assets::TileMap map;
     assets::AreaData area;
     assets::TileBank tiles;
-    TileCollision collision{assets::WorldId::kWorld1};
     assets::SpriteSheet char_sprites;
     assets::SpriteSheet cereal_sprites;
 
+    world::TileCollision collision{assets::WorldId::kWorld1};
+    world::PlayerState player;
+    world::CameraState camera;
+    world::TileEffects tile_effects;
+    world::MovingPlatforms platforms;
+    world::ActorPool actors;
+
     engine::RgbaPalette base_palette{};
     engine::PaletteFader warp_fader;
-
-    PlayerState player;
-    CameraState camera;
-    LevelObjects objects;
 
     std::uint32_t tick = 0;
     int timer_seconds = kInitialTimerSeconds;
@@ -134,7 +140,7 @@ class GameplayScreen {
   };
 
   void SwitchCharacter(assets::CharacterId next_character);
-  void PlayObjectFeedbackSfx(const ObjectStepFeedback& feedback) noexcept;
+  void ApplyWorldFeedback(const world::WorldFeedback& feedback) noexcept;
   void UpdateWarpFade();
   void TickSwitchMenu(const InputState& input);
   void RenderSwitchMenu(engine::Blitter& blitter) const;

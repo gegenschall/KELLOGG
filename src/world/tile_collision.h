@@ -1,5 +1,5 @@
-#ifndef KELLOGG_GAME_TILE_COLLISION_H_
-#define KELLOGG_GAME_TILE_COLLISION_H_
+#ifndef KELLOGG_WORLD_TILE_COLLISION_H_
+#define KELLOGG_WORLD_TILE_COLLISION_H_
 
 #include <array>
 #include <cstdint>
@@ -9,7 +9,7 @@
 #include "assets/level.h"
 #include "assets/tile_bank.h"
 
-namespace kellogg::game {
+namespace kellogg::world {
 
 // TileProp.flags bitfield (Data6:0xb58c, FUN_1010_4b4f / 1010:61d9..629f).
 inline constexpr std::uint16_t kTileQuadMask = 0x000FU;
@@ -142,6 +142,6 @@ class TileCollision {
   std::array<std::uint16_t, assets::TileBank::kSlotCount> flags_{};
 };
 
-}  // namespace kellogg::game
+}  // namespace kellogg::world
 
 #endif

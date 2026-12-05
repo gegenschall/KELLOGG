@@ -29,6 +29,7 @@ foreach(target IN ITEMS
     kellogg_assets
     kellogg_audio
     kellogg_presentation
+    kellogg_world
     kellogg_game
     kellogg_platform
     kellogg_app
@@ -38,6 +39,7 @@ foreach(target IN ITEMS
     kellogg_assets_tests
     kellogg_audio_tests
     kellogg_presentation_tests
+    kellogg_world_tests
     kellogg_game_tests
     kellogg_platform_tests
     kellogg_inspector_tests

@@ -5,13 +5,14 @@
 
 #include "assets/asset_types.h"
 #include "game/overworld_data.h"
+#include "world/player_controller.h"
 
 namespace kellogg::game {
 
 inline constexpr int kDefaultStartingLives = 3;
 inline constexpr int kCheatStartingLives = 6;
-inline constexpr int kPlayerMaxHealth = 12;
-inline constexpr int kPlayerMinRespawnHealth = 6;
+inline constexpr int kPlayerMaxHealth = world::kPlayerMaxHealth;
+inline constexpr int kPlayerMinRespawnHealth = world::kPlayerMinRespawnHealth;
 inline constexpr std::uint8_t kInitialUnlockedCharactersMask =
   0x03U;  // Tony + Smacks
 inline constexpr std::uint8_t kAllUnlockedCharactersMask = 0x0FU;

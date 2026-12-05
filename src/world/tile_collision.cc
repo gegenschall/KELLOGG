@@ -1,4 +1,4 @@
-#include "game/tile_collision.h"
+#include "world/tile_collision.h"
 
 #include <array>
 #include <cstdint>
@@ -10,7 +10,7 @@
 #include "assets/level.h"
 #include "assets/tile_bank.h"
 
-namespace kellogg::game {
+namespace kellogg::world {
 namespace {
 
 struct TileRange {
@@ -465,4 +465,4 @@ bool TileCollision::IsSpikeTile(std::uint16_t tile_index) const noexcept {
   return false;
 }
 
-}  // namespace kellogg::game
+}  // namespace kellogg::world
