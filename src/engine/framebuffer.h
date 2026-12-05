@@ -49,7 +49,7 @@ class Framebuffer {
   void Clear(std::uint8_t color) noexcept;
 
   // Resolves indexed pixels into packed 32-bit ABGR8888 (R in LSB, A in MSB),
-  // matching SDL_PIXELFORMAT_ABGR8888 on little-endian hosts.
+  // matching SDL_PIXELFORMAT_ABGR8888 on any host endianness.
   void ResolveAbgr8888(
     const RgbaPalette& palette,
     std::span<std::uint32_t> dst

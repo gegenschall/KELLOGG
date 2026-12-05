@@ -109,7 +109,7 @@ constexpr std::array<MapPoint, 9> kTrail19 = {{
   {218, 67},
   {224, 66},
   {229, 63},
-  {223, 61},
+  {223, 61},  // Original START.EXE Data6:0x6e52 quirk: literally (223, 141)
 }};
 constexpr std::array<MapPoint, 1> kTrail20 = {{{245, 64}}};
 constexpr std::array<MapPoint, 3> kTrail21 = {

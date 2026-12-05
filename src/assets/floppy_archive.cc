@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -23,12 +24,89 @@ namespace {
 
 constexpr std::size_t kMaxArchiveFileBytes = 8U * 1024U * 1024U;
 constexpr std::size_t kPreNameFieldBytes = 255;
+constexpr std::string_view kArchiveFileName = "PCKELL.SET";
 constexpr std::string_view kPreMemberName = "PCKELL.PRE";
 constexpr std::string_view kGameDataPrefix = "GAMEDATA\\";
 constexpr std::string_view kBobExtension = ".BOB";
 constexpr std::string_view kSrbExtension = ".SRB";
 
+bool AsciiEqualsIgnoreCase(std::string_view a, std::string_view b) noexcept {
+  if (a.size() != b.size()) {
+    return false;
+  }
+
+  for (std::size_t i = 0; i < a.size(); ++i) {
+    const auto ca = std::toupper(static_cast<unsigned char>(a[i]));
+    const auto cb = std::toupper(static_cast<unsigned char>(b[i]));
+    if (ca != cb) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+std::filesystem::path FindArchiveFileInDirectory(
+  const std::filesystem::path& dir
+) {
+  std::error_code ec;
+  const std::filesystem::path exact = dir / kArchiveFileName;
+  if (std::filesystem::is_regular_file(exact, ec)) {
+    return exact;
+  }
+
+  ec.clear();
+  if (!std::filesystem::is_directory(dir, ec)) {
+    return {};
+  }
+
+  for (
+    const auto& entry : std::filesystem::directory_iterator(
+      dir,
+      std::filesystem::directory_options::skip_permission_denied,
+      ec
+    )
+  ) {
+    std::error_code file_ec;
+    if (!entry.is_regular_file(file_ec)) {
+      continue;
+    }
+
+    const std::string filename = PathToUtf8(entry.path().filename());
+    if (AsciiEqualsIgnoreCase(filename, kArchiveFileName)) {
+      return entry.path();
+    }
+  }
+
+  return {};
+}
+
 }  // namespace
+
+std::filesystem::path PathFromUtf8(std::string_view utf8) {
+  if (utf8.empty()) {
+    return {};
+  }
+
+  std::u8string u8;
+  u8.reserve(utf8.size());
+  for (const char ch : utf8) {
+    u8.push_back(static_cast<char8_t>(static_cast<unsigned char>(ch)));
+  }
+
+  return {u8};
+}
+
+std::string PathToUtf8(const std::filesystem::path& path) {
+  const std::u8string u8 = path.u8string();
+  std::string out;
+  out.reserve(u8.size());
+  for (const char8_t ch : u8) {
+    out.push_back(static_cast<char>(ch));
+  }
+
+  return out;
+}
 
 FloppyArchive::FloppyArchive(
   std::unordered_map<std::string, std::vector<std::uint8_t>> files
@@ -38,11 +116,35 @@ FloppyArchive::FloppyArchive(
 std::filesystem::path FloppyArchive::ResolvePath(
   const std::filesystem::path& data_dir_or_file
 ) {
-  if (std::filesystem::is_regular_file(data_dir_or_file)) {
+  std::error_code ec;
+  if (std::filesystem::is_regular_file(data_dir_or_file, ec)) {
     return data_dir_or_file;
   }
 
-  return data_dir_or_file / "PCKELL.SET";
+  if (
+    const auto found = FindArchiveFileInDirectory(data_dir_or_file);
+    !found.empty()
+  ) {
+    return found;
+  }
+
+  return data_dir_or_file / kArchiveFileName;
+}
+
+std::filesystem::path FloppyArchive::FindDefaultDataDir(
+  std::span<const std::filesystem::path> candidate_dirs
+) {
+  for (const auto& candidate : candidate_dirs) {
+    if (candidate.empty()) {
+      continue;
+    }
+
+    if (!FindArchiveFileInDirectory(candidate).empty()) {
+      return candidate;
+    }
+  }
+
+  return {};
 }
 
 FloppyArchive FloppyArchive::LoadFromFile(
@@ -51,14 +153,14 @@ FloppyArchive FloppyArchive::LoadFromFile(
   std::ifstream stream(pckell_set, std::ios::binary | std::ios::ate);
   if (!stream) {
     throw std::runtime_error(
-      "Failed to open floppy archive: " + pckell_set.string()
+      "Failed to open floppy archive: " + PathToUtf8(pckell_set)
     );
   }
 
   const auto end_pos = stream.tellg();
   if (end_pos < 0) {
     throw std::runtime_error(
-      "Failed to determine size of floppy archive: " + pckell_set.string()
+      "Failed to determine size of floppy archive: " + PathToUtf8(pckell_set)
     );
   }
 
@@ -76,7 +178,7 @@ FloppyArchive FloppyArchive::LoadFromFile(
                      )
   ) {
     throw std::runtime_error(
-      "Failed to read floppy archive: " + pckell_set.string()
+      "Failed to read floppy archive: " + PathToUtf8(pckell_set)
     );
   }
 

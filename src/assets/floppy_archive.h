@@ -12,10 +12,20 @@
 
 namespace kellogg::assets {
 
+// Constructs a filesystem path from UTF-8 bytes so non-ASCII characters (e.g.
+// German umlauts in Windows user profiles) are preserved across platforms.
+[[nodiscard]] std::filesystem::path PathFromUtf8(std::string_view utf8);
+
+// Formats a filesystem path as UTF-8 for error messages and logs.
+[[nodiscard]] std::string PathToUtf8(const std::filesystem::path& path);
+
 class FloppyArchive {
  public:
   [[nodiscard]] static std::filesystem::path ResolvePath(
     const std::filesystem::path& data_dir_or_file
+  );
+  [[nodiscard]] static std::filesystem::path FindDefaultDataDir(
+    std::span<const std::filesystem::path> candidate_dirs
   );
   static FloppyArchive LoadFromFile(const std::filesystem::path& pckell_set);
   static FloppyArchive LoadFromMemory(std::span<const std::uint8_t> zip_data);

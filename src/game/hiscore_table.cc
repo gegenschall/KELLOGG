@@ -12,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace kellogg::game {
@@ -237,17 +238,37 @@ std::array<std::uint8_t, kHiscoreFileSize> HiscoreTable::Serialize() const {
 }
 
 bool HiscoreTable::SaveToFile(const std::filesystem::path& path) const {
-  std::ofstream output(path, std::ios::binary | std::ios::trunc);
-  if (!output) {
+  std::filesystem::path tmp_path = path;
+  tmp_path += ".tmp";
+
+  const auto bytes = Serialize();
+  {
+    std::ofstream output(tmp_path, std::ios::binary | std::ios::trunc);
+    if (!output) {
+      return false;
+    }
+
+    output.write(
+      reinterpret_cast<const char*>(bytes.data()),
+      static_cast<std::streamsize>(bytes.size())
+    );
+    output.close();
+    if (output.fail()) {
+      std::error_code remove_ec;
+      std::filesystem::remove(tmp_path, remove_ec);
+      return false;
+    }
+  }
+
+  std::error_code rename_ec;
+  std::filesystem::rename(tmp_path, path, rename_ec);
+  if (rename_ec) {
+    std::error_code remove_ec;
+    std::filesystem::remove(tmp_path, remove_ec);
     return false;
   }
 
-  const auto bytes = Serialize();
-  output.write(
-    reinterpret_cast<const char*>(bytes.data()),
-    static_cast<std::streamsize>(bytes.size())
-  );
-  return output.good();
+  return true;
 }
 
 bool HiscoreTable::Qualifies(std::uint32_t score) const noexcept {

@@ -37,6 +37,14 @@ constexpr int kRauserFlashFrames = 4;
 constexpr int kRauserFadeBackFrames = 20;
 constexpr int kRauserHoldFrames = 100;
 
+constexpr int kRauserPhaseReveal = 0;
+constexpr int kRauserPhaseFlash = 1;
+constexpr int kRauserPhaseFadeBack = 2;
+constexpr int kRauserPhaseHold = 3;
+constexpr int kKelloggsPhaseWhiteHold = 0;
+constexpr int kKelloggsPhaseFade = 1;
+constexpr int kKelloggsPhaseHold = 2;
+
 // Exact 70 Hz timings from FUN_1008_1305, FUN_1008_17a6, FUN_1008_0bdb.
 constexpr int kLogoFadeFrames = 20;
 constexpr int kBlackHoldFrames = 70;
@@ -279,10 +287,6 @@ void IntroSequence::RenderNotice(engine::Framebuffer& framebuffer) const {
 }
 
 bool IntroSequence::Tick(const InputState& input) {
-  if (input.back_pressed) {
-    return true;
-  }
-
   switch (screen_) {
     case GameScreen::kIntroRauser:
       if (input.confirm_pressed) {
@@ -299,20 +303,23 @@ bool IntroSequence::Tick(const InputState& input) {
         audio_.PlayTrack(audio::MusicTrack::kRauserLogo, false);
       }
 
-      if (phase_ == 0 && tick_ >= kRauserRevealFrames) {
-        phase_ = 1;
+      if (phase_ == kRauserPhaseReveal && tick_ >= kRauserRevealFrames) {
+        phase_ = kRauserPhaseFlash;
         tick_ = 0;
         local_fader_.SetImmediate(MakeSolidPalette(kWhiteRgba));
-      } else if (phase_ == 1 && tick_ >= kRauserFlashFrames) {
-        phase_ = 2;
+      } else if (phase_ == kRauserPhaseFlash && tick_ >= kRauserFlashFrames) {
+        phase_ = kRauserPhaseFadeBack;
         tick_ = 0;
         local_fader_.StartFadeTo(
           presentation::ToRgbaPalette(intro_assets_.rauser1.palette),
           kRauserFadeBackFrames
         );
-      } else if (
-        phase_ == 2 && !local_fader_.Active() && tick_ >= kRauserHoldFrames
-      ) {
+      } else if (phase_ == kRauserPhaseFadeBack && !local_fader_.Active()) {
+        // Original FUN_1008_157d runs the 100-frame hold AFTER FUN_1000_261a
+        // finishes fading back from white.
+        phase_ = kRauserPhaseHold;
+        tick_ = 0;
+      } else if (phase_ == kRauserPhaseHold && tick_ >= kRauserHoldFrames) {
         navigator_.TransitionTo(
           local_fader_.Current(),
           TransitionSpec::Fade(kLogoFadeFrames, 0, true),
@@ -380,16 +387,21 @@ bool IntroSequence::Tick(const InputState& input) {
       ++tick_;
       local_fader_.Step();
 
-      if (phase_ == 0 && tick_ >= kKelloggsWhiteHoldFrames) {
-        phase_ = 1;
+      if (
+        phase_ == kKelloggsPhaseWhiteHold && tick_ >= kKelloggsWhiteHoldFrames
+      ) {
+        phase_ = kKelloggsPhaseFade;
         tick_ = 0;
         local_fader_.StartFadeTo(
           presentation::ToRgbaPalette(intro_assets_.kelloggs.palette),
           kKelloggsFadeFrames
         );
-      } else if (
-        phase_ == 1 && !local_fader_.Active() && tick_ >= kKelloggsHoldFrames
-      ) {
+      } else if (phase_ == kKelloggsPhaseFade && !local_fader_.Active()) {
+        // Original FUN_1008_17a6 runs the 100-frame hold AFTER FUN_1000_261a
+        // finishes the 70-frame palette cross-fade.
+        phase_ = kKelloggsPhaseHold;
+        tick_ = 0;
+      } else if (phase_ == kKelloggsPhaseHold && tick_ >= kKelloggsHoldFrames) {
         if (boot_.skip_title) {
           navigator_.TransitionTo(
             local_fader_.Current(),

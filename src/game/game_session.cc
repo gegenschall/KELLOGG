@@ -122,7 +122,7 @@ struct GameSession::State {
     }
 
     if (config.boot.skip_intro) {
-      const engine::RgbaPalette pal = menus.EnterMainMenu(true);
+      const engine::RgbaPalette pal = menus.EnterMainMenu();
       mode = Mode::kMenu;
       navigator.SetImmediatePalette(pal);
     } else {
@@ -148,7 +148,7 @@ struct GameSession::State {
     Go(
       Mode::kMenu,
       TransitionSpec::Fade(fade_out_frames, kMenuFadeFrames, allow_skip),
-      [this]() { return menus.EnterMainMenu(true); }
+      [this]() { return menus.EnterMainMenu(); }
     );
   }
 
@@ -173,7 +173,7 @@ struct GameSession::State {
 
     if (mode == Mode::kIntro && input.back_pressed) {
       navigator.Cancel();
-      const engine::RgbaPalette pal = menus.EnterMainMenu(true);
+      const engine::RgbaPalette pal = menus.EnterMainMenu();
       mode = Mode::kMenu;
       navigator.SetImmediatePalette(pal);
       return;

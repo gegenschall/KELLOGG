@@ -15,6 +15,7 @@ namespace kellogg::presentation {
 namespace {
 
 constexpr std::uint8_t kTransparentKey = 0;
+constexpr int kCenterDivisor = 2;
 
 constexpr int kIndexAUmlaut = 26;
 constexpr int kIndexOUmlaut = 27;
@@ -123,6 +124,16 @@ void SmallFontRenderer::Draw(
 
     cursor_x += advance;
   }
+}
+
+void SmallFontRenderer::DrawCentered(
+  engine::Blitter& blitter,
+  int center_x,
+  int y,
+  std::string_view text
+) const noexcept {
+  const int width = MeasureWidth(text);
+  Draw(blitter, center_x - (width / kCenterDivisor), y, text);
 }
 
 }  // namespace kellogg::presentation

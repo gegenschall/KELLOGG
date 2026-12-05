@@ -28,7 +28,7 @@ struct AudioOutput::State {
   std::string last_error;
   std::array<std::int16_t, kChunkSamples> scratch{};
 
-  State(AudioRenderCallback cb, int rate)
+  State(AudioRenderCallback cb, int rate, bool start_paused)
       : callback(std::move(cb)), sample_rate(rate) {
     if (!callback) {
       last_error = "Audio render callback is empty";
@@ -58,7 +58,7 @@ struct AudioOutput::State {
       return;
     }
 
-    if (!SDL_ResumeAudioStreamDevice(stream)) {
+    if (!start_paused && !SDL_ResumeAudioStreamDevice(stream)) {
       last_error = SDL_GetError();
       SDL_DestroyAudioStream(stream);
       stream = nullptr;
@@ -121,10 +121,28 @@ struct AudioOutput::State {
   }
 };
 
-AudioOutput::AudioOutput(AudioRenderCallback callback, int sample_rate)
-    : state_(std::make_unique<State>(std::move(callback), sample_rate)) {}
+AudioOutput::AudioOutput(
+  AudioRenderCallback callback,
+  int sample_rate,
+  bool start_paused
+)
+    : state_(
+        std::make_unique<State>(std::move(callback), sample_rate, start_paused)
+      ) {}
 
 AudioOutput::~AudioOutput() = default;
+
+void AudioOutput::SetPaused(bool paused) noexcept {
+  if (!state_ || state_->stream == nullptr) {
+    return;
+  }
+
+  if (paused) {
+    (void)SDL_PauseAudioStreamDevice(state_->stream);
+  } else {
+    (void)SDL_ResumeAudioStreamDevice(state_->stream);
+  }
+}
 
 bool AudioOutput::IsOpen() const noexcept {
   return state_ && state_->stream != nullptr;

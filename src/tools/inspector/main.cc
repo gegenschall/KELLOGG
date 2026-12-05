@@ -6,11 +6,16 @@
 #include <iostream>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "assets/floppy_archive.h"
+#include "platform/system.h"
 #include "tools/inspector/asset_inspector.h"
 
 namespace {
 
+constexpr std::string_view kPrefOrg = "Kellogg";
+constexpr std::string_view kPrefApp = "kellogg";
 constexpr std::string_view kDataPrefix = "--data=";
 
 void PrintUsage(std::ostream& out) {
@@ -21,8 +26,31 @@ void PrintUsage(std::ostream& out) {
     << "\n"
     << "Options:\n"
     << "  --data <dir>  Directory containing original PCKELL.SET floppy file\n"
-    << "                (defaults to ./original or ../original if present).\n"
+    << "                (searches <exe>/original, ./original, ../original,\n"
+    << "                and user preferences dir by default).\n"
     << "  -h, --help    Show this help message and exit.\n";
+}
+
+std::vector<std::filesystem::path> DefaultDataCandidates() {
+  std::vector<std::filesystem::path> candidates;
+  if (
+    const auto exe_dir = kellogg::platform::ExecutableDirectory();
+    !exe_dir.empty()
+  ) {
+    candidates.push_back(exe_dir / "original");
+  }
+
+  candidates.emplace_back("original");
+  candidates.emplace_back("../original");
+  if (
+    const auto pref_dir =
+      kellogg::platform::PreferencesDirectory(kPrefOrg, kPrefApp);
+    !pref_dir.empty()
+  ) {
+    candidates.push_back(pref_dir / "original");
+  }
+
+  return candidates;
 }
 
 }  // namespace
@@ -40,19 +68,26 @@ int main(int argc, char* argv[]) {
       }
 
       if (arg == "--data") {
-        if (i + 1 >= argc) {
+        if (i + 1 >= argc || std::string_view(argv[i + 1]).empty()) {
           std::cerr << "Missing value for --data\n";
           PrintUsage(std::cerr);
           return EXIT_FAILURE;
         }
 
-        config.data_dir = argv[++i];
+        config.data_dir = kellogg::assets::PathFromUtf8(argv[++i]);
         explicit_data = true;
         continue;
       }
 
       if (arg.starts_with(kDataPrefix)) {
-        config.data_dir = arg.substr(kDataPrefix.size());
+        const std::string_view value = arg.substr(kDataPrefix.size());
+        if (value.empty()) {
+          std::cerr << "Missing value for --data\n";
+          PrintUsage(std::cerr);
+          return EXIT_FAILURE;
+        }
+
+        config.data_dir = kellogg::assets::PathFromUtf8(value);
         explicit_data = true;
         continue;
       }
@@ -63,13 +98,9 @@ int main(int argc, char* argv[]) {
     }
 
     if (!explicit_data) {
-      for (const char* candidate : {"original", "../original"}) {
-        const std::filesystem::path default_dir(candidate);
-        if (std::filesystem::is_regular_file(default_dir / "PCKELL.SET")) {
-          config.data_dir = default_dir;
-          break;
-        }
-      }
+      const auto candidates = DefaultDataCandidates();
+      config.data_dir =
+        kellogg::assets::FloppyArchive::FindDefaultDataDir(candidates);
     }
 
     kellogg::tools::AssetInspector inspector(std::move(config));

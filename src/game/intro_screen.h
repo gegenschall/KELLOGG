@@ -27,7 +27,7 @@ class IntroSequence {
 
   void Start();
 
-  // Returns true when the intro finishes or is skipped via ESC.
+  // Returns true when the intro sequence completes.
   bool Tick(const InputState& input);
 
   void Render(engine::Framebuffer& framebuffer) const;

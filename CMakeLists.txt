@@ -72,7 +72,6 @@ target_link_libraries(kellogg_audio
 )
 
 add_library(kellogg_presentation STATIC
-    src/presentation/font_renderer.cc
     src/presentation/hud_renderer.cc
     src/presentation/large_font_renderer.cc
     src/presentation/palette.cc
@@ -98,6 +97,7 @@ add_library(kellogg_game STATIC
     src/game/menu_screens.cc
     src/game/overworld_data.cc
     src/game/overworld_screen.cc
+    src/game/screen_helpers.cc
     src/game/screen_navigator.cc
 )
 target_include_directories(kellogg_game PUBLIC "${PROJECT_SOURCE_DIR}/src")
@@ -121,6 +121,7 @@ if(KELLOGG_BUILD_APP)
     add_library(kellogg_platform STATIC
         src/platform/application.cc
         src/platform/audio_output.cc
+        src/platform/system.cc
     )
     target_include_directories(kellogg_platform PUBLIC "${PROJECT_SOURCE_DIR}/src")
     target_link_libraries(kellogg_platform
@@ -171,7 +172,9 @@ if(KELLOGG_BUILD_APP)
         )
         target_link_libraries(kellogg_inspector
             PRIVATE
+                kellogg_assets
                 kellogg_inspector_lib
+                kellogg_platform
                 kellogg_project_options
                 SDL3::SDL3-static
         )

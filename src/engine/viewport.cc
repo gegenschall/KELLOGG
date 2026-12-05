@@ -14,29 +14,13 @@ ViewportRect FitViewport(
   int logical_width,
   int logical_height,
   int output_width,
-  int output_height,
-  ScaleMode mode
+  int output_height
 ) noexcept {
   if (
     logical_width <= 0 || logical_height <= 0 || output_width <= 0 ||
     output_height <= 0
   ) {
     return {};
-  }
-
-  if (mode == ScaleMode::kInteger) {
-    const int scale =
-      std::min(output_width / logical_width, output_height / logical_height);
-    if (scale >= 1) {
-      const int dst_w = logical_width * scale;
-      const int dst_h = logical_height * scale;
-      return {
-        (output_width - dst_w) / kCenterDivisor,
-        (output_height - dst_h) / kCenterDivisor,
-        dst_w,
-        dst_h,
-      };
-    }
   }
 
   const auto lw = static_cast<std::int64_t>(logical_width);
@@ -68,13 +52,7 @@ ViewportRect FitAspectViewport(
   int output_width,
   int output_height
 ) noexcept {
-  return FitViewport(
-    aspect.width,
-    aspect.height,
-    output_width,
-    output_height,
-    ScaleMode::kFit
-  );
+  return FitViewport(aspect.width, aspect.height, output_width, output_height);
 }
 
 }  // namespace kellogg::engine

@@ -38,6 +38,7 @@
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "platform/audio_output.h"
+#include "platform/sdl_session.h"
 #include "presentation/hud_renderer.h"
 #include "presentation/large_font_renderer.h"
 #include "presentation/palette.h"
@@ -50,12 +51,6 @@
 
 namespace kellogg::tools {
 namespace {
-
-using WindowHandle = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>;
-using RendererHandle =
-  std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)>;
-using TextureHandle =
-  std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>;
 
 constexpr std::uint8_t kClearColor = 20;
 constexpr std::uint8_t kOpaqueAlpha = 255;
@@ -93,9 +88,8 @@ constexpr int kFontCenterX = kFontPreviewW / 2;
 constexpr int kHudZoom = 2;
 constexpr int kFontZoom = 2;
 constexpr int kMinWorld = 1;
-constexpr int kMaxWorld = 3;
-constexpr int kSnakeWorld = 2;
-constexpr int kCharacterCount = 4;
+constexpr int kMaxWorld = static_cast<int>(assets::kWorldCount);
+constexpr int kCharacterCount = static_cast<int>(assets::kCharacterCount);
 constexpr int kHalfDivisor = 2;
 constexpr int kArchiveTableCols = 3;
 constexpr int kSubsongTableCols = 6;
@@ -162,18 +156,22 @@ constexpr std::array<const char*, kArchiveFilterCount> kArchiveFilterLabels = {
   ".TFX/.SAM",
 };
 
-constexpr std::array<const char*, kCharacterCount> kCharacterLabels = {
-  "Tony",
-  "Smacks",
-  "Toucan Sam",
-  "Coco",
-};
+std::array<const char*, assets::kCharacterCount> CharacterLabels() noexcept {
+  return {
+    assets::CharacterSpec(assets::CharacterId::kTony).display_name.data(),
+    assets::CharacterSpec(assets::CharacterId::kSmacks).display_name.data(),
+    assets::CharacterSpec(assets::CharacterId::kToucan).display_name.data(),
+    assets::CharacterSpec(assets::CharacterId::kCoco).display_name.data(),
+  };
+}
 
-constexpr std::array<const char*, kMaxWorld> kWorldLabels = {
-  "World 1 (Nature)",
-  "World 2 (Jungle)",
-  "World 3 (Castle)",
-};
+std::array<const char*, assets::kWorldCount> WorldLabels() noexcept {
+  return {
+    assets::WorldSpec(assets::WorldId::kWorld1).display_name.data(),
+    assets::WorldSpec(assets::WorldId::kWorld2).display_name.data(),
+    assets::WorldSpec(assets::WorldId::kWorld3).display_name.data(),
+  };
+}
 
 struct AudioScope {
   mutable std::mutex mutex;
@@ -220,45 +218,6 @@ enum class InspectorTab {
   kLevel,
   kFontsHud,
   kAudio,
-};
-
-std::string SdlErrorMessage(const char* action) {
-  const char* detail = SDL_GetError();
-  std::string message(action);
-  if (detail != nullptr && *detail != '\0') {
-    message += ": ";
-    message += detail;
-  }
-
-  return message;
-}
-
-std::filesystem::path ResolveArchivePath(
-  const std::filesystem::path& data_dir
-) {
-  if (std::filesystem::is_regular_file(data_dir)) {
-    return data_dir;
-  }
-
-  return data_dir / "PCKELL.SET";
-}
-
-class SdlSession {
- public:
-  SdlSession() {
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-      throw std::runtime_error(SdlErrorMessage("Failed to initialize SDL3"));
-    }
-  }
-
-  ~SdlSession() {
-    SDL_Quit();
-  }
-
-  SdlSession(const SdlSession&) = delete;
-  SdlSession& operator=(const SdlSession&) = delete;
-  SdlSession(SdlSession&&) = delete;
-  SdlSession& operator=(SdlSession&&) = delete;
 };
 
 ImTextureID ToImTextureId(SDL_Texture* texture) noexcept {
@@ -350,16 +309,11 @@ bool ContainsCaseInsensitive(
   return false;
 }
 
-int WorldIndexFromStem(std::string_view stem) noexcept {
-  return static_cast<int>(
-    assets::TryWorldFromStem(stem).value_or(assets::WorldId::kWorld1)
-  );
-}
-
 struct PreviewTexture {
-  TextureHandle handle{nullptr, &SDL_DestroyTexture};
+  platform::TextureHandle handle{nullptr, &SDL_DestroyTexture};
   int width = 0;
   int height = 0;
+  std::vector<std::uint32_t> rgba_scratch;
 
   void Upload(
     SDL_Renderer* renderer,
@@ -393,6 +347,29 @@ struct PreviewTexture {
 
     const int pitch = w * static_cast<int>(sizeof(std::uint32_t));
     SDL_UpdateTexture(handle.get(), nullptr, pixels.data(), pitch);
+  }
+
+  template <typename PostResolve>
+  void Upload(
+    SDL_Renderer* renderer,
+    const engine::Framebuffer& fb,
+    const engine::RgbaPalette& palette,
+    PostResolve&& post_resolve
+  ) {
+    const std::size_t pixel_count = static_cast<std::size_t>(fb.Width()) *
+                                    static_cast<std::size_t>(fb.Height());
+    rgba_scratch.resize(pixel_count);
+    fb.ResolveAbgr8888(palette, rgba_scratch);
+    post_resolve(std::span<std::uint32_t>(rgba_scratch));
+    Upload(renderer, fb.Width(), fb.Height(), rgba_scratch);
+  }
+
+  void Upload(
+    SDL_Renderer* renderer,
+    const engine::Framebuffer& fb,
+    const engine::RgbaPalette& palette
+  ) {
+    Upload(renderer, fb, palette, [](std::span<std::uint32_t>) {});
   }
 };
 
@@ -459,9 +436,9 @@ void DrawPaletteGrid(
 
 struct AssetInspector::State {
   std::optional<assets::FloppyArchive> archive;
-  SdlSession sdl;
-  WindowHandle window;
-  RendererHandle renderer;
+  platform::SdlSession sdl;
+  platform::WindowHandle window;
+  platform::RendererHandle renderer;
   bool imgui_initialized = false;
   bool running = true;
 
@@ -504,6 +481,7 @@ struct AssetInspector::State {
   // ICO tab.
   int ico_index = 0;
   bool ico_combined_bank = false;
+  bool ico_include_boss_snake = false;
   int ico_world = kMinWorld;
   int ico_char = 0;
   int ico_zoom = kDefaultZoomIco;
@@ -518,6 +496,8 @@ struct AssetInspector::State {
   int level_char = 0;
   int level_cam_x = 0;
   int level_cam_y = 0;
+  float level_drag_rem_x = 0.0F;
+  float level_drag_rem_y = 0.0F;
   int level_view_w = kDefaultLevelPreviewW;
   int level_view_h = kDefaultLevelPreviewH;
   int level_zoom = kDefaultZoomLevel;
@@ -535,6 +515,7 @@ struct AssetInspector::State {
   assets::AreaData level_area;
   assets::TileBank level_bank;
   engine::RgbaPalette level_pal{};
+  engine::Framebuffer level_fb{kDefaultLevelPreviewW, kDefaultLevelPreviewH};
   PreviewTexture level_tex;
 
   // Fonts & HUD tab.
@@ -544,6 +525,9 @@ struct AssetInspector::State {
   presentation::SmallFontRenderer small_font;
   presentation::LargeFontRenderer large_font;
   assets::HudAssets hud_assets;
+  int hud_cached_char = -1;
+  assets::SpriteSheet hud_char_srb;
+  engine::RgbaPalette hud_pal{};
   std::array<char, kTextBufSize> small_text{};
   std::array<char, kTextBufSize> large_text{};
   int hud_char = 0;
@@ -589,7 +573,9 @@ struct AssetInspector::State {
 
     if (!config.data_dir.empty()) {
       archive.emplace(
-        assets::FloppyArchive::LoadFromFile(ResolveArchivePath(config.data_dir))
+        assets::FloppyArchive::LoadFromFile(
+          assets::FloppyArchive::ResolvePath(config.data_dir)
+        )
       );
       PopulateIndex();
     }
@@ -604,13 +590,15 @@ struct AssetInspector::State {
       SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
     ));
     if (!window) {
-      throw std::runtime_error(SdlErrorMessage("Failed to create SDL window"));
+      throw std::runtime_error(
+        platform::SdlErrorMessage("Failed to create SDL window")
+      );
     }
 
     renderer.reset(SDL_CreateRenderer(window.get(), nullptr));
     if (!renderer) {
       throw std::runtime_error(
-        SdlErrorMessage("Failed to create SDL renderer")
+        platform::SdlErrorMessage("Failed to create SDL renderer")
       );
     }
 
@@ -722,7 +710,6 @@ struct AssetInspector::State {
       const int idx = find_in(level_stems, stem);
       if (idx >= 0) {
         level_index = idx;
-        level_world = WorldIndexFromStem(stem);
         level_data_dirty = true;
         level_render_dirty = true;
         requested_tab = InspectorTab::kLevel;
@@ -768,12 +755,7 @@ struct AssetInspector::State {
     blitter.BlitOpaque(presentation::AsSurface(img), 0, 0);
     pcc_pal6 = img.palette6;
     pcc_pal8 = presentation::ToRgbaPalette(img.palette);
-    std::vector<std::uint32_t> rgba(
-      static_cast<std::size_t>(fb.Width()) *
-      static_cast<std::size_t>(fb.Height())
-    );
-    fb.ResolveAbgr8888(pcc_pal8, rgba);
-    pcc_tex.Upload(renderer.get(), fb.Width(), fb.Height(), rgba);
+    pcc_tex.Upload(renderer.get(), fb, pcc_pal8);
     pcc_dirty = false;
   }
 
@@ -826,17 +808,14 @@ struct AssetInspector::State {
       }
     );
 
-    std::vector<std::uint32_t> rgba(
-      static_cast<std::size_t>(w) * static_cast<std::size_t>(h)
-    );
-    fb.ResolveAbgr8888(pal, rgba);
-    for (std::size_t i = 0; i < frame.pixels.size(); ++i) {
-      if (frame.pixels[i] == assets::kTransparentPixel) {
-        rgba[i] = 0U;
-      }
-    }
-
-    srb_tex.Upload(renderer.get(), w, h, rgba);
+    srb_tex
+      .Upload(renderer.get(), fb, pal, [&frame](std::span<std::uint32_t> rgba) {
+        for (std::size_t i = 0; i < frame.pixels.size(); ++i) {
+          if (frame.pixels[i] == assets::kTransparentPixel) {
+            rgba[i] = 0U;
+          }
+        }
+      });
     srb_tex_dirty = false;
   }
 
@@ -858,7 +837,7 @@ struct AssetInspector::State {
         *archive,
         world,
         character,
-        ico_world == kSnakeWorld
+        ico_include_boss_snake
       );
       tiles.resize(bank.Size());
       present.resize(bank.Size(), false);
@@ -888,8 +867,7 @@ struct AssetInspector::State {
 
     engine::Framebuffer fb(sheet_w, sheet_h);
     engine::Blitter blitter(fb);
-    const std::uint8_t mask =
-      ico_underwater ? kOpaqueAlpha : presentation::kAboveWaterIndexMask;
+    const std::uint8_t mask = presentation::TileIndexMask(ico_underwater);
     for (int t = 0; t < ico_tile_count; ++t) {
       if (!present[static_cast<std::size_t>(t)]) {
         continue;
@@ -902,30 +880,26 @@ struct AssetInspector::State {
       blitter.BlitOpaqueMasked(src, src.Bounds(), tx0, ty0, mask, 0);
     }
 
-    std::vector<std::uint32_t> rgba(
-      static_cast<std::size_t>(sheet_w) * static_cast<std::size_t>(sheet_h)
-    );
-    fb.ResolveAbgr8888(pal, rgba);
-    for (int t = 0; t < rows * kTileSheetCols; ++t) {
-      if (t < ico_tile_count && present[static_cast<std::size_t>(t)]) {
-        continue;
-      }
+    ico_tex.Upload(renderer.get(), fb, pal, [&](std::span<std::uint32_t> rgba) {
+      for (int t = 0; t < rows * kTileSheetCols; ++t) {
+        if (t < ico_tile_count && present[static_cast<std::size_t>(t)]) {
+          continue;
+        }
 
-      const int tx0 = (t % kTileSheetCols) * kTilePx;
-      const int ty0 = (t / kTileSheetCols) * kTilePx;
-      for (int y = 0; y < kTilePx; ++y) {
-        const std::size_t dst_row = static_cast<std::size_t>(ty0 + y) *
-                                      static_cast<std::size_t>(sheet_w) +
-                                    static_cast<std::size_t>(tx0);
-        std::fill_n(
-          rgba.begin() + static_cast<std::ptrdiff_t>(dst_row),
-          kTilePx,
-          0U
-        );
+        const int tx0 = (t % kTileSheetCols) * kTilePx;
+        const int ty0 = (t / kTileSheetCols) * kTilePx;
+        for (int y = 0; y < kTilePx; ++y) {
+          const std::size_t dst_row = static_cast<std::size_t>(ty0 + y) *
+                                        static_cast<std::size_t>(sheet_w) +
+                                      static_cast<std::size_t>(tx0);
+          std::fill_n(
+            rgba.begin() + static_cast<std::ptrdiff_t>(dst_row),
+            kTilePx,
+            0U
+          );
+        }
       }
-    }
-
-    ico_tex.Upload(renderer.get(), sheet_w, sheet_h, rgba);
+    });
     ico_dirty = false;
   }
 
@@ -936,10 +910,9 @@ struct AssetInspector::State {
 
     const std::string& stem =
       level_stems[static_cast<std::size_t>(level_index)];
-    const auto world = static_cast<assets::WorldId>(level_world);
     const auto character = static_cast<assets::CharacterId>(level_char);
-    assets::LevelAssets loaded =
-      assets::LoadLevel(*archive, stem, character, world);
+    assets::LevelAssets loaded = assets::LoadLevel(*archive, stem, character);
+    level_world = static_cast<int>(loaded.world);
     level_map = std::move(loaded.map);
     level_area = std::move(loaded.area);
     level_bank = std::move(loaded.tiles);
@@ -965,8 +938,11 @@ struct AssetInspector::State {
       RebuildLevelData();
     }
 
-    engine::Framebuffer fb(level_view_w, level_view_h);
-    engine::Blitter blitter(fb);
+    if (level_fb.Width() != level_view_w || level_fb.Height() != level_view_h) {
+      level_fb.Resize(level_view_w, level_view_h);
+    }
+
+    engine::Blitter blitter(level_fb);
     presentation::DrawTileMap(
       blitter,
       level_map,
@@ -974,12 +950,7 @@ struct AssetInspector::State {
       {.x = level_cam_x, .y = level_cam_y},
       level_area.WaterLine()
     );
-    std::vector<std::uint32_t> rgba(
-      static_cast<std::size_t>(level_view_w) *
-      static_cast<std::size_t>(level_view_h)
-    );
-    fb.ResolveAbgr8888(level_pal, rgba);
-    level_tex.Upload(renderer.get(), level_view_w, level_view_h, rgba);
+    level_tex.Upload(renderer.get(), level_fb, level_pal);
     level_render_dirty = false;
   }
 
@@ -1009,13 +980,7 @@ struct AssetInspector::State {
       small_font
         .Draw(blitter, kFontPaddingX, kSmallFontPreviewY, small_text.data());
       const auto pal = presentation::ToRgbaPalette(small_font.Palette());
-      std::vector<std::uint32_t> rgba(
-        static_cast<std::size_t>(kFontPreviewW) *
-        static_cast<std::size_t>(kSmallFontPreviewH)
-      );
-      fb.ResolveAbgr8888(pal, rgba);
-      small_font_tex
-        .Upload(renderer.get(), kFontPreviewW, kSmallFontPreviewH, rgba);
+      small_font_tex.Upload(renderer.get(), fb, pal);
     }
 
     {
@@ -1029,13 +994,7 @@ struct AssetInspector::State {
         large_text.data()
       );
       const auto pal = presentation::ToRgbaPalette(large_font.Palette());
-      std::vector<std::uint32_t> rgba(
-        static_cast<std::size_t>(kFontPreviewW) *
-        static_cast<std::size_t>(kLargeFontPreviewH)
-      );
-      fb.ResolveAbgr8888(pal, rgba);
-      large_font_tex
-        .Upload(renderer.get(), kFontPreviewW, kLargeFontPreviewH, rgba);
+      large_font_tex.Upload(renderer.get(), fb, pal);
     }
 
     fonts_dirty = false;
@@ -1047,15 +1006,19 @@ struct AssetInspector::State {
       return;
     }
 
-    const auto character = static_cast<assets::CharacterId>(hud_char);
-    const auto char_srb = assets::LoadCharacterSprites(*archive, character);
-    const auto pal = presentation::ToRgbaPalette(
-      assets::LoadWorldGameplayPalette(
-        *archive,
-        assets::WorldId::kWorld1,
-        character
-      )
-    );
+    if (hud_cached_char != hud_char) {
+      const auto character = static_cast<assets::CharacterId>(hud_char);
+      hud_char_srb = assets::LoadCharacterSprites(*archive, character);
+      hud_pal = presentation::ToRgbaPalette(
+        assets::LoadWorldGameplayPalette(
+          *archive,
+          assets::WorldId::kWorld1,
+          character
+        )
+      );
+      hud_cached_char = hud_char;
+    }
+
     const std::uint8_t keys = static_cast<std::uint8_t>(hud_key0 ? 1U : 0U) |
                               static_cast<std::uint8_t>(hud_key1 ? 2U : 0U) |
                               static_cast<std::uint8_t>(hud_key2 ? 4U : 0U);
@@ -1073,18 +1036,8 @@ struct AssetInspector::State {
       presentation::kHudHeight
     );
     engine::Blitter blitter(fb);
-    presentation::DrawHudBar(blitter, hud_assets, char_srb, hud, 0);
-    std::vector<std::uint32_t> rgba(
-      static_cast<std::size_t>(presentation::kScreenWidth) *
-      static_cast<std::size_t>(presentation::kHudHeight)
-    );
-    fb.ResolveAbgr8888(pal, rgba);
-    hud_tex.Upload(
-      renderer.get(),
-      presentation::kScreenWidth,
-      presentation::kHudHeight,
-      rgba
-    );
+    presentation::DrawHudBar(blitter, hud_assets, hud_char_srb, hud, 0);
+    hud_tex.Upload(renderer.get(), fb, hud_pal);
     hud_dirty = false;
   }
 
@@ -1293,9 +1246,11 @@ struct AssetInspector::State {
       RebuildSrbTexture();
     }
 
+    const auto world_labels = WorldLabels();
+    const auto char_labels = CharacterLabels();
     int world_idx = srb_world - kMinWorld;
     if (
-      ImGui::Combo("World Palette", &world_idx, kWorldLabels.data(), kMaxWorld)
+      ImGui::Combo("World Palette", &world_idx, world_labels.data(), kMaxWorld)
     ) {
       srb_world = world_idx + kMinWorld;
       srb_tex_dirty = true;
@@ -1305,7 +1260,7 @@ struct AssetInspector::State {
       ImGui::Combo(
         "Character Palette",
         &srb_char,
-        kCharacterLabels.data(),
+        char_labels.data(),
         kCharacterCount
       )
     ) {
@@ -1426,9 +1381,11 @@ struct AssetInspector::State {
       ImGuiChildFlags_None,
       ImGuiWindowFlags_HorizontalScrollbar
     );
+    const auto world_labels = WorldLabels();
+    const auto char_labels = CharacterLabels();
     int world_idx = ico_world - kMinWorld;
     if (
-      ImGui::Combo("World Palette", &world_idx, kWorldLabels.data(), kMaxWorld)
+      ImGui::Combo("World Palette", &world_idx, world_labels.data(), kMaxWorld)
     ) {
       ico_world = world_idx + kMinWorld;
       ico_dirty = true;
@@ -1438,11 +1395,19 @@ struct AssetInspector::State {
       ImGui::Combo(
         "Character Palette",
         &ico_char,
-        kCharacterLabels.data(),
+        char_labels.data(),
         kCharacterCount
       )
     ) {
       ico_dirty = true;
+    }
+
+    if (ico_combined_bank) {
+      if (
+        ImGui::Checkbox("Include W2SNAKE Boss Tiles", &ico_include_boss_snake)
+      ) {
+        ico_dirty = true;
+      }
     }
 
     if (ImGui::Checkbox("Underwater Tint", &ico_underwater)) {
@@ -1507,8 +1472,6 @@ struct AssetInspector::State {
           )
         ) {
           level_index = i;
-          level_world =
-            WorldIndexFromStem(level_stems[static_cast<std::size_t>(i)]);
           level_data_dirty = true;
         }
       }
@@ -1518,11 +1481,12 @@ struct AssetInspector::State {
 
     ImGui::SameLine();
     ImGui::SetNextItemWidth(kLeftPaneWidth);
+    const auto level_char_labels = CharacterLabels();
     if (
       ImGui::Combo(
         "Character",
         &level_char,
-        kCharacterLabels.data(),
+        level_char_labels.data(),
         kCharacterCount
       )
     ) {
@@ -1621,15 +1585,22 @@ struct AssetInspector::State {
         ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)
       ) {
         const ImVec2 delta = ImGui::GetIO().MouseDelta;
-        const int dx = static_cast<int>(delta.x / zoom_f);
-        const int dy = static_cast<int>(delta.y / zoom_f);
+        level_drag_rem_x += delta.x;
+        level_drag_rem_y += delta.y;
+        const int dx = static_cast<int>(level_drag_rem_x / zoom_f);
+        const int dy = static_cast<int>(level_drag_rem_y / zoom_f);
         if (dx != 0 || dy != 0) {
+          level_drag_rem_x -= static_cast<float>(dx) * zoom_f;
+          level_drag_rem_y -= static_cast<float>(dy) * zoom_f;
           const int cur_max_x = std::max(0, map_px_w - level_view_w);
           const int cur_max_y = std::max(0, map_px_h - level_view_h);
           level_cam_x = std::clamp(level_cam_x - dx, 0, cur_max_x);
           level_cam_y = std::clamp(level_cam_y - dy, 0, cur_max_y);
           level_render_dirty = true;
         }
+      } else {
+        level_drag_rem_x = 0.0F;
+        level_drag_rem_y = 0.0F;
       }
 
       ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -1843,11 +1814,12 @@ struct AssetInspector::State {
 
     ImGui::Separator();
     ImGui::TextUnformatted("GAMEBAR HUD Preview");
+    const auto hud_char_labels = CharacterLabels();
     if (
       ImGui::Combo(
         "HUD Character",
         &hud_char,
-        kCharacterLabels.data(),
+        hud_char_labels.data(),
         kCharacterCount
       )
     ) {

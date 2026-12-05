@@ -3,11 +3,6 @@
 
 namespace kellogg::engine {
 
-enum class ScaleMode {
-  kFit,
-  kInteger,
-};
-
 struct AspectRatio {
   int width = 0;
   int height = 0;
@@ -30,8 +25,7 @@ struct ViewportRect {
   int logical_width,
   int logical_height,
   int output_width,
-  int output_height,
-  ScaleMode mode = ScaleMode::kFit
+  int output_height
 ) noexcept;
 
 [[nodiscard]] ViewportRect FitAspectViewport(

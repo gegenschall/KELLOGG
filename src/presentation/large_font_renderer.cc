@@ -13,6 +13,7 @@
 namespace kellogg::presentation {
 namespace {
 
+constexpr int kCenterDivisor = 2;
 constexpr std::string_view kFon2Chars =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZ.,:!?-        1234567890";
 
@@ -51,6 +52,16 @@ void LargeFontRenderer::Draw(
 
     cursor_x += kGlyphWidth;
   }
+}
+
+void LargeFontRenderer::DrawCentered(
+  engine::Blitter& blitter,
+  int center_x,
+  int y,
+  std::string_view text
+) const noexcept {
+  const int width = MeasureWidth(text);
+  Draw(blitter, center_x - (width / kCenterDivisor), y, text);
 }
 
 }  // namespace kellogg::presentation
