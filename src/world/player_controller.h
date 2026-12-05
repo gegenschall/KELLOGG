@@ -1,13 +1,14 @@
 #ifndef KELLOGG_WORLD_PLAYER_CONTROLLER_H_
 #define KELLOGG_WORLD_PLAYER_CONTROLLER_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <variant>
 
 #include "assets/asset_types.h"
 #include "assets/level.h"
-#include "assets/srb.h"
+#include "world/entity_ids.h"
 #include "world/kinematic_body.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
@@ -28,8 +29,6 @@ inline constexpr std::int32_t kPlayerJumpReleaseClampVy =
   -0x00020000;                                                // -2.0 px/f
 inline constexpr std::int32_t kPlayerSpringVy = -0x00065000;  // -6.3125 px/f
 
-inline constexpr int kPlayerMaxHealth = 12;
-inline constexpr int kPlayerMinRespawnHealth = 6;
 inline constexpr int kPlayerHurtInvulnFrames = 210;
 inline constexpr int kPlayerMilkInvulnFrames = 700;
 inline constexpr int kPlayerDeathDurationFrames = 350;
@@ -59,9 +58,11 @@ struct CharacterTraits {
 ) noexcept;
 
 // Explicit movement FSM states: each mode carries only its own state-local
-// data so invalid flag combinations are unrepresentable.
+// data so invalid flag combinations (including stale platform riding) are
+// unrepresentable by construction.
 struct GroundedMode {
-  bool on_platform = false;
+  std::optional<std::size_t> riding_platform_id;
+  int slope_state = 0;  // 0 = flat, +1 = '/' slope, -1 = '\' slope
   bool ducking = false;
   bool sprinting = false;
   int idle_frames = 0;
@@ -133,9 +134,22 @@ struct PlayerState {
     return std::holds_alternative<GroundedMode>(mode);
   }
 
-  [[nodiscard]] bool IsOnPlatform() const noexcept {
+  [[nodiscard]] std::optional<std::size_t> RidingPlatformId() const noexcept {
     const auto* g = std::get_if<GroundedMode>(&mode);
-    return g != nullptr && g->on_platform;
+    return g != nullptr ? g->riding_platform_id : std::nullopt;
+  }
+
+  [[nodiscard]] bool IsOnPlatform() const noexcept {
+    return RidingPlatformId().has_value();
+  }
+
+  [[nodiscard]] int SlopeState() const noexcept {
+    const auto* g = std::get_if<GroundedMode>(&mode);
+    return g != nullptr ? g->slope_state : 0;
+  }
+
+  [[nodiscard]] bool IsOnSlope() const noexcept {
+    return SlopeState() != 0;
   }
 
   [[nodiscard]] bool IsSprinting() const noexcept {
@@ -185,10 +199,7 @@ struct PlayerState {
   [[nodiscard]] std::uint16_t SpriteId() const noexcept;
   [[nodiscard]] bool IsVisible() const noexcept;
 
-  void EmitSprite(
-    RenderQueue& queue,
-    const assets::SpriteSheet& char_sprites
-  ) const;
+  void EmitSprite(RenderQueue& queue) const;
 };
 
 struct PlayerStepEvents {
@@ -207,15 +218,24 @@ void ResetPlayerAt(
   int health
 ) noexcept;
 
+void TeleportPlayerTo(PlayerState& player, int world_x, int world_y) noexcept;
+
 void SwitchPlayerCharacter(
   PlayerState& player,
   assets::CharacterId next_character
 ) noexcept;
 
-void ApplyPlayerDamage(
+void HealPlayer(PlayerState& player, int heal_hp) noexcept;
+void GrantMilkInvincibility(PlayerState& player) noexcept;
+void StartPlayerFall(PlayerState& player) noexcept;
+
+// Applies damage if the player is active and not invulnerable, emitting
+// WorldEvent::kPlayerHurt on feedback. Returns true if damage was applied.
+bool ApplyPlayerDamage(
   PlayerState& player,
   int damage_hp,
-  int source_x
+  int source_x,
+  WorldFeedback& feedback
 ) noexcept;
 
 void LaunchPlayerSpring(
@@ -233,7 +253,6 @@ PlayerStepEvents StepPlayerController(
   const assets::TileMap& map,
   const TileCollision& collision,
   std::optional<int> water_world_y,
-  int camera_y,
   WorldFeedback& feedback
 ) noexcept;
 

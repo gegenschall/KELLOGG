@@ -1,7 +1,6 @@
 #ifndef KELLOGG_PLATFORM_APPLICATION_H_
 #define KELLOGG_PLATFORM_APPLICATION_H_
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -9,59 +8,17 @@
 #include <string>
 
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "engine/tick_clock.h"
 
 namespace kellogg::platform {
 
 inline constexpr int kDefaultWindowWidth = 960;
 inline constexpr int kDefaultWindowHeight = 720;
-inline constexpr std::size_t kMaxTypedCharsPerTick = 8;
+inline constexpr std::size_t kMaxTypedCharsPerTick =
+  engine::kMaxTypedCharsPerTick;
 
-// Platform-neutral per-tick input snapshot produced by the SDL3 shell.
-struct InputSnapshot {
-  bool left = false;
-  bool right = false;
-  bool up = false;
-  bool down = false;
-  bool confirm = false;
-  bool back = false;
-  bool special = false;
-
-  bool left_pressed = false;
-  bool right_pressed = false;
-  bool up_pressed = false;
-  bool down_pressed = false;
-  bool confirm_pressed = false;
-  bool back_pressed = false;
-  bool special_pressed = false;
-  bool pause_pressed = false;
-  bool any_key_pressed = false;
-
-  std::array<char, kMaxTypedCharsPerTick> typed_chars{};
-  std::uint8_t typed_count = 0;
-  char digit_pressed = '\0';
-
-  void PushTypedChar(char ch) noexcept {
-    if (typed_count < typed_chars.size()) {
-      typed_chars[typed_count] = ch;
-      ++typed_count;
-    }
-  }
-
-  void ClearEdges() noexcept {
-    left_pressed = false;
-    right_pressed = false;
-    up_pressed = false;
-    down_pressed = false;
-    confirm_pressed = false;
-    back_pressed = false;
-    special_pressed = false;
-    pause_pressed = false;
-    any_key_pressed = false;
-    typed_count = 0;
-    digit_pressed = '\0';
-  }
-};
+using InputSnapshot = engine::InputState;
 
 struct FrameView {
   const engine::Framebuffer* framebuffer = nullptr;

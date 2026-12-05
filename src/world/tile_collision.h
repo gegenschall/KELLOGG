@@ -33,6 +33,11 @@ inline constexpr std::uint16_t kHiddenBlockLast = 7U;
 inline constexpr std::uint16_t kCrumbleBlockFirst = 16U;
 inline constexpr std::uint16_t kCrumbleBlockLast = 18U;
 
+struct SlopeHit {
+  int surface_y = 0;
+  int dir = 0;  // +1 = '/' slope, -1 = '\' slope
+};
+
 // Per-world 500-entry tile collision & slope property table.
 class TileCollision {
  public:
@@ -66,6 +71,14 @@ class TileCollision {
 
   // Tests 8x8 sub-tile quadrant solidity at a world pixel (FUN_1010_4b4f).
   [[nodiscard]] bool IsSolidFloorAt(
+    const assets::TileMap& map,
+    int world_x,
+    int world_y
+  ) const noexcept;
+
+  // Returns exact surface Y and slope direction (+1 '/', -1 '\') if the tile
+  // at (world_x, world_y) is a 1:2 slope; otherwise std::nullopt.
+  [[nodiscard]] std::optional<SlopeHit> SlopeAt(
     const assets::TileMap& map,
     int world_x,
     int world_y

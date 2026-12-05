@@ -4,12 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
+#include <optional>
 #include <utility>
-#include <variant>
 
 #include "assets/ico.h"
 #include "assets/level.h"
-#include "assets/srb.h"
+#include "world/entity_ids.h"
 #include "world/kinematic_body.h"
 #include "world/player_controller.h"
 #include "world/render_queue.h"
@@ -19,11 +19,6 @@
 namespace kellogg::world {
 namespace {
 
-constexpr int kTilePx = static_cast<int>(assets::kTileWidth);
-constexpr int kHalfDivisor = 2;
-
-constexpr std::uint8_t kEntityPlatformFirst = 71;
-constexpr std::uint8_t kEntityPlatformLast = 82;
 constexpr std::uint16_t kSpritePlatformBase = 0x012CU;
 constexpr std::uint16_t kSpritePlatformSpikedOffset = 3U;
 
@@ -48,6 +43,11 @@ constexpr int kSpikedPlatformDamageHp = 1;
 
 int PlatformWidthForStyle(std::uint8_t style) noexcept {
   return style == 0 ? kPlatformWideWidth : kPlatformNarrowWidth;
+}
+
+bool OverlapsPlatformX(int px, int plat_x, int plat_w) noexcept {
+  return px + kPlayerHalfWidth >= plat_x &&
+         px - kPlayerHalfWidth <= plat_x + plat_w;
 }
 
 std::pair<std::int32_t, std::int32_t> CircularPlatformPosition(
@@ -89,8 +89,8 @@ void MovingPlatforms::PopulateFromArea(
 
     const int ex = static_cast<int>(ent.x);
     const int ey = static_cast<int>(ent.y);
-    const int tx = ex / kTilePx;
-    const int ty = ey / kTilePx;
+    const int tx = ex / assets::kTilePx;
+    const int ty = ey / assets::kTilePx;
     const auto idx =
       static_cast<std::uint8_t>(ent.type_id - kEntityPlatformFirst);
 
@@ -165,18 +165,14 @@ void MovingPlatforms::StepAndCarry(
     plat.dy_fp = plat.y_fp - old_y_fp;
   }
 
-  if (!riding_platform_.has_value()) {
+  const std::optional<std::size_t> riding_id = player.RidingPlatformId();
+  if (!riding_id.has_value() || *riding_id >= platforms_.size()) {
     return;
   }
 
-  const MovingPlatform& plat = platforms_[*riding_platform_];
+  const MovingPlatform& plat = platforms_[*riding_id];
   player.body.x_fp += plat.dx_fp;
   player.body.y_fp += plat.dy_fp;
-  if (auto* g = std::get_if<GroundedMode>(&player.mode)) {
-    g->on_platform = true;
-  } else {
-    player.mode = GroundedMode{.on_platform = true};
-  }
 }
 
 void MovingPlatforms::ResolveRiding(
@@ -184,36 +180,26 @@ void MovingPlatforms::ResolveRiding(
   WorldFeedback& feedback
 ) noexcept {
   if (!player.IsActive() || player.IsInWater()) {
-    riding_platform_.reset();
-    if (auto* g = std::get_if<GroundedMode>(&player.mode)) {
-      g->on_platform = false;
-    }
-
     return;
   }
 
-  if (riding_platform_.has_value()) {
-    if (!player.IsOnPlatform() || player.body.vy_fp < 0) {
-      riding_platform_.reset();
+  if (
+    const std::optional<std::size_t> riding_id = player.RidingPlatformId();
+    riding_id.has_value() && *riding_id < platforms_.size()
+  ) {
+    if (player.body.vy_fp < 0) {
+      StartPlayerFall(player);
       player.platform_regrab_cooldown = kPlatformRegrabCooldownFrames;
       return;
     }
 
-    const MovingPlatform& plat = platforms_[*riding_platform_];
+    const MovingPlatform& plat = platforms_[*riding_id];
     const int plat_x = PxFromFixed(plat.x_fp);
     const int plat_y = PxFromFixed(plat.y_fp);
     const int plat_w = PlatformWidthForStyle(plat.style);
-    const int px = player.PixelX();
 
-    if (
-      px + kPlayerHalfWidth < plat_x || px - kPlayerHalfWidth > plat_x + plat_w
-    ) {
-      riding_platform_.reset();
-      const bool sprinting = player.IsSprinting();
-      player.mode = AirborneMode{
-        .jumped_since_grounded = false,
-        .sprinting = sprinting,
-      };
+    if (!OverlapsPlatformX(player.PixelX(), plat_x, plat_w)) {
+      StartPlayerFall(player);
       return;
     }
 
@@ -235,31 +221,26 @@ void MovingPlatforms::ResolveRiding(
     const int plat_w = PlatformWidthForStyle(plat.style);
 
     if (
-      px + kPlayerHalfWidth >= plat_x &&
-      px - kPlayerHalfWidth <= plat_x + plat_w &&
+      OverlapsPlatformX(px, plat_x, plat_w) &&
       py >= plat_y - kPlatformLandTolerancePx &&
       py <= plat_y + kPlatformLandTolerancePx
     ) {
       if (plat.spiked) {
-        if (player.invuln_timer == 0) {
-          ApplyPlayerDamage(
-            player,
-            kSpikedPlatformDamageHp,
-            plat_x + plat_w / kHalfDivisor
-          );
-          feedback.player_hurt = true;
-        }
-
+        (void)ApplyPlayerDamage(
+          player,
+          kSpikedPlatformDamageHp,
+          plat_x + (plat_w / 2),
+          feedback
+        );
         return;
       }
 
       plat.started = true;
-      riding_platform_ = i;
       player.body.y_fp = FixedFromPx(plat_y);
       player.body.vy_fp = 0;
       const bool sprinting = player.IsSprinting();
       player.mode = GroundedMode{
-        .on_platform = true,
+        .riding_platform_id = i,
         .sprinting = sprinting,
       };
       return;
@@ -267,10 +248,7 @@ void MovingPlatforms::ResolveRiding(
   }
 }
 
-void MovingPlatforms::EmitSprites(
-  RenderQueue& queue,
-  const assets::SpriteSheet& platform_sprites
-) const {
+void MovingPlatforms::EmitSprites(RenderQueue& queue) const {
   for (const MovingPlatform& plat : platforms_) {
     const auto sid = static_cast<std::uint16_t>(
       kSpritePlatformBase + plat.style +
@@ -278,7 +256,7 @@ void MovingPlatforms::EmitSprites(
     );
     queue.Push(
       RenderLayer::kActors,
-      platform_sprites,
+      SpriteBankId::kPlatform,
       sid,
       PxFromFixed(plat.x_fp),
       PxFromFixed(plat.y_fp)

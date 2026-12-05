@@ -89,15 +89,14 @@ target_link_libraries(kellogg_presentation
 )
 
 add_library(kellogg_world STATIC
-    src/world/actor_pool.cc
-    src/world/actors/bubbles.cc
-    src/world/actors/doors.cc
-    src/world/actors/pickups.cc
-    src/world/actors/springs_clouds.cc
     src/world/camera.cc
+    src/world/doors.cc
+    src/world/interactables.cc
     src/world/kinematic_body.cc
+    src/world/level_world.cc
     src/world/moving_platforms.cc
     src/world/player_controller.cc
+    src/world/projectiles.cc
     src/world/tile_collision.cc
     src/world/tile_effects.cc
 )

@@ -11,6 +11,7 @@ namespace kellogg::engine {
 
 inline constexpr int kLogicalWidth = 320;
 inline constexpr int kLogicalHeight = 200;
+inline constexpr int kPlayfieldHeight = 176;
 inline constexpr std::size_t kIndexedPaletteSize = 256;
 inline constexpr std::uint8_t kOpaqueAlpha = 255;
 

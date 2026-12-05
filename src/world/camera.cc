@@ -4,12 +4,13 @@
 
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "world/world_utils.h"
 
 namespace kellogg::world {
 namespace {
 
-constexpr int kTilePx = static_cast<int>(assets::kTileWidth);
-constexpr int kHalfDivisor = 2;
+constexpr int kHalfWidth = kPlayfieldWidth / 2;
+constexpr int kHalfHeight = kPlayfieldHeight / 2;
 constexpr int kLookDownMaxPanPx = 32;
 constexpr int kLookDownPanStepPx = 2;
 constexpr int kCameraDeadzoneLeft = 129;
@@ -18,8 +19,20 @@ constexpr int kCameraDeadzoneTop = 89;
 constexpr int kCameraDeadzoneBottom = 151;
 constexpr int kCameraMaxStepPx = 4;
 
-int ClampAxis(int value, int max_value) noexcept {
-  return std::clamp(value, 0, std::max(0, max_value));
+void ClampCameraToMap(
+  CameraState& camera,
+  const assets::TileMap& map
+) noexcept {
+  const int max_cam_x = std::max(
+    0,
+    static_cast<int>(map.width) * assets::kTilePx - kPlayfieldWidth
+  );
+  const int max_cam_y = std::max(
+    0,
+    static_cast<int>(map.height) * assets::kTilePx - kPlayfieldHeight
+  );
+  camera.x = std::clamp(camera.x, 0, max_cam_x);
+  camera.y = std::clamp(camera.y, 0, max_cam_y);
 }
 
 }  // namespace
@@ -30,12 +43,10 @@ void SnapCameraToPoint(
   int target_y,
   const assets::TileMap& map
 ) noexcept {
-  const int max_cam_x = static_cast<int>(map.width) * kTilePx - kPlayfieldWidth;
-  const int max_cam_y =
-    static_cast<int>(map.height) * kTilePx - kPlayfieldHeight;
-  camera.x = ClampAxis(target_x - (kPlayfieldWidth / kHalfDivisor), max_cam_x);
-  camera.y = ClampAxis(target_y - (kPlayfieldHeight / kHalfDivisor), max_cam_y);
+  camera.x = target_x - kHalfWidth;
+  camera.y = target_y - kHalfHeight;
   camera.look_down_offset = 0;
+  ClampCameraToMap(camera, map);
 }
 
 void UpdateCamera(
@@ -51,13 +62,8 @@ void UpdateCamera(
   }
 
   const int target_look_down = want_look_down ? kLookDownMaxPanPx : 0;
-  if (camera.look_down_offset < target_look_down) {
-    camera.look_down_offset =
-      std::min(camera.look_down_offset + kLookDownPanStepPx, target_look_down);
-  } else if (camera.look_down_offset > target_look_down) {
-    camera.look_down_offset =
-      std::max(camera.look_down_offset - kLookDownPanStepPx, target_look_down);
-  }
+  camera.look_down_offset =
+    Approach(camera.look_down_offset, target_look_down, kLookDownPanStepPx);
 
   const int screen_x = target_x - camera.x;
   const int screen_y = target_y - (camera.y - camera.look_down_offset);
@@ -76,15 +82,9 @@ void UpdateCamera(
     dy = screen_y - kCameraDeadzoneBottom;
   }
 
-  dx = std::clamp(dx, -kCameraMaxStepPx, kCameraMaxStepPx);
-  dy = std::clamp(dy, -kCameraMaxStepPx, kCameraMaxStepPx);
-
-  const int max_cam_x = static_cast<int>(map.width) * kTilePx - kPlayfieldWidth;
-  const int max_cam_y =
-    static_cast<int>(map.height) * kTilePx - kPlayfieldHeight;
-
-  camera.x = ClampAxis(camera.x + dx, max_cam_x);
-  camera.y = ClampAxis(camera.y + dy, max_cam_y);
+  camera.x += std::clamp(dx, -kCameraMaxStepPx, kCameraMaxStepPx);
+  camera.y += std::clamp(dy, -kCameraMaxStepPx, kCameraMaxStepPx);
+  ClampCameraToMap(camera, map);
 }
 
 }  // namespace kellogg::world

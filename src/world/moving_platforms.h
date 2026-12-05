@@ -1,13 +1,10 @@
 #ifndef KELLOGG_WORLD_MOVING_PLATFORMS_H_
 #define KELLOGG_WORLD_MOVING_PLATFORMS_H_
 
-#include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 #include "assets/level.h"
-#include "assets/srb.h"
 #include "world/player_controller.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
@@ -32,8 +29,10 @@ struct MovingPlatform {
   int pause_timer = 0;
 };
 
-// Solid moving platforms (H, V, small/large circular, spiked). Stepped before
-// player physics to carry riders, then resolved after physics for landing/exit.
+// Solid moving platforms (H, V, small/large circular, spiked). Riding state
+// lives exclusively in GroundedMode::riding_platform_id so leaving
+// GroundedMode (jump, spring, box bounce, damage, warp) dismounts
+// automatically.
 class MovingPlatforms {
  public:
   void PopulateFromArea(
@@ -50,14 +49,7 @@ class MovingPlatforms {
 
   void ResolveRiding(PlayerState& player, WorldFeedback& feedback) noexcept;
 
-  void EmitSprites(
-    RenderQueue& queue,
-    const assets::SpriteSheet& platform_sprites
-  ) const;
-
-  void ClearRiding() noexcept {
-    riding_platform_.reset();
-  }
+  void EmitSprites(RenderQueue& queue) const;
 
   [[nodiscard]] const std::vector<MovingPlatform>& Platforms() const noexcept {
     return platforms_;
@@ -65,7 +57,6 @@ class MovingPlatforms {
 
  private:
   int platform_angle_ = 0;
-  std::optional<std::size_t> riding_platform_;
   std::vector<MovingPlatform> platforms_;
 };
 

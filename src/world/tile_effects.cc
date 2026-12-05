@@ -1,12 +1,13 @@
 #include "world/tile_effects.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "assets/tile_bank.h"
+#include "world/entity_ids.h"
 #include "world/kinematic_body.h"
 #include "world/player_controller.h"
 #include "world/tile_collision.h"
@@ -15,19 +16,12 @@
 namespace kellogg::world {
 namespace {
 
-constexpr int kTilePx = static_cast<int>(assets::kTileWidth);
-
-constexpr std::uint8_t kEntityFlake0 = 151;
-constexpr std::uint8_t kEntityFlake1 = 153;
-constexpr std::uint8_t kEntityFlake2 = 154;
-
 // Collectible tile slots (400..426 in TileBank).
 constexpr std::uint16_t kFlakeTileStride = 8U;
-constexpr std::uint16_t kFlakeTileBase = 400U;
-constexpr std::uint16_t kFlakeBackgroundBase = 424U;
+constexpr std::uint16_t kFlakeTileBase =
+  static_cast<std::uint16_t>(assets::TileBank::kCerealBaseSlot);
+constexpr std::uint16_t kFlakeBackgroundBase = kFlakeTileBase + 24U;
 constexpr int kFlakeAnimPeriodTicks = 6;
-constexpr int kFlakesPerHeal = 50;
-constexpr int kFlakeHealHp = 2;
 
 // Animated hidden & crumbling blocks (W*ANI.ICO slots 0x1AB..0x1BF).
 constexpr int kBlockAnimStepFrames = 9;
@@ -57,21 +51,11 @@ void StampFlakeTile(
   const FlakeTile& flake,
   int anim_frame
 ) noexcept {
-  if (
-    flake.tx < 0 || flake.ty < 0 || flake.tx >= static_cast<int>(map.width) ||
-    flake.ty >= static_cast<int>(map.height)
-  ) {
-    return;
-  }
-
-  const std::size_t map_idx = static_cast<std::size_t>(flake.ty) * map.width +
-                              static_cast<std::size_t>(flake.tx);
-  const std::uint16_t flags = map.tiles[map_idx] & assets::kTileFlagMask;
   const auto slot = static_cast<std::uint16_t>(
     kFlakeTileBase + flake.variant * kFlakeTileStride +
     static_cast<std::uint16_t>(anim_frame)
   );
-  map.tiles[map_idx] = static_cast<std::uint16_t>(flags | slot);
+  map.SetTileIndex(flake.tx, flake.ty, slot);
 }
 
 }  // namespace
@@ -90,8 +74,8 @@ void TileEffects::PopulateFromArea(
       continue;
     }
 
-    const int tx = static_cast<int>(ent.x) / kTilePx;
-    const int ty = static_cast<int>(ent.y) / kTilePx;
+    const int tx = static_cast<int>(ent.x) / assets::kTilePx;
+    const int ty = static_cast<int>(ent.y) / assets::kTilePx;
     const std::uint8_t variant = ent.type_id == kEntityFlake0
                                    ? 0U
                                    : (ent.type_id == kEntityFlake1 ? 1U : 2U);
@@ -106,22 +90,6 @@ void TileEffects::PopulateFromArea(
   }
 }
 
-void TileEffects::RecordCollectedFlake(
-  PlayerState& player,
-  WorldFeedback& feedback
-) noexcept {
-  ++collected_flakes_;
-  ++flakes_since_heal_;
-  ++feedback.flakes_delta;
-  feedback.flake_collected = true;
-
-  if (flakes_since_heal_ >= kFlakesPerHeal) {
-    flakes_since_heal_ -= kFlakesPerHeal;
-    player.health = std::min(kPlayerMaxHealth, player.health + kFlakeHealHp);
-    feedback.healed_or_key = true;
-  }
-}
-
 void TileEffects::TriggerBlockAnimation(
   assets::TileMap& map,
   int tx,
@@ -129,10 +97,7 @@ void TileEffects::TriggerBlockAnimation(
   bool from_below,
   WorldFeedback& feedback
 ) {
-  if (
-    tx < 0 || ty < 0 || tx >= static_cast<int>(map.width) ||
-    ty >= static_cast<int>(map.height)
-  ) {
+  if (!map.InBounds(tx, ty)) {
     return;
   }
 
@@ -142,49 +107,43 @@ void TileEffects::TriggerBlockAnimation(
     }
   }
 
-  const std::size_t idx =
-    static_cast<std::size_t>(ty) * map.width + static_cast<std::size_t>(tx);
-  const std::uint16_t raw = map.tiles[idx];
-  const std::uint16_t tile_id = raw & assets::kTileIndexMask;
+  const std::uint16_t tile_id = map.TryAt(tx, ty) & assets::kTileIndexMask;
+  std::uint16_t start_tile = 0;
+  std::uint16_t target_tile = 0;
+  int step_dir = 0;
 
   if (TileCollision::IsHiddenBlockTile(tile_id)) {
     const auto variant = static_cast<std::size_t>(tile_id - kHiddenBlockFirst);
-    const std::uint16_t start_tile = kHiddenBlockStart[variant];
-    map.tiles[idx] =
-      static_cast<std::uint16_t>((raw & assets::kTileFlagMask) | start_tile);
-    animated_blocks_.push_back(
-      {
-        .tx = tx,
-        .ty = ty,
-        .current_tile = start_tile,
-        .target_tile = kHiddenBlockEnd[variant],
-        .step_dir = -1,
-        .timer = kBlockAnimStepFrames,
-      }
-    );
-    feedback.crumble_block = true;
+    start_tile = kHiddenBlockStart[variant];
+    target_tile = kHiddenBlockEnd[variant];
+    step_dir = -1;
   } else if (!from_below && TileCollision::IsCrumbleBlockTile(tile_id)) {
     const auto variant = static_cast<std::size_t>(tile_id - kCrumbleBlockFirst);
-    const std::uint16_t start_tile = kCrumbleBlockStart[variant];
-    map.tiles[idx] =
-      static_cast<std::uint16_t>((raw & assets::kTileFlagMask) | start_tile);
-    animated_blocks_.push_back(
-      {
-        .tx = tx,
-        .ty = ty,
-        .current_tile = start_tile,
-        .target_tile = kCrumbleBlockEnd[variant],
-        .step_dir = 1,
-        .timer = kBlockAnimStepFrames,
-      }
-    );
-    feedback.crumble_block = true;
+    start_tile = kCrumbleBlockStart[variant];
+    target_tile = kCrumbleBlockEnd[variant];
+    step_dir = 1;
+  } else {
+    return;
   }
+
+  map.SetTileIndex(tx, ty, start_tile);
+  animated_blocks_.push_back(
+    {
+      .tx = tx,
+      .ty = ty,
+      .current_tile = start_tile,
+      .target_tile = target_tile,
+      .step_dir = step_dir,
+      .timer = kBlockAnimStepFrames,
+    }
+  );
+  feedback.Emit(WorldEvent::kCrumbleBlock);
 }
 
 void TileEffects::Step(
   assets::TileMap& map,
   PlayerState& player,
+  LevelInventory& inventory,
   WorldFeedback& feedback
 ) {
   ++flake_anim_tick_;
@@ -200,30 +159,21 @@ void TileEffects::Step(
   const bool can_collect = player.IsActive();
 
   for (FlakeTile& flake : flake_tiles_) {
-    if (flake.collected) {
+    if (flake.collected || !map.InBounds(flake.tx, flake.ty)) {
       continue;
     }
-
-    if (
-      flake.tx < 0 || flake.ty < 0 || flake.tx >= static_cast<int>(map.width) ||
-      flake.ty >= static_cast<int>(map.height)
-    ) {
-      continue;
-    }
-
-    const std::size_t map_idx = static_cast<std::size_t>(flake.ty) * map.width +
-                                static_cast<std::size_t>(flake.tx);
-    const std::uint16_t flags = map.tiles[map_idx] & assets::kTileFlagMask;
 
     if (can_collect) {
-      const int fx = flake.tx * kTilePx;
-      const int fy = flake.ty * kTilePx;
-      if (BoxesOverlap(pbox, {fx, fy, fx + kTilePx, fy + kTilePx})) {
+      const int fx = flake.tx * assets::kTilePx;
+      const int fy = flake.ty * assets::kTilePx;
+      if (
+        BoxesOverlap(pbox, {fx, fy, fx + assets::kTilePx, fy + assets::kTilePx})
+      ) {
         flake.collected = true;
         const auto bg_slot =
           static_cast<std::uint16_t>(kFlakeBackgroundBase + flake.variant);
-        map.tiles[map_idx] = static_cast<std::uint16_t>(flags | bg_slot);
-        RecordCollectedFlake(player, feedback);
+        map.SetTileIndex(flake.tx, flake.ty, bg_slot);
+        HealPlayer(player, inventory.CollectFlake(feedback));
         continue;
       }
     }
@@ -252,11 +202,7 @@ void TileEffects::Step(
       static_cast<int>(anim.current_tile) + anim.step_dir
     );
     anim.timer = kBlockAnimStepFrames;
-
-    const std::size_t map_idx = static_cast<std::size_t>(anim.ty) * map.width +
-                                static_cast<std::size_t>(anim.tx);
-    const std::uint16_t flags = map.tiles[map_idx] & assets::kTileFlagMask;
-    map.tiles[map_idx] = static_cast<std::uint16_t>(flags | anim.current_tile);
+    map.SetTileIndex(anim.tx, anim.ty, anim.current_tile);
     ++i;
   }
 }

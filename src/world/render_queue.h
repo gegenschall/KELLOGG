@@ -5,8 +5,6 @@
 #include <span>
 #include <vector>
 
-#include "assets/srb.h"
-
 namespace kellogg::world {
 
 // Matches original START.EXE z_layer draw passes (0 = doors, 1 = objects/
@@ -17,16 +15,31 @@ enum class RenderLayer : std::uint8_t {
   kPlayer = 2,
 };
 
+// Pure sprite-sheet identifier so kellogg_world never depends on SpriteSheet,
+// SpriteFrame, or UI assets. GameplayScreen resolves bank -> SpriteSheet once.
+enum class SpriteBankId : std::uint8_t {
+  kCharacter = 0,
+  kCereal = 1,
+  kDoors = 2,
+  kVitamin = 3,
+  kKeys = 4,
+  kFlower = 5,
+  kCloud = 6,
+  kPlatform = 7,
+  kBubble = 8,
+};
+
 struct SpriteDrawCmd {
   RenderLayer layer = RenderLayer::kActors;
-  const assets::SpriteFrame* frame = nullptr;
+  SpriteBankId bank = SpriteBankId::kCharacter;
+  std::uint16_t sprite_id = 0;
   int world_x = 0;
   int world_y = 0;
   bool white_flash = false;
 };
 
-// Lightweight z-layered sprite draw list produced by world simulation and
-// consumed by GameplayScreen::Render() without knowing concrete actor types.
+// Lightweight z-layered sprite descriptor list produced by world simulation
+// and resolved to SpriteFrames by GameplayScreen::Render().
 class RenderQueue {
  public:
   void Clear() noexcept {
@@ -35,35 +48,22 @@ class RenderQueue {
 
   void Push(
     RenderLayer layer,
-    const assets::SpriteFrame* frame,
-    int world_x,
-    int world_y,
-    bool white_flash = false
-  ) {
-    if (frame == nullptr) {
-      return;
-    }
-
-    commands_.push_back(
-      {
-        .layer = layer,
-        .frame = frame,
-        .world_x = world_x,
-        .world_y = world_y,
-        .white_flash = white_flash,
-      }
-    );
-  }
-
-  void Push(
-    RenderLayer layer,
-    const assets::SpriteSheet& sheet,
+    SpriteBankId bank,
     std::uint16_t sprite_id,
     int world_x,
     int world_y,
     bool white_flash = false
   ) {
-    Push(layer, sheet.Find(sprite_id), world_x, world_y, white_flash);
+    commands_.push_back(
+      {
+        .layer = layer,
+        .bank = bank,
+        .sprite_id = sprite_id,
+        .world_x = world_x,
+        .world_y = world_y,
+        .white_flash = white_flash,
+      }
+    );
   }
 
   [[nodiscard]] std::span<const SpriteDrawCmd> Commands() const noexcept {

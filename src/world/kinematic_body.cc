@@ -6,41 +6,18 @@
 
 #include "assets/ico.h"
 #include "assets/level.h"
-#include "assets/srb.h"
 #include "world/tile_collision.h"
+#include "world/world_utils.h"
 
 namespace kellogg::world {
 namespace {
 
-constexpr int kTilePx = static_cast<int>(assets::kTileWidth);
-constexpr int kTileHalfPx = kTilePx / 2;
 constexpr int kWallProbeBottomOffset = 1;
 constexpr int kWallProbeMidOffset = 17;
 constexpr int kWallProbeTopOffset = 33;
 constexpr int kWallTopProbeMinHeight = 32;
 
 }  // namespace
-
-Box SpriteWorldBox(
-  const assets::SpriteFrame* frame,
-  int x,
-  int y,
-  int fallback_w,
-  int fallback_h
-) noexcept {
-  if (frame == nullptr) {
-    return {x, y, x + fallback_w, y + fallback_h};
-  }
-
-  const int left = x - static_cast<int>(frame->origin_x);
-  const int top = y - static_cast<int>(frame->origin_y);
-  return {
-    .left = left,
-    .top = top,
-    .right = left + static_cast<int>(frame->width),
-    .bottom = top + static_cast<int>(frame->height),
-  };
-}
 
 void AccelerateHorizontal(
   std::int32_t& vx_fp,
@@ -65,10 +42,8 @@ void AccelerateHorizontal(
     } else {
       vx_fp = std::max(vx_fp - decel, max_vx);
     }
-  } else if (vx_fp > 0) {
-    vx_fp = std::max(0, vx_fp - decel);
-  } else if (vx_fp < 0) {
-    vx_fp = std::min(0, vx_fp + decel);
+  } else {
+    vx_fp = ApproachZero(vx_fp, decel);
   }
 }
 
@@ -77,9 +52,12 @@ bool CheckWallCollision(
   const TileCollision& collision,
   int x,
   int y,
-  int height
+  int height,
+  bool skip_bottom_probe
 ) noexcept {
-  if (collision.IsWallAt(map, x, y - kWallProbeBottomOffset)) {
+  if (
+    !skip_bottom_probe && collision.IsWallAt(map, x, y - kWallProbeBottomOffset)
+  ) {
     return true;
   }
 
@@ -103,26 +81,24 @@ bool CheckCeilingCollision(
   int x,
   int y,
   int height,
+  bool check_bumpable_blocks,
   std::optional<TileCoord>& bumped_tile
 ) noexcept {
   const int head_y = y - height;
   for (const int probe_x : {x - kFootProbeHalfSpan, x + kFootProbeHalfSpan}) {
-    if (collision.IsCeilingAt(map, probe_x, head_y)) {
-      if (probe_x >= 0 && head_y >= 0) {
-        bumped_tile = TileCoord{probe_x / kTilePx, head_y / kTilePx};
-      }
-
-      return true;
+    const bool hit_ceiling = collision.IsCeilingAt(map, probe_x, head_y);
+    bool hit_bumpable = false;
+    if (!hit_ceiling && check_bumpable_blocks) {
+      const std::uint16_t tile_id =
+        collision.TileIndexAtPixel(map, probe_x, head_y);
+      hit_bumpable = TileCollision::IsHintBlockTile(tile_id) ||
+                     TileCollision::IsHiddenBlockTile(tile_id);
     }
 
-    const std::uint16_t tile_id =
-      collision.TileIndexAtPixel(map, probe_x, head_y);
-    if (
-      TileCollision::IsHintBlockTile(tile_id) ||
-      TileCollision::IsHiddenBlockTile(tile_id)
-    ) {
+    if (hit_ceiling || hit_bumpable) {
       if (probe_x >= 0 && head_y >= 0) {
-        bumped_tile = TileCoord{probe_x / kTilePx, head_y / kTilePx};
+        bumped_tile =
+          TileCoord{probe_x / assets::kTilePx, head_y / assets::kTilePx};
       }
 
       return true;
@@ -132,25 +108,25 @@ bool CheckCeilingCollision(
   return false;
 }
 
-std::optional<int> ProbeSlopeY(
+std::optional<SlopeHit> ProbeSlope(
   const assets::TileMap& map,
   const TileCollision& collision,
   int x,
   int y
 ) noexcept {
-  if (const auto s = collision.SlopeSurfaceYAt(map, x, y); s.has_value()) {
+  if (const auto s = collision.SlopeAt(map, x, y); s.has_value()) {
     return s;
   }
 
   if (
-    const auto s = collision.SlopeSurfaceYAt(map, x, y + kTileHalfPx);
+    const auto s = collision.SlopeAt(map, x, y + assets::kTileHalfPx);
     s.has_value()
   ) {
     return s;
   }
 
   if (
-    const auto s = collision.SlopeSurfaceYAt(map, x, y - kTileHalfPx);
+    const auto s = collision.SlopeAt(map, x, y - assets::kTileHalfPx);
     s.has_value()
   ) {
     return s;
@@ -169,7 +145,7 @@ bool ProbeSolidFloor(
   for (const int probe_x : {x - kFootProbeHalfSpan, x + kFootProbeHalfSpan}) {
     if (collision.IsSolidFloorAt(map, probe_x, y)) {
       if (probe_x >= 0 && y >= 0) {
-        stood_tile = TileCoord{probe_x / kTilePx, y / kTilePx};
+        stood_tile = TileCoord{probe_x / assets::kTilePx, y / assets::kTilePx};
       }
 
       return true;
@@ -186,7 +162,7 @@ bool CanGrabClimbable(
   int head_y
 ) noexcept {
   return collision.IsClimbableAt(map, x, head_y) ||
-         collision.IsClimbableAt(map, x, head_y + kTileHalfPx);
+         collision.IsClimbableAt(map, x, head_y + assets::kTileHalfPx);
 }
 
 bool MoveHorizontalWithWalls(
@@ -194,7 +170,8 @@ bool MoveHorizontalWithWalls(
   int half_width,
   int height,
   const assets::TileMap& map,
-  const TileCollision& collision
+  const TileCollision& collision,
+  bool skip_bottom_probe
 ) noexcept {
   if (body.vx_fp == 0) {
     return false;
@@ -203,7 +180,14 @@ bool MoveHorizontalWithWalls(
   const std::int32_t next_x_fp = body.x_fp + body.vx_fp;
   const int next_x = PxFromFixed(next_x_fp);
   const int probe_x = next_x + (body.vx_fp > 0 ? half_width : -half_width);
-  if (!CheckWallCollision(map, collision, probe_x, body.PixelY(), height)) {
+  if (!CheckWallCollision(
+        map,
+        collision,
+        probe_x,
+        body.PixelY(),
+        height,
+        skip_bottom_probe
+      )) {
     body.x_fp = next_x_fp;
     return false;
   }

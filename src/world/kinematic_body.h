@@ -5,7 +5,6 @@
 #include <optional>
 
 #include "assets/level.h"
-#include "assets/srb.h"
 #include "world/tile_collision.h"
 
 namespace kellogg::world {
@@ -36,20 +35,20 @@ struct Box {
   int top = 0;
   int right = 0;
   int bottom = 0;
+
+  [[nodiscard]] constexpr int CenterX() const noexcept {
+    return (left + right) / 2;
+  }
+
+  [[nodiscard]] constexpr int CenterY() const noexcept {
+    return (top + bottom) / 2;
+  }
 };
 
 [[nodiscard]] constexpr bool BoxesOverlap(const Box& a, const Box& b) noexcept {
   return a.left < b.right && a.right > b.left && a.top < b.bottom &&
          a.bottom > b.top;
 }
-
-[[nodiscard]] Box SpriteWorldBox(
-  const assets::SpriteFrame* frame,
-  int x,
-  int y,
-  int fallback_w,
-  int fallback_h
-) noexcept;
 
 // Reusable 16.16 fixed-point kinematic body shared by player, bouncing flakes,
 // and future enemies/projectiles.
@@ -91,24 +90,32 @@ void AccelerateHorizontal(
   std::int32_t max_vx
 ) noexcept;
 
+// Wall side probes at y-1, y-17, and y-33 (when height > 32) matching
+// 1010:6537. When standing on a slope, START.EXE skips the bottom y-1 probe so
+// the player walks smoothly onto adjacent flat hilltop tiles flagged 0x4000.
 [[nodiscard]] bool CheckWallCollision(
   const assets::TileMap& map,
   const TileCollision& collision,
   int x,
   int y,
-  int height
+  int height,
+  bool skip_bottom_probe = false
 ) noexcept;
 
+// Checks ceiling collision at (x +/- foot_span, y - height). Set
+// `check_bumpable_blocks` to true only for the player so future hopping
+// enemies do not trigger hidden or '?' hint blocks.
 [[nodiscard]] bool CheckCeilingCollision(
   const assets::TileMap& map,
   const TileCollision& collision,
   int x,
   int y,
   int height,
+  bool check_bumpable_blocks,
   std::optional<TileCoord>& bumped_tile
 ) noexcept;
 
-[[nodiscard]] std::optional<int> ProbeSlopeY(
+[[nodiscard]] std::optional<SlopeHit> ProbeSlope(
   const assets::TileMap& map,
   const TileCollision& collision,
   int x,
@@ -137,7 +144,8 @@ bool MoveHorizontalWithWalls(
   int half_width,
   int height,
   const assets::TileMap& map,
-  const TileCollision& collision
+  const TileCollision& collision,
+  bool skip_bottom_probe = false
 ) noexcept;
 
 // Steps a lightweight bouncing point body (bouncing flakes, arcing projectiles)

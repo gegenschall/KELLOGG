@@ -11,7 +11,9 @@
 
 namespace kellogg::game {
 
-inline constexpr std::size_t kOverworldLevelCount = 21;
+inline constexpr std::size_t kOverworldLevelCount =
+  static_cast<std::size_t>(assets::kCampaignLevelCount);
+inline constexpr std::string_view kTutorialLevelStem = "W1L0";
 inline constexpr int kWorld2UnlockLevel = 8;
 inline constexpr int kWorld3UnlockLevel = 15;
 inline constexpr int kWorld2OverlayX = 190;

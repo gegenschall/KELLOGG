@@ -40,18 +40,12 @@ class TileEffects {
     WorldFeedback& feedback
   );
 
-  void Step(assets::TileMap& map, PlayerState& player, WorldFeedback& feedback);
-
-  // Records a flake collected from a non-tile source (e.g. shattered cereal
-  // box) so the 50-flake +2 HP heal threshold stays unified.
-  void RecordCollectedFlake(
+  void Step(
+    assets::TileMap& map,
     PlayerState& player,
+    LevelInventory& inventory,
     WorldFeedback& feedback
-  ) noexcept;
-
-  [[nodiscard]] int CollectedFlakes() const noexcept {
-    return collected_flakes_;
-  }
+  );
 
   [[nodiscard]] const std::vector<FlakeTile>& FlakeTiles() const noexcept {
     return flake_tiles_;
@@ -63,8 +57,6 @@ class TileEffects {
   }
 
  private:
-  int collected_flakes_ = 0;
-  int flakes_since_heal_ = 0;
   int flake_anim_tick_ = 0;
   int flake_anim_frame_ = 0;
   std::vector<FlakeTile> flake_tiles_;

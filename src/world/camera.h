@@ -7,7 +7,7 @@
 namespace kellogg::world {
 
 inline constexpr int kPlayfieldWidth = engine::kLogicalWidth;
-inline constexpr int kPlayfieldHeight = 176;
+inline constexpr int kPlayfieldHeight = engine::kPlayfieldHeight;
 
 struct CameraState {
   int x = 0;

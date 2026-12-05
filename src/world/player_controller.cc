@@ -11,20 +11,18 @@
 #include "assets/asset_types.h"
 #include "assets/ico.h"
 #include "assets/level.h"
-#include "assets/srb.h"
-#include "world/camera.h"
+#include "world/entity_ids.h"
 #include "world/kinematic_body.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
 #include "world/world_input.h"
+#include "world/world_utils.h"
 
 namespace kellogg::world {
 namespace {
 
-constexpr int kTilePx = static_cast<int>(assets::kTileWidth);
-constexpr int kTileHalfPx = kTilePx / 2;
-constexpr int kHalfDivisor = 2;
+constexpr int kDuckHeightDivisor = 2;
 constexpr int kJumpHeadroomMargin = 10;
 constexpr int kWaterSurfaceTolerance = 4;
 
@@ -58,6 +56,7 @@ constexpr std::int32_t kDeathGravity = 0x00000800;    // 0.03125 px/f^2
 constexpr std::int32_t kDeathDriftVx = -0x00010000;   // -1.0 px/f
 
 constexpr int kSlopeProbeSnapMargin = 10;
+constexpr int kDownhillSlopeSnapPx = 2;
 constexpr int kStandardDamageHp = 2;
 
 // Universal player sprite IDs (left-facing adds +50 / +0x32).
@@ -80,7 +79,7 @@ constexpr std::uint16_t kSpriteCocoClimbFirst = 0x0027U;
 constexpr std::uint32_t kSpriteCocoClimbCount = 4U;
 constexpr std::uint16_t kSpriteExitDoor = 0x002DU;
 
-constexpr std::uint32_t kWalkAnimDivisor = 5U;
+constexpr std::uint32_t kWalkAnimDivisor = 4U;
 constexpr std::uint32_t kSprintAnimDivisor = 4U;
 constexpr std::uint32_t kSwimAnimDivisor = 10U;
 constexpr std::uint32_t kHangAnimDivisor = 8U;
@@ -113,8 +112,8 @@ constexpr std::array<CharacterTraits, assets::kCharacterCount>
   kCharacterTraits = {{
     // kTony
     {
-      .standing_height = 40,
-      .water_offset = 42,
+      .standing_height = kDefaultStandingHeight,
+      .water_offset = kDefaultWaterOffset,
       .water_policy = WaterPolicy::kDamage,
       .can_sprint = true,
       .can_glide = false,
@@ -123,7 +122,7 @@ constexpr std::array<CharacterTraits, assets::kCharacterCount>
     },
     // kSmacks
     {
-      .standing_height = 40,
+      .standing_height = kDefaultStandingHeight,
       .water_offset = 22,
       .water_policy = WaterPolicy::kSwim,
       .can_sprint = false,
@@ -143,8 +142,8 @@ constexpr std::array<CharacterTraits, assets::kCharacterCount>
     },
     // kCoco
     {
-      .standing_height = 40,
-      .water_offset = 42,
+      .standing_height = kDefaultStandingHeight,
+      .water_offset = kDefaultWaterOffset,
       .water_policy = WaterPolicy::kDamage,
       .can_sprint = false,
       .can_glide = false,
@@ -153,21 +152,19 @@ constexpr std::array<CharacterTraits, assets::kCharacterCount>
     },
   }};
 
-template <class... Ts>
-struct Overloaded : Ts... {
-  using Ts::operator()...;
-};
-
-void LandAtY(PlayerState& player, int world_y) noexcept {
+void LandAtY(PlayerState& player, int world_y, int slope_state = 0) noexcept {
   player.body.y_fp = FixedFromPx(world_y);
   player.body.vy_fp = 0;
   if (auto* g = std::get_if<GroundedMode>(&player.mode)) {
-    g->on_platform = false;
+    g->riding_platform_id.reset();
+    g->slope_state = slope_state;
     return;
   }
 
-  const bool sprinting = player.IsSprinting();
-  player.mode = GroundedMode{.sprinting = sprinting};
+  GroundedMode next{};
+  next.slope_state = slope_state;
+  next.sprinting = player.IsSprinting();
+  player.mode = next;
 }
 
 bool TryJumpLiftoff(
@@ -201,7 +198,7 @@ bool TryJumpLiftoff(
     .uninterruptible_spring = false,
     .air_frames = 0,
   };
-  feedback.jumped = true;
+  feedback.Emit(WorldEvent::kJump);
   return true;
 }
 
@@ -219,13 +216,14 @@ void StepClimbing(
   if (climb.dir > 0) {
     int target_y = std::max(
       0,
-      ((player.PixelY() - player.StandingHeight()) / kTilePx) * kTilePx
+      ((player.PixelY() - player.StandingHeight()) / assets::kTilePx) *
+        assets::kTilePx
     );
     if (
       (collision.FlagsAtPixel(map, player.PixelX(), target_y) &
         kTileQuadMask) == kSolidBottomHalf
     ) {
-      target_y += kTileHalfPx;
+      target_y += assets::kTileHalfPx;
     }
 
     player.body.y_fp = FixedFromPx(target_y);
@@ -328,7 +326,7 @@ void StepSwimming(
       player.body.vy_fp = kPlayerJumpVy;
       player.jump_held_frames = kCoyoteJumpBufferFrames;
       player.mode = AirborneMode{.jumped_since_grounded = true};
-      feedback.jumped = true;
+      feedback.Emit(WorldEvent::kJump);
     } else {
       player.body.vy_fp = kSmacksSwimUpVy;
     }
@@ -364,6 +362,7 @@ void StepSwimming(
           player.PixelX(),
           next_y,
           player.CurrentHeight(),
+          true,
           events.head_bumped_tile
         )) {
       player.body.y_fp = next_y_fp;
@@ -384,7 +383,6 @@ void StepLandAndAirControl(
 ) noexcept {
   const CharacterTraits& traits = TraitsForCharacter(player.character);
 
-  // Ducking, look-down camera timer, and Coco climb-down when grounded.
   bool ducking = false;
   if (auto* g = std::get_if<GroundedMode>(&player.mode)) {
     g->ducking = input.down && !input.left && !input.right;
@@ -406,7 +404,6 @@ void StepLandAndAirControl(
     }
   }
 
-  // Horizontal acceleration & Tony ALT sprint.
   const bool want_sprint = traits.can_sprint && input.special &&
                            (player.IsGrounded() || player.IsSprinting());
   const std::int32_t max_vx =
@@ -449,7 +446,6 @@ void StepLandAndAirControl(
     }
   }
 
-  // Variable jump height release clamp.
   if (auto* a = std::get_if<AirborneMode>(&player.mode)) {
     if (
       !a->uninterruptible_spring && !jump_down &&
@@ -467,7 +463,7 @@ void StepLandAndAirControl(
         .flap_vy_fp = kToucanInitialFlapVy,
         .glide_timer = 0,
       };
-      feedback.flapped_or_splashed = true;
+      feedback.Emit(WorldEvent::kWingFlap);
     }
   } else if (auto* gl = std::get_if<GlidingMode>(&player.mode)) {
     if (input.down) {
@@ -481,7 +477,7 @@ void StepLandAndAirControl(
         gl->flap_vy_fp += kToucanFlapDecay;
         player.body.vy_fp = gl->flap_vy_fp;
         gl->glide_timer = 0;
-        feedback.flapped_or_splashed = true;
+        feedback.Emit(WorldEvent::kWingFlap);
       }
     }
   }
@@ -520,6 +516,7 @@ bool StepVerticalCollision(
         next_x,
         next_y,
         player.CurrentHeight(),
+        true,
         events.head_bumped_tile
       )
     ) {
@@ -539,9 +536,10 @@ bool StepVerticalCollision(
   if (!was_grounded && player.body.vy_fp > 0) {
     const std::uint16_t foot_tile =
       collision.TileIndexAtPixel(map, next_x, cur_y);
-    if (collision.IsSpikeTile(foot_tile) && player.invuln_timer == 0) {
-      ApplyPlayerDamage(player, kStandardDamageHp, next_x);
-      feedback.player_hurt = true;
+    if (
+      collision.IsSpikeTile(foot_tile) &&
+      ApplyPlayerDamage(player, kStandardDamageHp, next_x, feedback)
+    ) {
       return true;
     }
   }
@@ -550,33 +548,31 @@ bool StepVerticalCollision(
     return false;
   }
 
-  const auto slope_y = ProbeSlopeY(map, collision, next_x, cur_y);
+  const auto slope = ProbeSlope(map, collision, next_x, cur_y);
   if (
-    slope_y.has_value() && cur_y >= *slope_y &&
-    (was_grounded || prev_y <= *slope_y + kSlopeProbeSnapMargin)
+    slope.has_value() && cur_y >= slope->surface_y &&
+    (was_grounded || prev_y <= slope->surface_y + kSlopeProbeSnapMargin)
   ) {
-    LandAtY(player, *slope_y);
+    LandAtY(player, slope->surface_y, slope->dir);
   } else if (
     ProbeSolidFloor(map, collision, next_x, cur_y, events.stood_on_tile)
   ) {
     const int snapped_y = cur_y & kSnapFloorMask;
-    if (was_grounded || prev_y <= snapped_y + kTileHalfPx) {
-      LandAtY(player, snapped_y);
+    if (was_grounded || prev_y <= snapped_y + assets::kTileHalfPx) {
+      LandAtY(player, snapped_y, 0);
     }
   } else {
     const auto below_slope =
-      was_grounded ? ProbeSlopeY(map, collision, next_x, cur_y + kTileHalfPx)
-                   : std::nullopt;
+      was_grounded
+        ? ProbeSlope(map, collision, next_x, cur_y + assets::kTileHalfPx)
+        : std::nullopt;
     if (
-      below_slope.has_value() && *below_slope <= cur_y + kSlopeProbeSnapMargin
+      below_slope.has_value() &&
+      below_slope->surface_y <= cur_y + kSlopeProbeSnapMargin
     ) {
-      LandAtY(player, *below_slope);
+      LandAtY(player, below_slope->surface_y, below_slope->dir);
     } else if (was_grounded) {
-      const bool sprinting = player.IsSprinting();
-      player.mode = AirborneMode{
-        .jumped_since_grounded = false,
-        .sprinting = sprinting,
-      };
+      StartPlayerFall(player);
     }
   }
 
@@ -598,7 +594,7 @@ void ResolveWaterInteraction(
     case WaterPolicy::kSwim:
       player.body.vy_fp = std::min(player.body.vy_fp, kSmacksDiveVy);
       player.mode = SwimmingMode{};
-      feedback.flapped_or_splashed = true;
+      feedback.Emit(WorldEvent::kWaterSplash);
       break;
 
     case WaterPolicy::kFloat:
@@ -607,14 +603,12 @@ void ResolveWaterInteraction(
 
     case WaterPolicy::kDamage:
       player.body.y_fp = FixedFromPx(surface_y);
-      if (player.invuln_timer == 0) {
-        ApplyPlayerDamage(
-          player,
-          kStandardDamageHp,
-          player.PixelX() + player.facing
-        );
-        feedback.player_hurt = true;
-      } else {
+      if (!ApplyPlayerDamage(
+            player,
+            kStandardDamageHp,
+            player.PixelX() + player.facing,
+            feedback
+          )) {
         player.body.vy_fp = kPlayerJumpVy;
         player.mode = AirborneMode{.jumped_since_grounded = true};
       }
@@ -646,7 +640,7 @@ int PlayerState::StandingHeight() const noexcept {
 int PlayerState::CurrentHeight() const noexcept {
   const int base = StandingHeight();
   const auto* g = std::get_if<GroundedMode>(&mode);
-  return (g != nullptr && g->ducking) ? (base / kHalfDivisor) : base;
+  return (g != nullptr && g->ducking) ? (base / kDuckHeightDivisor) : base;
 }
 
 Box PlayerState::Hitbox() const noexcept {
@@ -654,34 +648,38 @@ Box PlayerState::Hitbox() const noexcept {
 }
 
 std::uint16_t PlayerState::SpriteId() const noexcept {
-  if (std::holds_alternative<ExitingDoorMode>(mode)) {
-    return kSpriteExitDoor;
-  }
-
+  bool apply_mirror = true;
   const std::uint16_t base = std::visit(
     Overloaded{
-      [](const ExitingDoorMode&) noexcept { return kSpriteExitDoor; },
+      [&apply_mirror](const ExitingDoorMode&) noexcept {
+        apply_mirror = false;
+        return kSpriteExitDoor;
+      },
       [](const DyingMode&) noexcept { return kSpriteHurt; },
       [this](const ClimbingMode&) noexcept {
-        const auto frame = static_cast<std::uint16_t>(
-          (anim_tick / kHangAnimDivisor) % kSpriteCocoClimbCount
+        return CyclingSpriteId(
+          kSpriteCocoClimbFirst,
+          kSpriteCocoClimbCount,
+          anim_tick,
+          kHangAnimDivisor
         );
-        return static_cast<std::uint16_t>(kSpriteCocoClimbFirst + frame);
       },
       [this](const HangingMode&) noexcept {
-        const auto frame =
-          body.vx_fp != 0
-            ? static_cast<std::uint16_t>(
-                (anim_tick / kHangAnimDivisor) % kSpriteCocoHangCount
-              )
-            : std::uint16_t{0U};
-        return static_cast<std::uint16_t>(kSpriteCocoHangFirst + frame);
+        return body.vx_fp != 0 ? CyclingSpriteId(
+                                   kSpriteCocoHangFirst,
+                                   kSpriteCocoHangCount,
+                                   anim_tick,
+                                   kHangAnimDivisor
+                                 )
+                               : kSpriteCocoHangFirst;
       },
       [this](const SwimmingMode&) noexcept {
-        const auto frame = static_cast<std::uint16_t>(
-          (anim_tick / kSwimAnimDivisor) % kSpriteSwimCount
+        return CyclingSpriteId(
+          kSpriteSwimFirst,
+          kSpriteSwimCount,
+          anim_tick,
+          kSwimAnimDivisor
         );
-        return static_cast<std::uint16_t>(kSpriteSwimFirst + frame);
       },
       [this](const GlidingMode&) noexcept {
         return body.vy_fp < 0 ? kSpriteToucanFlap : kSpriteToucanGlide;
@@ -695,15 +693,20 @@ std::uint16_t PlayerState::SpriteId() const noexcept {
         }
 
         if (g.sprinting && TraitsForCharacter(character).can_sprint) {
-          const auto frame = static_cast<std::uint16_t>(
-            (anim_tick / kSprintAnimDivisor) % kSpriteSprintCount
+          return CyclingSpriteId(
+            kSpriteSprintFirst,
+            kSpriteSprintCount,
+            anim_tick,
+            kSprintAnimDivisor
           );
-          return static_cast<std::uint16_t>(kSpriteSprintFirst + frame);
         }
 
         if (body.vx_fp != 0) {
-          return static_cast<std::uint16_t>(
-            (anim_tick / kWalkAnimDivisor) % kSpriteWalkCount
+          return CyclingSpriteId(
+            0U,
+            kSpriteWalkCount,
+            anim_tick,
+            kWalkAnimDivisor
           );
         }
 
@@ -722,7 +725,7 @@ std::uint16_t PlayerState::SpriteId() const noexcept {
     mode
   );
 
-  if (facing < 0) {
+  if (apply_mirror && facing < 0) {
     return static_cast<std::uint16_t>(base + kMirrorOffset);
   }
 
@@ -737,24 +740,18 @@ bool PlayerState::IsVisible() const noexcept {
   return true;
 }
 
-void PlayerState::EmitSprite(
-  RenderQueue& queue,
-  const assets::SpriteSheet& char_sprites
-) const {
-  if (!IsVisible() || char_sprites.Frames().empty()) {
+void PlayerState::EmitSprite(RenderQueue& queue) const {
+  if (!IsVisible()) {
     return;
   }
 
-  const assets::SpriteFrame* frame = char_sprites.Find(SpriteId());
-  if (frame == nullptr) {
-    frame = char_sprites.Find(0);
-  }
-
-  if (frame == nullptr) {
-    frame = &char_sprites.Frames().front();
-  }
-
-  queue.Push(RenderLayer::kPlayer, frame, PixelX(), PixelY());
+  queue.Push(
+    RenderLayer::kPlayer,
+    SpriteBankId::kCharacter,
+    SpriteId(),
+    PixelX(),
+    PixelY()
+  );
 }
 
 void ResetPlayerAt(
@@ -771,6 +768,14 @@ void ResetPlayerAt(
   player.health = std::clamp(health, kPlayerMinRespawnHealth, kPlayerMaxHealth);
 }
 
+void TeleportPlayerTo(PlayerState& player, int world_x, int world_y) noexcept {
+  player.body.x_fp = FixedFromPx(world_x);
+  player.body.y_fp = FixedFromPx(world_y);
+  player.body.vx_fp = 0;
+  player.body.vy_fp = 0;
+  player.mode = AirborneMode{};
+}
+
 void SwitchPlayerCharacter(
   PlayerState& player,
   assets::CharacterId next_character
@@ -785,19 +790,42 @@ void SwitchPlayerCharacter(
   }
 }
 
-void ApplyPlayerDamage(
-  PlayerState& player,
-  int damage_hp,
-  int source_x
-) noexcept {
-  if (!player.IsActive() || player.invuln_timer > 0 || damage_hp <= 0) {
+void HealPlayer(PlayerState& player, int heal_hp) noexcept {
+  if (heal_hp <= 0 || !player.IsActive()) {
     return;
   }
 
+  player.health = std::min(kPlayerMaxHealth, player.health + heal_hp);
+}
+
+void GrantMilkInvincibility(PlayerState& player) noexcept {
+  player.invuln_timer = kPlayerMilkInvulnFrames;
+  player.milk_invincible = true;
+}
+
+void StartPlayerFall(PlayerState& player) noexcept {
+  const bool sprinting = player.IsSprinting();
+  player.mode = AirborneMode{
+    .jumped_since_grounded = false,
+    .sprinting = sprinting,
+  };
+}
+
+bool ApplyPlayerDamage(
+  PlayerState& player,
+  int damage_hp,
+  int source_x,
+  WorldFeedback& feedback
+) noexcept {
+  if (!player.IsActive() || player.invuln_timer > 0 || damage_hp <= 0) {
+    return false;
+  }
+
+  feedback.Emit(WorldEvent::kPlayerHurt);
   player.health = std::max(0, player.health - damage_hp);
   if (player.health <= 0) {
     StartPlayerDeath(player);
-    return;
+    return true;
   }
 
   const int push_dir = player.PixelX() >= source_x ? 1 : -1;
@@ -806,6 +834,7 @@ void ApplyPlayerDamage(
   player.invuln_timer = kPlayerHurtInvulnFrames;
   player.milk_invincible = false;
   player.mode = AirborneMode{.jumped_since_grounded = true};
+  return true;
 }
 
 void LaunchPlayerSpring(
@@ -844,7 +873,6 @@ PlayerStepEvents StepPlayerController(
   const assets::TileMap& map,
   const TileCollision& collision,
   std::optional<int> water_world_y,
-  int camera_y,
   WorldFeedback& feedback
 ) noexcept {
   PlayerStepEvents events{};
@@ -938,15 +966,30 @@ PlayerStepEvents StepPlayerController(
     return events;
   }
 
+  const std::int32_t prev_x_fp = player.body.x_fp;
+  const std::int32_t prev_y_fp = player.body.y_fp;
+  const int prev_slope = player.SlopeState();
+
+  // Matches START.EXE 1010:6537: skip the bottom (y - 1) wall probe while
+  // standing on a slope so walking up onto a 0x4000-walled hilltop tile does
+  // not snag at the crest.
   MoveHorizontalWithWalls(
     player.body,
     kPlayerHalfWidth,
     player.CurrentHeight(),
     map,
-    collision
+    collision,
+    prev_slope != 0
   );
 
-  // Gravity for airborne & gliding modes.
+  // Matches START.EXE 1010:6350: press feet down by 2 px when descending a
+  // slope so the player stays glued onto lower slope / flat bottom tiles.
+  const bool moving_downhill = (prev_slope > 0 && player.body.vx_fp < 0) ||
+                               (prev_slope < 0 && player.body.vx_fp > 0);
+  if (moving_downhill) {
+    player.body.y_fp += FixedFromPx(kDownhillSlopeSnapPx);
+  }
+
   if (std::holds_alternative<GlidingMode>(player.mode)) {
     player.body.vy_fp =
       std::min(player.body.vy_fp + kToucanGlideGravity, kToucanGlideMaxVy);
@@ -963,13 +1006,29 @@ PlayerStepEvents StepPlayerController(
     return events;
   }
 
-  if (water_world_y.has_value()) {
-    ResolveWaterInteraction(player, *water_world_y, feedback);
+  // Matches START.EXE 1010:64c0: if climbing a slope pushed the player's head
+  // into a ceiling, revert the step and stop horizontal motion.
+  if (player.IsOnSlope() && player.body.y_fp < prev_y_fp) {
+    std::optional<TileCoord> slope_ceiling_tile;
+    if (
+      CheckCeilingCollision(
+        map,
+        collision,
+        player.PixelX(),
+        player.PixelY(),
+        player.CurrentHeight(),
+        false,
+        slope_ceiling_tile
+      )
+    ) {
+      player.body.x_fp = prev_x_fp;
+      player.body.y_fp = prev_y_fp;
+      player.body.vx_fp = 0;
+    }
   }
 
-  if (player.PixelY() > camera_y + kPlayfieldHeight + kTilePx) {
-    StartPlayerDeath(player);
-    feedback.player_hurt = true;
+  if (water_world_y.has_value()) {
+    ResolveWaterInteraction(player, *water_world_y, feedback);
   }
 
   return events;

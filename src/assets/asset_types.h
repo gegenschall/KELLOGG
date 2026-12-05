@@ -16,8 +16,18 @@ namespace kellogg::assets {
 inline constexpr std::size_t kCharacterCount = 4;
 inline constexpr std::size_t kWorldCount = 3;
 inline constexpr std::size_t kAudioBankCount = 3;
+inline constexpr int kCampaignLevelCount = 21;
 inline constexpr int kTitleScreenWidth = 320;
 inline constexpr int kTitleScreenHeight = 480;
+
+inline constexpr std::uint8_t kKey1Bit = 0x01U;
+inline constexpr std::uint8_t kKey2Bit = 0x02U;
+inline constexpr std::uint8_t kKey3Bit = 0x04U;
+inline constexpr std::uint8_t kAllKeysMask = kKey1Bit | kKey2Bit | kKey3Bit;
+
+[[nodiscard]] constexpr std::uint8_t KeyBitForSlot(unsigned slot) noexcept {
+  return static_cast<std::uint8_t>(1U << slot);
+}
 
 enum class CharacterId : std::uint8_t {
   kTony = 0,
@@ -102,7 +112,7 @@ struct OverworldAssets {
   PccImage world3_overlay;
 };
 
-struct GameplayAssets {
+struct GameplaySpriteAssets {
   SpriteSheet doors_sprites;
   SpriteSheet vitamin_sprites;
   SpriteSheet keys_sprites;
@@ -110,6 +120,9 @@ struct GameplayAssets {
   SpriteSheet cloud_sprites;
   SpriteSheet platform_sprites;
   SpriteSheet bubble_sprites;
+};
+
+struct SwitchBoothAssets {
   std::array<PccImage, kCharacterCount> switch_unlocked;
   std::array<PccImage, kCharacterCount> switch_locked;
 };

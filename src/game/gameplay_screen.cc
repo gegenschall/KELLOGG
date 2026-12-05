@@ -6,14 +6,15 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/level.h"
 #include "assets/level_loader.h"
 #include "assets/pcc.h"
+#include "assets/srb.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -23,6 +24,7 @@
 #include "game/overworld_data.h"
 #include "game/run_state.h"
 #include "game/screen_helpers.h"
+#include "game/screen_navigator.h"
 #include "presentation/hud_renderer.h"
 #include "presentation/palette.h"
 #include "presentation/screen_layout.h"
@@ -32,17 +34,14 @@
 #include "presentation/tile_map_renderer.h"
 #include "presentation/water_line.h"
 #include "world/camera.h"
-#include "world/kinematic_body.h"
-#include "world/player_controller.h"
+#include "world/level_world.h"
 #include "world/render_queue.h"
-#include "world/tile_collision.h"
 #include "world/world_context.h"
 #include "world/world_input.h"
 
 namespace kellogg::game {
 namespace {
 
-constexpr int kTicksPerSecond = 70;
 constexpr int kDoorWarpFadeFrames = 14;
 constexpr int kHalfDivisor = 2;
 
@@ -79,6 +78,27 @@ constexpr std::array<world::RenderLayer, 3> kRenderLayers = {
   world::RenderLayer::kActors,
   world::RenderLayer::kPlayer,
 };
+
+struct WorldEventSfx {
+  world::WorldEvent event;
+  audio::SfxId sfx;
+};
+
+constexpr std::array<WorldEventSfx, 13> kWorldEventSfxMap = {{
+  {world::WorldEvent::kJump, audio::SfxId::kJump},
+  {world::WorldEvent::kWingFlap, audio::SfxId::kWingFlapSplash},
+  {world::WorldEvent::kWaterSplash, audio::SfxId::kWingFlapSplash},
+  {world::WorldEvent::kPlayerHurt, audio::SfxId::kPlayerHurt},
+  {world::WorldEvent::kFlakeCollected, audio::SfxId::kFlake},
+  {world::WorldEvent::kHeal, audio::SfxId::kKeyOrHeal},
+  {world::WorldEvent::kKeyPickup, audio::SfxId::kKeyOrHeal},
+  {world::WorldEvent::kVitaminCollected, audio::SfxId::kVitamin},
+  {world::WorldEvent::kCrumbleBlock, audio::SfxId::kCrumbleBlock},
+  {world::WorldEvent::kBoxBroken, audio::SfxId::kHit},
+  {world::WorldEvent::kSpringBounce, audio::SfxId::kSpringBounce},
+  {world::WorldEvent::kBubbleSpawned, audio::SfxId::kSmacksBubble},
+  {world::WorldEvent::kDoorActivated, audio::SfxId::kDoorWarp},
+}};
 
 world::WorldInput ToWorldInput(const InputState& input) noexcept {
   return {
@@ -117,7 +137,8 @@ void DrawOutlineRect(
 GameplayScreen::GameplayScreen(
   const assets::FloppyArchive& archive,
   const assets::HudAssets& hud_assets,
-  const assets::GameplayAssets& gameplay_assets,
+  const assets::GameplaySpriteAssets& sprite_assets,
+  const assets::SwitchBoothAssets& switch_booth_assets,
   const presentation::SmallFontRenderer& small_font,
   const GameStrings& strings,
   AudioController& audio,
@@ -125,13 +146,16 @@ GameplayScreen::GameplayScreen(
 ) noexcept
     : archive_(archive),
       hud_assets_(hud_assets),
-      gameplay_assets_(gameplay_assets),
+      sprite_assets_(sprite_assets),
+      switch_booth_assets_(switch_booth_assets),
       small_font_(small_font),
       strings_(strings),
       audio_(audio),
       run_state_(run_state),
       switch_palette_(
-        presentation::ToRgbaPalette(gameplay_assets.switch_unlocked[0].palette)
+        presentation::ToRgbaPalette(
+          switch_booth_assets.switch_unlocked[0].palette
+        )
       ) {}
 
 const engine::RgbaPalette& GameplayScreen::ActivePalette() const noexcept {
@@ -143,178 +167,89 @@ const engine::RgbaPalette& GameplayScreen::ActivePalette() const noexcept {
     return switch_palette_;
   }
 
-  return data_->warp_fader.Current();
+  return data_->warp_nav.CurrentPalette();
 }
 
 engine::RgbaPalette GameplayScreen::Enter(int level_number) {
-  Data next;
-  next.level_number = level_number;
-
-  std::string stem;
-  audio::MusicTrack track = audio::MusicTrack::kNatur1;
+  std::string_view stem = kTutorialLevelStem;
+  assets::WorldId world_id = assets::WorldId::kWorld1;
   assets::CharacterId start_char = run_state_.character;
+  std::string title;
+  audio::MusicTrack track = audio::MusicTrack::kNatur1;
 
   if (level_number == kTutorialLevelNumber) {
-    stem = "W1L0";
-    next.world = assets::WorldId::kWorld1;
     start_char = assets::CharacterId::kTony;
-    next.title = std::string(strings_.tutorial_title);
-    track = audio::MusicTrack::kNatur1;
+    title = std::string(strings_.tutorial_title);
   } else {
     const auto& node = OverworldNode(level_number);
-    stem = std::string(node.code);
-    next.world = node.world;
+    stem = node.code;
+    world_id = node.world;
     start_char = node.forced_character.value_or(run_state_.character);
-    next.title = std::string(node.display_name);
+    title = std::string(node.display_name);
     track = node.music;
   }
 
   assets::LevelAssets loaded =
-    assets::LoadLevel(archive_, stem, start_char, next.world);
-  next.map = std::move(loaded.map);
-  next.area = std::move(loaded.area);
-  next.tiles = std::move(loaded.tiles);
-  next.char_sprites = std::move(loaded.character_sprites);
-  next.cereal_sprites = std::move(loaded.cereal_sprites);
-  next.collision = world::TileCollision(next.world);
-
-  next.base_palette = presentation::ToRgbaPalette(loaded.palette);
-  next.warp_fader.SetImmediate(next.base_palette);
-
-  const int spawn_x = static_cast<int>(next.area.spawns[0].WorldX());
-  const int spawn_y = static_cast<int>(next.area.spawns[0].WorldY());
+    assets::LoadLevel(archive_, stem, start_char, world_id);
   const int start_hp = std::max(run_state_.health, kPlayerMinRespawnHealth);
-  world::ResetPlayerAt(next.player, start_char, spawn_x, spawn_y, start_hp);
-  world::SnapCameraToPoint(
-    next.camera,
-    next.player.PixelX(),
-    next.player.PixelY(),
-    next.map
+
+  assets::TileMap map = std::move(loaded.map);
+  assets::AreaData area = std::move(loaded.area);
+  engine::RgbaPalette base_palette =
+    presentation::ToRgbaPalette(loaded.palette);
+
+  data_.emplace(
+    Data{
+      .level_number = level_number,
+      .title = std::move(title),
+      .level_assets = std::move(loaded),
+      .world = world::LevelWorld(
+        world_id,
+        std::move(map),
+        std::move(area),
+        start_char,
+        start_hp
+      ),
+      .base_palette = base_palette,
+      .warp_nav = {},
+    }
   );
+  data_->warp_nav.SetImmediatePalette(data_->base_palette);
+  SyncRunState(*data_);
 
-  run_state_.character = start_char;
-  run_state_.health = next.player.health;
-  run_state_.flakes = 0;
-
-  next.timer_seconds = kInitialTimerSeconds;
-  next.timer_ticks = 0;
-  next.tile_effects.PopulateFromArea(next.area, next.map);
-  next.platforms.PopulateFromArea(next.area, next.map, next.collision);
-  next.actors.PopulateFromArea(next.area, next.map, next.collision);
-
-  data_ = std::move(next);
   audio_.PlayTrack(track, true);
   return ActivePalette();
 }
 
+void GameplayScreen::SyncRunState(const Data& data) noexcept {
+  run_state_.character = data.world.Player().character;
+  run_state_.health = data.world.Player().health;
+  run_state_.flakes =
+    static_cast<std::uint16_t>(data.world.Inventory().collected_flakes);
+}
+
 void GameplayScreen::SwitchCharacter(assets::CharacterId next_character) {
-  if (!data_.has_value() || data_->player.character == next_character) {
+  if (!data_.has_value() || data_->world.Player().character == next_character) {
     return;
   }
 
   Data& d = *data_;
-  world::SwitchPlayerCharacter(d.player, next_character);
-  run_state_.character = next_character;
-
-  assets::LoadTileBankCharacterCollectibles(
-    d.tiles,
-    archive_,
-    d.world,
-    next_character
-  );
-  d.char_sprites = assets::LoadCharacterSprites(archive_, next_character);
-  d.cereal_sprites =
-    assets::LoadCharacterCerealSprites(archive_, next_character);
-  d.base_palette = presentation::ToRgbaPalette(
-    assets::LoadWorldGameplayPalette(archive_, d.world, next_character)
-  );
-  d.warp_fader.SetImmediate(d.base_palette);
+  assets::ReloadLevelCharacter(d.level_assets, archive_, next_character);
+  d.world.SwitchCharacter(next_character);
+  d.base_palette = presentation::ToRgbaPalette(d.level_assets.palette);
+  d.warp_nav.SetImmediatePalette(d.base_palette);
+  SyncRunState(d);
 }
 
 void GameplayScreen::ApplyWorldFeedback(
   const world::WorldFeedback& feedback
 ) noexcept {
   run_state_.score += feedback.score_delta;
-  if (data_.has_value()) {
-    run_state_.flakes =
-      static_cast<std::uint16_t>(data_->tile_effects.CollectedFlakes());
-  }
 
-  if (feedback.jumped) {
-    audio_.TriggerSfx(audio::SfxId::kJump);
-  }
-
-  if (feedback.flapped_or_splashed) {
-    audio_.TriggerSfx(audio::SfxId::kWingFlapSplash);
-  }
-
-  if (feedback.player_hurt) {
-    audio_.TriggerSfx(audio::SfxId::kPlayerHurt);
-  }
-
-  if (feedback.flake_collected) {
-    audio_.TriggerSfx(audio::SfxId::kFlake);
-  }
-
-  if (feedback.healed_or_key) {
-    audio_.TriggerSfx(audio::SfxId::kKeyOrHeal);
-  }
-
-  if (feedback.vitamin_collected) {
-    audio_.TriggerSfx(audio::SfxId::kVitamin);
-  }
-
-  if (feedback.crumble_block) {
-    audio_.TriggerSfx(audio::SfxId::kCrumbleBlock);
-  }
-
-  if (feedback.box_broken) {
-    audio_.TriggerSfx(audio::SfxId::kHit);
-  }
-
-  if (feedback.spring_bounced) {
-    audio_.TriggerSfx(audio::SfxId::kSpringBounce);
-  }
-
-  if (feedback.cloud_bounced) {
-    audio_.TriggerSfx(audio::SfxId::kJump);
-  }
-
-  if (feedback.bubble_spawned) {
-    audio_.TriggerSfx(audio::SfxId::kSmacksBubble);
-  }
-
-  if (feedback.door_activated) {
-    audio_.TriggerSfx(audio::SfxId::kDoorWarp);
-  }
-}
-
-void GameplayScreen::UpdateWarpFade() {
-  Data& d = *data_;
-  d.warp_fader.Step();
-  if (d.warp_fader.Active()) {
-    return;
-  }
-
-  if (d.warp_phase == WarpPhase::kFadeOut) {
-    d.player.body.x_fp = world::FixedFromPx(d.warp_target_x);
-    d.player.body.y_fp = world::FixedFromPx(d.warp_target_y);
-    d.player.body.vx_fp = 0;
-    d.player.body.vy_fp = 0;
-    d.player.mode = world::AirborneMode{};
-    d.platforms.ClearRiding();
-    d.actors.ClearBubbles();
-    world::SnapCameraToPoint(
-      d.camera,
-      d.player.PixelX(),
-      d.player.PixelY(),
-      d.map
-    );
-    d.warp_fader.StartFadeTo(d.base_palette, kDoorWarpFadeFrames);
-    d.warp_phase = WarpPhase::kFadeIn;
-  } else if (d.warp_phase == WarpPhase::kFadeIn) {
-    d.warp_phase = WarpPhase::kNone;
-    d.warp_fader.SetImmediate(d.base_palette);
+  for (const WorldEventSfx& entry : kWorldEventSfxMap) {
+    if (feedback.Has(entry.event)) {
+      audio_.TriggerSfx(entry.sfx);
+    }
   }
 }
 
@@ -330,7 +265,7 @@ void GameplayScreen::TickSwitchMenu(const InputState& input) {
   } else if (input.confirm_pressed || input.special_pressed) {
     const assets::CharacterId chosen =
       kSwitchDisplayOrder[static_cast<std::size_t>(d.switch_cursor)];
-    if ((run_state_.unlocked_chars_mask & CharacterUnlockBit(chosen)) != 0U) {
+    if (run_state_.IsCharacterUnlocked(chosen)) {
       SwitchCharacter(chosen);
       d.switch_menu_open = false;
       audio_.TriggerSfx(audio::SfxId::kKeyOrHeal);
@@ -346,9 +281,8 @@ GameplayStepResult GameplayScreen::MakeResult(
   return {
     .action = action,
     .secret_warp_level = secret_warp_level,
-    .collected_flakes = d.tile_effects.CollectedFlakes(),
-    .collected_vitamins_mask = d.actors.VitaminsMask(),
-    .total_vitamins = static_cast<int>(d.area.vitamin_count),
+    .collected_vitamins_mask = d.world.Inventory().vitamins_mask,
+    .total_vitamins = static_cast<int>(d.world.Area().vitamin_count),
   };
 }
 
@@ -365,7 +299,7 @@ GameplayStepResult GameplayScreen::Tick(const InputState& input) {
   }
 
   if (input.back_pressed) {
-    run_state_.health = d.player.health;
+    SyncRunState(d);
     return MakeResult(
       d.level_number == kTutorialLevelNumber ? GameplayAction::kExitToMenu
                                              : GameplayAction::kExitToOverworld
@@ -389,51 +323,23 @@ GameplayStepResult GameplayScreen::Tick(const InputState& input) {
     SwitchCharacter(static_cast<assets::CharacterId>(idx));
   }
 
-  if (d.warp_phase != WarpPhase::kNone) {
-    UpdateWarpFade();
+  if (d.warp_nav.Step(false)) {
     return {};
   }
 
-  ++d.tick;
+  const world::WorldStepResult step = d.world.Step(ToWorldInput(input));
+  ApplyWorldFeedback(step.feedback);
+  SyncRunState(d);
 
-  // Level timer (599 -> 0 s, 70 ticks/sec).
-  if (d.player.IsActive()) {
-    ++d.timer_ticks;
-    if (d.timer_ticks >= kTicksPerSecond) {
-      d.timer_ticks = 0;
-      if (d.timer_seconds > 0) {
-        --d.timer_seconds;
-      }
-
-      if (d.timer_seconds == 0 && !d.timed_out) {
-        d.timed_out = true;
-        world::StartPlayerDeath(d.player);
-        audio_.TriggerSfx(audio::SfxId::kPlayerHurt);
-      }
-    }
+  if (step.door.kind == world::DoorInteractionKind::kSecretWarp) {
+    return MakeResult(GameplayAction::kSecretWarp, step.door.secret_warp_level);
   }
 
-  const world::WorldInput world_input = ToWorldInput(input);
-  world::WorldFeedback feedback{};
-
-  // Phase 0: Stationary door interaction before movement.
-  const world::DoorInteraction door_interaction =
-    d.actors.TryInteractWithDoors(world_input, d.player, d.area, feedback);
-  if (door_interaction.kind == world::DoorInteractionKind::kSecretWarp) {
-    ApplyWorldFeedback(feedback);
-    run_state_.health = d.player.health;
-    return MakeResult(
-      GameplayAction::kSecretWarp,
-      door_interaction.secret_warp_level
-    );
-  }
-
-  if (door_interaction.kind == world::DoorInteractionKind::kSwitchBooth) {
-    ApplyWorldFeedback(feedback);
+  if (step.door.kind == world::DoorInteractionKind::kSwitchBooth) {
     d.switch_menu_open = true;
     d.switch_cursor = 0;
     for (std::size_t i = 0; i < kSwitchDisplayOrder.size(); ++i) {
-      if (kSwitchDisplayOrder[i] == d.player.character) {
+      if (kSwitchDisplayOrder[i] == d.world.Player().character) {
         d.switch_cursor = static_cast<int>(i);
         break;
       }
@@ -442,120 +348,91 @@ GameplayStepResult GameplayScreen::Tick(const InputState& input) {
     return {};
   }
 
-  if (door_interaction.kind == world::DoorInteractionKind::kTeleport) {
-    ApplyWorldFeedback(feedback);
-    d.platforms.ClearRiding();
-    d.warp_target_x = door_interaction.target_x;
-    d.warp_target_y = door_interaction.target_y;
-    d.warp_phase = WarpPhase::kFadeOut;
-    d.warp_fader.SetImmediate(d.base_palette);
-    d.warp_fader.StartFadeOut(
-      kDoorWarpFadeFrames,
-      presentation::GameplayPlayfieldFadeMask()
-    );
+  if (step.door.kind == world::DoorInteractionKind::kTeleport) {
+    const int target_x = step.door.target_x;
+    const int target_y = step.door.target_y;
+    const TransitionSpec warp_spec{
+      .fade_out_frames = kDoorWarpFadeFrames,
+      .hold_black_frames = 0,
+      .fade_in_frames = kDoorWarpFadeFrames,
+      .fade_mask = presentation::GameplayPlayfieldFadeMask(),
+      .allow_skip = false,
+    };
+    d.warp_nav
+      .TransitionTo(d.base_palette, warp_spec, [&d, target_x, target_y]() {
+        d.world.TeleportPlayer(target_x, target_y);
+        return d.base_palette;
+      });
     return {};
   }
 
-  // Phase 1: Solids (moving platforms step & carry riders).
-  d.platforms.StepAndCarry(d.map, d.collision, d.player);
-
-  // Phase 2: Player FSM & kinematics.
-  const std::optional<int> water_world_y = d.area.WaterLine();
-  const world::PlayerStepEvents events = world::StepPlayerController(
-    d.player,
-    world_input,
-    d.map,
-    d.collision,
-    water_world_y,
-    d.camera.y,
-    feedback
-  );
-
-  if (events.spawn_bubble) {
-    d.actors.SpawnBubble(d.player, feedback);
-  }
-
-  if (events.head_bumped_tile.has_value()) {
-    d.tile_effects.TriggerBlockAnimation(
-      d.map,
-      events.head_bumped_tile->tx,
-      events.head_bumped_tile->ty,
-      true,
-      feedback
-    );
-  }
-
-  if (events.stood_on_tile.has_value()) {
-    d.tile_effects.TriggerBlockAnimation(
-      d.map,
-      events.stood_on_tile->tx,
-      events.stood_on_tile->ty,
-      false,
-      feedback
-    );
-  }
-
-  // Phase 3: Post-physics solids, tile effects, and world actors.
-  d.platforms.ResolveRiding(d.player, feedback);
-  d.tile_effects.Step(d.map, d.player, feedback);
-  d.actors.StepAll(
-    d.map,
-    d.collision,
-    water_world_y,
-    d.player,
-    d.platforms,
-    d.tile_effects,
-    gameplay_assets_,
-    d.cereal_sprites,
-    feedback
-  );
-  ApplyWorldFeedback(feedback);
-
-  world::UpdateCamera(
-    d.camera,
-    d.player.PixelX(),
-    d.player.PixelY(),
-    d.player.WantLookDown(),
-    d.player.IsDying(),
-    d.map
-  );
-  run_state_.health = d.player.health;
-
-  if (events.exit_door_finished) {
+  if (step.exit_door_finished) {
     return MakeResult(GameplayAction::kCompletedLevel);
   }
 
-  if (events.death_finished) {
+  if (step.death_finished) {
     --run_state_.lives;
     if (run_state_.lives <= 0) {
       run_state_.lives = 0;
       return MakeResult(GameplayAction::kGameOver);
     }
 
-    const int spawn_x = static_cast<int>(d.area.spawns[0].WorldX());
-    const int spawn_y = static_cast<int>(d.area.spawns[0].WorldY());
-    world::ResetPlayerAt(
-      d.player,
-      d.player.character,
-      spawn_x,
-      spawn_y,
-      kPlayerMinRespawnHealth
-    );
-    run_state_.health = d.player.health;
-    d.platforms.ClearRiding();
-    d.actors.ClearBubbles();
-    d.timer_seconds = kInitialTimerSeconds;
-    d.timer_ticks = 0;
-    d.timed_out = false;
-    world::SnapCameraToPoint(
-      d.camera,
-      d.player.PixelX(),
-      d.player.PixelY(),
-      d.map
-    );
+    d.world.RespawnAtStart(kPlayerMinRespawnHealth);
+    SyncRunState(d);
   }
 
   return {};
+}
+
+const assets::SpriteFrame* GameplayScreen::ResolveSpriteFrame(
+  const Data& data,
+  world::SpriteBankId bank,
+  std::uint16_t sprite_id
+) const noexcept {
+  const assets::SpriteSheet* sheet = nullptr;
+  switch (bank) {
+    case world::SpriteBankId::kCharacter:
+      sheet = &data.level_assets.character_sprites;
+      break;
+    case world::SpriteBankId::kCereal:
+      sheet = &data.level_assets.cereal_sprites;
+      break;
+    case world::SpriteBankId::kDoors:
+      sheet = &sprite_assets_.doors_sprites;
+      break;
+    case world::SpriteBankId::kVitamin:
+      sheet = &sprite_assets_.vitamin_sprites;
+      break;
+    case world::SpriteBankId::kKeys:
+      sheet = &sprite_assets_.keys_sprites;
+      break;
+    case world::SpriteBankId::kFlower:
+      sheet = &sprite_assets_.flower_sprites;
+      break;
+    case world::SpriteBankId::kCloud:
+      sheet = &sprite_assets_.cloud_sprites;
+      break;
+    case world::SpriteBankId::kPlatform:
+      sheet = &sprite_assets_.platform_sprites;
+      break;
+    case world::SpriteBankId::kBubble:
+      sheet = &sprite_assets_.bubble_sprites;
+      break;
+  }
+
+  if (sheet == nullptr || sheet->Frames().empty()) {
+    return nullptr;
+  }
+
+  const assets::SpriteFrame* frame = sheet->Find(sprite_id);
+  if (frame == nullptr && bank == world::SpriteBankId::kCharacter) {
+    frame = sheet->Find(0);
+    if (frame == nullptr) {
+      frame = &sheet->Frames().front();
+    }
+  }
+
+  return frame;
 }
 
 void GameplayScreen::RenderSwitchMenu(engine::Blitter& blitter) const {
@@ -569,11 +446,10 @@ void GameplayScreen::RenderSwitchMenu(engine::Blitter& blitter) const {
 
   for (std::size_t i = 0; i < assets::kCharacterCount; ++i) {
     const assets::CharacterId cid = kSwitchDisplayOrder[i];
-    const bool unlocked =
-      (run_state_.unlocked_chars_mask & CharacterUnlockBit(cid)) != 0U;
-    const assets::PccImage& portrait = unlocked
-                                         ? gameplay_assets_.switch_unlocked[i]
-                                         : gameplay_assets_.switch_locked[i];
+    const bool unlocked = run_state_.IsCharacterUnlocked(cid);
+    const assets::PccImage& portrait =
+      unlocked ? switch_booth_assets_.switch_unlocked[i]
+               : switch_booth_assets_.switch_locked[i];
     const int px = kSwitchPortraitX[i];
     const int py = kSwitchPortraitY;
 
@@ -615,30 +491,33 @@ void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
     return;
   }
 
-  const std::optional<int> water_world_y = d.area.WaterLine();
+  const world::CameraState& camera = d.world.Camera();
+  const std::optional<int> water_world_y = d.world.WaterWorldY();
   const int water_screen_y = water_world_y.has_value()
-                               ? (*water_world_y - d.camera.y)
+                               ? (*water_world_y - camera.y)
                                : presentation::kNoWaterLine;
 
   engine::Blitter playfield = blitter.Clipped(presentation::kPlayfieldRect);
   presentation::DrawTileMap(
     playfield,
-    d.map,
-    d.tiles,
-    {d.camera.x, d.camera.y},
+    d.world.Map(),
+    d.level_assets.tiles,
+    {camera.x, camera.y},
     water_world_y
   );
 
-  // Generic z-layered sprite draw pass: GameplayScreen stays closed to
-  // concrete actor types as enemies and bosses are added in src/world/.
   world::RenderQueue queue;
-  d.actors.EmitSprites(queue, gameplay_assets_, d.cereal_sprites);
-  d.platforms.EmitSprites(queue, gameplay_assets_.platform_sprites);
-  d.player.EmitSprite(queue, d.char_sprites);
+  d.world.EmitSprites(queue);
 
   for (const world::RenderLayer layer : kRenderLayers) {
     for (const world::SpriteDrawCmd& cmd : queue.Commands()) {
-      if (cmd.layer != layer || cmd.frame == nullptr) {
+      if (cmd.layer != layer) {
+        continue;
+      }
+
+      const assets::SpriteFrame* frame =
+        ResolveSpriteFrame(d, cmd.bank, cmd.sprite_id);
+      if (frame == nullptr) {
         continue;
       }
 
@@ -648,16 +527,16 @@ void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
       };
       presentation::DrawSprite(
         playfield,
-        *cmd.frame,
-        cmd.world_x - d.camera.x,
-        cmd.world_y - d.camera.y,
+        *frame,
+        cmd.world_x - camera.x,
+        cmd.world_y - camera.y,
         params
       );
     }
   }
 
   // Pause / Time Out overlay banners.
-  if (d.paused || d.timed_out) {
+  if (d.paused || d.world.TimedOut()) {
     const int box_x = kScreenCenterX - (kBannerBoxWidth / kHalfDivisor);
     const int box_y = kBannerCenterY - kBannerBoxPadY;
     playfield.FillRect(
@@ -673,18 +552,19 @@ void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
   }
 
   // Bottom 320x24 GAMEBAR HUD.
+  const world::LevelInventory& inv = d.world.Inventory();
   const presentation::HudState hud{
-    .flakes = d.tile_effects.CollectedFlakes(),
-    .keys_mask = d.actors.KeysMask(),
+    .flakes = inv.collected_flakes,
+    .keys_mask = inv.keys_mask,
     .score = run_state_.score,
-    .health_half_hearts = d.player.health,
+    .health_half_hearts = d.world.Player().health,
     .lives = run_state_.lives,
-    .timer_seconds = d.timer_seconds,
+    .timer_seconds = d.world.TimerSeconds(),
   };
   presentation::DrawHudBar(
     blitter,
     hud_assets_,
-    d.char_sprites,
+    d.level_assets.character_sprites,
     hud,
     presentation::kPlayfieldHeight
   );

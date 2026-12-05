@@ -18,9 +18,7 @@ struct TileRange {
   std::uint16_t last = 0;
 };
 
-constexpr int kTilePx = static_cast<int>(assets::kTileWidth);
-constexpr int kTileHalfPx = kTilePx / 2;
-constexpr int kTileLocalMask = kTilePx - 1;
+constexpr int kTileLocalMask = assets::kTilePx - 1;
 constexpr int kSlopeShift = 1;
 constexpr int kMetaBitCount = 5;
 
@@ -33,10 +31,21 @@ constexpr std::array<std::uint16_t, 3> kWorld2Spikes = {
 };
 constexpr std::uint16_t kWorld3Spike = 0x0156U;
 
+// Shared top-half and slope tiles common to Worlds 1–3.
+constexpr std::array<TileRange, 5> kCommonTopHalf = {{
+  {kHiddenBlockFirst, kHiddenBlockLast},
+  {kCrumbleBlockFirst, kCrumbleBlockLast},
+  {0x1ABU, 0x1B0U},
+  {0x1B2U, 0x1B7U},
+  {0x1B9U, 0x1BEU},
+}};
+constexpr std::array<std::uint16_t, 2> kCommonSlopeUpLower = {0x008U, 0x00CU};
+constexpr std::array<std::uint16_t, 2> kCommonSlopeUpUpper = {0x009U, 0x00DU};
+constexpr std::array<std::uint16_t, 2> kCommonSlopeDownUpper = {0x00AU, 0x00EU};
+constexpr std::array<std::uint16_t, 2> kCommonSlopeDownLower = {0x00BU, 0x00FU};
+
 // World 1 (FUN_1010_06a0)
-constexpr std::array<TileRange, 17> kWorld1TopHalf = {{
-  {0x005U, 0x007U},
-  {0x010U, 0x012U},
+constexpr std::array<TileRange, 12> kWorld1TopHalf = {{
   {0x014U, 0x017U},
   {0x01CU, 0x027U},
   {0x02CU, 0x02FU},
@@ -49,30 +58,11 @@ constexpr std::array<TileRange, 17> kWorld1TopHalf = {{
   {0x091U, 0x098U},
   {0x09AU, 0x09FU},
   {0x100U, 0x101U},
-  {0x1ABU, 0x1B0U},
-  {0x1B2U, 0x1B7U},
-  {0x1B9U, 0x1BEU},
 }};
-constexpr std::array<std::uint16_t, 3> kWorld1SlopeUpLower = {
-  0x008U,
-  0x00CU,
-  0x01AU,
-};
-constexpr std::array<std::uint16_t, 3> kWorld1SlopeUpUpper = {
-  0x009U,
-  0x00DU,
-  0x01BU,
-};
-constexpr std::array<std::uint16_t, 3> kWorld1SlopeDownUpper = {
-  0x00AU,
-  0x00EU,
-  0x018U,
-};
-constexpr std::array<std::uint16_t, 3> kWorld1SlopeDownLower = {
-  0x00BU,
-  0x00FU,
-  0x019U,
-};
+constexpr std::array<std::uint16_t, 1> kWorld1SlopeUpLower = {0x01AU};
+constexpr std::array<std::uint16_t, 1> kWorld1SlopeUpUpper = {0x01BU};
+constexpr std::array<std::uint16_t, 1> kWorld1SlopeDownUpper = {0x018U};
+constexpr std::array<std::uint16_t, 1> kWorld1SlopeDownLower = {0x019U};
 
 // World 2 (FUN_1010_0aa3)
 constexpr std::array<TileRange, 6> kWorld2BottomHalf = {{
@@ -83,26 +73,19 @@ constexpr std::array<TileRange, 6> kWorld2BottomHalf = {{
   {0x1CFU, 0x1CFU},
   {0x1D5U, 0x1D5U},
 }};
-constexpr std::array<TileRange, 10> kWorld2TopHalf = {{
-  {0x005U, 0x007U},
-  {0x010U, 0x012U},
+constexpr std::array<TileRange, 5> kWorld2TopHalf = {{
   {0x014U, 0x01FU},
   {0x028U, 0x02FU},
   {0x05CU, 0x05FU},
   {0x082U, 0x082U},
   {0x189U, 0x18FU},
-  {0x1ABU, 0x1B0U},
-  {0x1B2U, 0x1B7U},
-  {0x1B9U, 0x1BEU},
 }};
 constexpr std::array<TileRange, 3> kWorld2FullSolid = {{
   {0x106U, 0x107U},
   {0x10EU, 0x10FU},
   {0x168U, 0x16BU},
 }};
-constexpr std::array<std::uint16_t, 11> kWorld2SlopeUpLower = {
-  0x008U,
-  0x00CU,
+constexpr std::array<std::uint16_t, 9> kWorld2SlopeUpLower = {
   0x020U,
   0x034U,
   0x056U,
@@ -113,9 +96,7 @@ constexpr std::array<std::uint16_t, 11> kWorld2SlopeUpLower = {
   0x092U,
   0x10DU,
 };
-constexpr std::array<std::uint16_t, 9> kWorld2SlopeUpUpper = {
-  0x009U,
-  0x00DU,
+constexpr std::array<std::uint16_t, 7> kWorld2SlopeUpUpper = {
   0x021U,
   0x035U,
   0x057U,
@@ -124,9 +105,7 @@ constexpr std::array<std::uint16_t, 9> kWorld2SlopeUpUpper = {
   0x0A3U,
   0x120U,
 };
-constexpr std::array<std::uint16_t, 9> kWorld2SlopeDownUpper = {
-  0x00AU,
-  0x00EU,
+constexpr std::array<std::uint16_t, 7> kWorld2SlopeDownUpper = {
   0x022U,
   0x036U,
   0x054U,
@@ -135,9 +114,7 @@ constexpr std::array<std::uint16_t, 9> kWorld2SlopeDownUpper = {
   0x0CCU,
   0x11DU,
 };
-constexpr std::array<std::uint16_t, 11> kWorld2SlopeDownLower = {
-  0x00BU,
-  0x00FU,
+constexpr std::array<std::uint16_t, 9> kWorld2SlopeDownLower = {
   0x023U,
   0x037U,
   0x055U,
@@ -150,9 +127,7 @@ constexpr std::array<std::uint16_t, 11> kWorld2SlopeDownLower = {
 };
 
 // World 3 (FUN_1010_1198)
-constexpr std::array<TileRange, 15> kWorld3TopHalf = {{
-  {0x005U, 0x007U},
-  {0x010U, 0x012U},
+constexpr std::array<TileRange, 10> kWorld3TopHalf = {{
   {0x014U, 0x017U},
   {0x025U, 0x025U},
   {0x052U, 0x054U},
@@ -163,38 +138,37 @@ constexpr std::array<TileRange, 15> kWorld3TopHalf = {{
   {0x154U, 0x155U},
   {0x16AU, 0x16CU},
   {0x186U, 0x186U},
-  {0x1ABU, 0x1B0U},
-  {0x1B2U, 0x1B7U},
-  {0x1B9U, 0x1BEU},
 }};
-constexpr std::array<std::uint16_t, 5> kWorld3SlopeUpLower = {
-  0x008U,
-  0x00CU,
+constexpr std::array<std::uint16_t, 3> kWorld3SlopeUpLower = {
   0x01AU,
   0x111U,
   0x12CU,
 };
-constexpr std::array<std::uint16_t, 5> kWorld3SlopeUpUpper = {
-  0x009U,
-  0x00DU,
+constexpr std::array<std::uint16_t, 3> kWorld3SlopeUpUpper = {
   0x01BU,
   0x112U,
   0x12DU,
 };
-constexpr std::array<std::uint16_t, 5> kWorld3SlopeDownUpper = {
-  0x00AU,
-  0x00EU,
+constexpr std::array<std::uint16_t, 3> kWorld3SlopeDownUpper = {
   0x018U,
   0x0E9U,
   0x168U,
 };
-constexpr std::array<std::uint16_t, 5> kWorld3SlopeDownLower = {
-  0x00BU,
-  0x00FU,
+constexpr std::array<std::uint16_t, 3> kWorld3SlopeDownLower = {
   0x019U,
   0x0EAU,
   0x169U,
 };
+
+void SetFlag(
+  std::array<std::uint16_t, assets::TileBank::kSlotCount>& table,
+  std::uint16_t id,
+  std::uint16_t flag
+) noexcept {
+  if (id < table.size()) {
+    table[id] = static_cast<std::uint16_t>(table[id] | flag);
+  }
+}
 
 void FillRanges(
   std::array<std::uint16_t, assets::TileBank::kSlotCount>& table,
@@ -203,9 +177,7 @@ void FillRanges(
 ) noexcept {
   for (const TileRange& r : ranges) {
     for (std::uint16_t id = r.first; id <= r.last; ++id) {
-      if (id < table.size()) {
-        table[id] = static_cast<std::uint16_t>(table[id] | flag);
-      }
+      SetFlag(table, id, flag);
     }
   }
 }
@@ -216,15 +188,33 @@ void FillIndices(
   std::uint16_t flag
 ) noexcept {
   for (const std::uint16_t id : indices) {
-    if (id < table.size()) {
-      table[id] = static_cast<std::uint16_t>(table[id] | flag);
-    }
+    SetFlag(table, id, flag);
   }
+}
+
+bool HasFlagBitAtPixel(
+  const assets::TileMap& map,
+  int world_x,
+  int world_y,
+  std::uint16_t bit
+) noexcept {
+  if (world_x < 0 || world_y < 0) {
+    return false;
+  }
+
+  return (map.TryAt(world_x / assets::kTilePx, world_y / assets::kTilePx) &
+           bit) != 0U;
 }
 
 }  // namespace
 
 TileCollision::TileCollision(assets::WorldId world) noexcept : world_(world) {
+  FillRanges(flags_, kCommonTopHalf, kSolidTopHalf);
+  FillIndices(flags_, kCommonSlopeUpLower, kSlopeUpLower);
+  FillIndices(flags_, kCommonSlopeUpUpper, kSlopeUpUpper);
+  FillIndices(flags_, kCommonSlopeDownUpper, kSlopeDownUpper);
+  FillIndices(flags_, kCommonSlopeDownLower, kSlopeDownLower);
+
   switch (world_) {
     case assets::WorldId::kWorld1:
       FillRanges(flags_, kWorld1TopHalf, kSolidTopHalf);
@@ -269,14 +259,7 @@ std::uint16_t TileCollision::RawWordAtTile(
   int tx,
   int ty
 ) const noexcept {
-  if (
-    tx < 0 || ty < 0 || tx >= static_cast<int>(map.width) ||
-    ty >= static_cast<int>(map.height)
-  ) {
-    return 0U;
-  }
-
-  return map.At(static_cast<std::uint16_t>(tx), static_cast<std::uint16_t>(ty));
+  return map.TryAt(tx, ty);
 }
 
 std::uint16_t TileCollision::TileIndexAtPixel(
@@ -289,7 +272,7 @@ std::uint16_t TileCollision::TileIndexAtPixel(
   }
 
   return static_cast<std::uint16_t>(
-    RawWordAtTile(map, world_x / kTilePx, world_y / kTilePx) &
+    map.TryAt(world_x / assets::kTilePx, world_y / assets::kTilePx) &
     assets::kTileIndexMask
   );
 }
@@ -320,16 +303,16 @@ bool TileCollision::IsSolidFloorAt(
   const int local_x = world_x & kTileLocalMask;
   const int local_y = world_y & kTileLocalMask;
   std::uint16_t bit = 0U;
-  if (local_y < kTileHalfPx) {
-    bit = local_x < kTileHalfPx ? kQuadTopLeft : kQuadTopRight;
+  if (local_y < assets::kTileHalfPx) {
+    bit = local_x < assets::kTileHalfPx ? kQuadTopLeft : kQuadTopRight;
   } else {
-    bit = local_x < kTileHalfPx ? kQuadBottomLeft : kQuadBottomRight;
+    bit = local_x < assets::kTileHalfPx ? kQuadBottomLeft : kQuadBottomRight;
   }
 
   return (quad_mask & bit) != 0U;
 }
 
-std::optional<int> TileCollision::SlopeSurfaceYAt(
+std::optional<SlopeHit> TileCollision::SlopeAt(
   const assets::TileMap& map,
   int world_x,
   int world_y
@@ -344,22 +327,43 @@ std::optional<int> TileCollision::SlopeSurfaceYAt(
     return std::nullopt;
   }
 
-  const int tile_top = (world_y / kTilePx) * kTilePx;
+  const int tile_top = (world_y / assets::kTilePx) * assets::kTilePx;
   const int local_x = world_x & kTileLocalMask;
   const int inv_x = kTileLocalMask - local_x;
 
   switch (slope) {
     case kSlopeUpLower:
-      return tile_top + kTileHalfPx + (inv_x >> kSlopeShift);
+      return SlopeHit{
+        .surface_y = tile_top + assets::kTileHalfPx + (inv_x >> kSlopeShift),
+        .dir = 1,
+      };
     case kSlopeUpUpper:
-      return tile_top + (inv_x >> kSlopeShift);
+      return SlopeHit{
+        .surface_y = tile_top + (inv_x >> kSlopeShift),
+        .dir = 1,
+      };
     case kSlopeDownUpper:
-      return tile_top + (local_x >> kSlopeShift);
+      return SlopeHit{
+        .surface_y = tile_top + (local_x >> kSlopeShift),
+        .dir = -1,
+      };
     case kSlopeDownLower:
-      return tile_top + kTileHalfPx + (local_x >> kSlopeShift);
+      return SlopeHit{
+        .surface_y = tile_top + assets::kTileHalfPx + (local_x >> kSlopeShift),
+        .dir = -1,
+      };
     default:
       return std::nullopt;
   }
+}
+
+std::optional<int> TileCollision::SlopeSurfaceYAt(
+  const assets::TileMap& map,
+  int world_x,
+  int world_y
+) const noexcept {
+  const auto hit = SlopeAt(map, world_x, world_y);
+  return hit.has_value() ? std::optional<int>{hit->surface_y} : std::nullopt;
 }
 
 bool TileCollision::IsWallAt(
@@ -375,12 +379,12 @@ bool TileCollision::IsWallAt(
     return false;
   }
 
-  const int tx = world_x / kTilePx;
+  const int tx = world_x / assets::kTilePx;
   if (tx >= static_cast<int>(map.width)) {
     return true;
   }
 
-  return (RawWordAtTile(map, tx, world_y / kTilePx) & assets::kTileWallBit) !=
+  return (map.TryAt(tx, world_y / assets::kTilePx) & assets::kTileWallBit) !=
          0U;
 }
 
@@ -393,12 +397,7 @@ bool TileCollision::IsCeilingAt(
     return true;
   }
 
-  if (world_x < 0) {
-    return false;
-  }
-
-  return (RawWordAtTile(map, world_x / kTilePx, world_y / kTilePx) &
-           assets::kTileCeilingBit) != 0U;
+  return HasFlagBitAtPixel(map, world_x, world_y, assets::kTileCeilingBit);
 }
 
 bool TileCollision::IsClimbableAt(
@@ -406,12 +405,7 @@ bool TileCollision::IsClimbableAt(
   int world_x,
   int world_y
 ) const noexcept {
-  if (world_x < 0 || world_y < 0) {
-    return false;
-  }
-
-  return (RawWordAtTile(map, world_x / kTilePx, world_y / kTilePx) &
-           assets::kTileClimbableBit) != 0U;
+  return HasFlagBitAtPixel(map, world_x, world_y, assets::kTileClimbableBit);
 }
 
 bool TileCollision::IsPlatformTurnaroundAt(
@@ -419,12 +413,12 @@ bool TileCollision::IsPlatformTurnaroundAt(
   int world_x,
   int world_y
 ) const noexcept {
-  if (world_x < 0 || world_y < 0) {
-    return false;
-  }
-
-  return (RawWordAtTile(map, world_x / kTilePx, world_y / kTilePx) &
-           assets::kTilePlatformTurnaroundBit) != 0U;
+  return HasFlagBitAtPixel(
+    map,
+    world_x,
+    world_y,
+    assets::kTilePlatformTurnaroundBit
+  );
 }
 
 std::uint8_t TileCollision::ReadMeta5(
@@ -448,7 +442,7 @@ bool TileCollision::ReadMetaBit(
   int tx,
   int ty
 ) const noexcept {
-  return (RawWordAtTile(map, tx, ty) & assets::kTileMetaBit) != 0U;
+  return (map.TryAt(tx, ty) & assets::kTileMetaBit) != 0U;
 }
 
 bool TileCollision::IsSpikeTile(std::uint16_t tile_index) const noexcept {

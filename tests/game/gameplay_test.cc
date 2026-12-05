@@ -22,8 +22,10 @@ TEST_CASE(
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
   const assets::HudAssets hud = assets::LoadHudAssets(archive);
-  const assets::GameplayAssets gameplay_assets =
-    assets::LoadGameplayAssets(archive);
+  const assets::GameplaySpriteAssets gameplay_sprites =
+    assets::LoadGameplaySpriteAssets(archive);
+  const assets::SwitchBoothAssets switch_booth_assets =
+    assets::LoadSwitchBoothAssets(archive);
   const presentation::SmallFontRenderer font(
     assets::LoadSmallFontAssets(archive)
   );
@@ -35,7 +37,8 @@ TEST_CASE(
   GameplayScreen screen(
     archive,
     hud,
-    gameplay_assets,
+    gameplay_sprites,
+    switch_booth_assets,
     font,
     Strings(Locale::kGerman),
     audio,

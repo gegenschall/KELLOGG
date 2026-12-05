@@ -17,7 +17,7 @@
 namespace kellogg::presentation {
 namespace {
 
-constexpr int kTileSize = static_cast<int>(assets::kTileWidth);
+constexpr int kTileSize = assets::kTilePx;
 
 constexpr int FloorDiv(int value, int divisor) noexcept {
   const int q = value / divisor;

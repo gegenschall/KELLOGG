@@ -11,6 +11,8 @@ namespace kellogg::assets {
 
 inline constexpr std::size_t kTileWidth = 16;
 inline constexpr std::size_t kTileHeight = 16;
+inline constexpr int kTilePx = static_cast<int>(kTileWidth);
+inline constexpr int kTileHalfPx = kTilePx / 2;
 inline constexpr std::size_t kTilePixelCount = kTileWidth * kTileHeight;
 
 struct Tile {

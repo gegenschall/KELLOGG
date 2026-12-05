@@ -156,7 +156,7 @@ void DrawHudBar(
   for (std::size_t i = 0; i < kLayout.key_slots.size(); ++i) {
     const Point slot = kLayout.key_slots[i];
     const bool has_key =
-      (state.keys_mask & static_cast<std::uint8_t>(1U << i)) != 0U;
+      (state.keys_mask & assets::KeyBitForSlot(static_cast<unsigned>(i))) != 0U;
     if (has_key) {
       DrawSpriteId(
         blitter,

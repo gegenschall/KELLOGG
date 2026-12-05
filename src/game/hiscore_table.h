@@ -10,12 +10,15 @@
 #include <string>
 #include <string_view>
 
+#include "assets/asset_types.h"
+
 namespace kellogg::game {
 
 inline constexpr std::size_t kHiscoreEntryCount = 8;
 inline constexpr std::size_t kHiscoreMaxNameLen = 8;
 inline constexpr std::size_t kHiscoreFileSize = 130;
-inline constexpr std::uint8_t kMaxRecordedLevel = 21;
+inline constexpr std::uint8_t kMaxRecordedLevel =
+  static_cast<std::uint8_t>(assets::kCampaignLevelCount);
 
 struct HiscoreEntry {
   std::string name;

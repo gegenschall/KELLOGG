@@ -1,0 +1,183 @@
+#include "world/level_world.h"
+
+#include <optional>
+#include <utility>
+
+#include "assets/asset_types.h"
+#include "assets/ico.h"
+#include "assets/level.h"
+#include "engine/tick_clock.h"
+#include "world/camera.h"
+#include "world/player_controller.h"
+#include "world/render_queue.h"
+#include "world/tile_collision.h"
+#include "world/world_context.h"
+#include "world/world_input.h"
+
+namespace kellogg::world {
+namespace {
+
+constexpr int kTicksPerSecond = static_cast<int>(engine::kDefaultTickNumerator);
+
+}  // namespace
+
+LevelWorld::LevelWorld(
+  assets::WorldId world_id,
+  assets::TileMap map,
+  assets::AreaData area,
+  assets::CharacterId initial_character,
+  int initial_health,
+  int initial_timer_seconds
+)
+    : world_id_(world_id),
+      map_(std::move(map)),
+      area_(std::move(area)),
+      collision_(world_id),
+      initial_timer_seconds_(initial_timer_seconds),
+      timer_seconds_(initial_timer_seconds) {
+  const int spawn_x = static_cast<int>(area_.spawns[0].WorldX());
+  const int spawn_y = static_cast<int>(area_.spawns[0].WorldY());
+  ResetPlayerAt(player_, initial_character, spawn_x, spawn_y, initial_health);
+  SnapCameraToPoint(camera_, player_.PixelX(), player_.PixelY(), map_);
+
+  tile_effects_.PopulateFromArea(area_, map_);
+  platforms_.PopulateFromArea(area_, map_, collision_);
+  doors_.PopulateFromArea(area_, map_, collision_);
+  interactables_.PopulateFromArea(area_);
+}
+
+WorldStepResult LevelWorld::Step(const WorldInput& input) {
+  WorldStepResult result{};
+  ++tick_;
+
+  // Level timer (599 -> 0 s, 70 ticks/sec).
+  if (player_.IsActive()) {
+    ++timer_ticks_;
+    if (timer_ticks_ >= kTicksPerSecond) {
+      timer_ticks_ = 0;
+      if (timer_seconds_ > 0) {
+        --timer_seconds_;
+      }
+
+      if (timer_seconds_ == 0 && !timed_out_) {
+        timed_out_ = true;
+        StartPlayerDeath(player_);
+        result.feedback.Emit(WorldEvent::kPlayerHurt);
+      }
+    }
+  }
+
+  // Phase 0: Stationary door interaction before movement.
+  result.door =
+    doors_.TryInteract(input, player_, area_, inventory_, result.feedback);
+  if (result.door.kind == DoorInteractionKind::kExitDoor) {
+    StartPlayerExitDoor(player_);
+  } else if (result.door.kind != DoorInteractionKind::kNone) {
+    return result;
+  }
+
+  // Phase 1: Solids (moving platforms step and carry riders).
+  platforms_.StepAndCarry(map_, collision_, player_);
+
+  // Phase 2: Player FSM and kinematics.
+  const std::optional<int> water_world_y = area_.WaterLine();
+  const PlayerStepEvents events = StepPlayerController(
+    player_,
+    input,
+    map_,
+    collision_,
+    water_world_y,
+    result.feedback
+  );
+
+  if (events.spawn_bubble) {
+    projectiles_.SpawnBubble(player_, result.feedback);
+  }
+
+  if (events.head_bumped_tile.has_value()) {
+    tile_effects_.TriggerBlockAnimation(
+      map_,
+      events.head_bumped_tile->tx,
+      events.head_bumped_tile->ty,
+      true,
+      result.feedback
+    );
+  }
+
+  if (events.stood_on_tile.has_value()) {
+    tile_effects_.TriggerBlockAnimation(
+      map_,
+      events.stood_on_tile->tx,
+      events.stood_on_tile->ty,
+      false,
+      result.feedback
+    );
+  }
+
+  // Pit death below playfield bottom (checked before camera update so the
+  // camera locks immediately on pit death).
+  if (
+    player_.IsActive() &&
+    player_.PixelY() > camera_.y + kPlayfieldHeight + assets::kTilePx
+  ) {
+    StartPlayerDeath(player_);
+    result.feedback.Emit(WorldEvent::kPlayerHurt);
+  }
+
+  // Phase 3: Post-physics solids, tile effects, interactables, and projectiles.
+  platforms_.ResolveRiding(player_, result.feedback);
+  tile_effects_.Step(map_, player_, inventory_, result.feedback);
+  interactables_.Step(player_, inventory_, projectiles_, result.feedback);
+  projectiles_.Step(
+    map_,
+    collision_,
+    water_world_y,
+    player_,
+    inventory_,
+    result.feedback
+  );
+
+  UpdateCamera(
+    camera_,
+    player_.PixelX(),
+    player_.PixelY(),
+    player_.WantLookDown(),
+    player_.IsDying(),
+    map_
+  );
+
+  result.death_finished = events.death_finished;
+  result.exit_door_finished = events.exit_door_finished;
+  return result;
+}
+
+void LevelWorld::TeleportPlayer(int world_x, int world_y) noexcept {
+  TeleportPlayerTo(player_, world_x, world_y);
+  projectiles_.ClearBubbles();
+  SnapCameraToPoint(camera_, player_.PixelX(), player_.PixelY(), map_);
+}
+
+void LevelWorld::RespawnAtStart(int health) noexcept {
+  const int spawn_x = static_cast<int>(area_.spawns[0].WorldX());
+  const int spawn_y = static_cast<int>(area_.spawns[0].WorldY());
+  ResetPlayerAt(player_, player_.character, spawn_x, spawn_y, health);
+  projectiles_.ClearBubbles();
+  timer_seconds_ = initial_timer_seconds_;
+  timer_ticks_ = 0;
+  timed_out_ = false;
+  SnapCameraToPoint(camera_, player_.PixelX(), player_.PixelY(), map_);
+}
+
+void LevelWorld::SwitchCharacter(assets::CharacterId next_character) noexcept {
+  SwitchPlayerCharacter(player_, next_character);
+}
+
+void LevelWorld::EmitSprites(RenderQueue& queue) const {
+  doors_.EmitSprites(queue);
+  platforms_.EmitSprites(queue);
+  interactables_.EmitSprites(queue);
+  projectiles_.EmitSprites(queue);
+  player_.EmitSprite(queue);
+}
+
+}  // namespace kellogg::world

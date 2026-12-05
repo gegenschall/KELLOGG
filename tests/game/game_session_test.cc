@@ -12,6 +12,7 @@
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
+#include "engine/palette_fader.h"
 #include "game/hiscore_table.h"
 #include "game/input_state.h"
 #include "game/overworld_data.h"
@@ -160,6 +161,46 @@ TEST_CASE("ScreenNavigator drives FadeThroughBlack and skippable transitions") {
   REQUIRE(swaps == 1);
   REQUIRE_FALSE(nav.IsTransitioning());
   REQUIRE(nav.CurrentPalette()[1].r == pal_a[1].r);
+
+  // Masked transition preserves unmasked palette entries (e.g. HUD colors)
+  // across fade-out, swap, and fade-in.
+  engine::RgbaPalette masked_pal{};
+  masked_pal[1] = {200, 100, 50, 255};
+  masked_pal[2] = {10, 220, 30, 255};
+  engine::PaletteMask mask{};
+  mask.set(1U);  // Only index 1 fades; index 2 stays untouched.
+
+  swaps = 0;
+  nav.TransitionTo(
+    masked_pal,
+    TransitionSpec{
+      .fade_out_frames = 4,
+      .hold_black_frames = 0,
+      .fade_in_frames = 4,
+      .fade_mask = mask,
+      .allow_skip = false,
+    },
+    [&]() {
+      ++swaps;
+      return masked_pal;
+    }
+  );
+  for (int i = 0; i < 4; ++i) {
+    REQUIRE(nav.Step(false));
+    REQUIRE(nav.CurrentPalette()[2].g == 220U);
+  }
+
+  REQUIRE(swaps == 1);
+  REQUIRE(nav.CurrentPalette()[1].r == 0U);
+  REQUIRE(nav.CurrentPalette()[2].g == 220U);
+  for (int i = 0; i < 4; ++i) {
+    REQUIRE(nav.Step(false));
+    REQUIRE(nav.CurrentPalette()[2].g == 220U);
+  }
+
+  REQUIRE_FALSE(nav.IsTransitioning());
+  REQUIRE(nav.CurrentPalette()[1].r == 200U);
+  REQUIRE(nav.CurrentPalette()[2].g == 220U);
 }
 
 TEST_CASE("HiscoreTable round-trips HISCORE.DAT XOR encryption and checksum") {

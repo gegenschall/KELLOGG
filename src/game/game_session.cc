@@ -36,7 +36,6 @@ constexpr int kMenuFadeFrames = 20;
 constexpr int kOverworldFadeFrames = 35;
 constexpr int kNoticeFadeFrames = 35;
 constexpr std::uint32_t kPointsPerFlakeBonus = 10U;
-constexpr std::string_view kTutorialLevelStem = "W1L0";
 
 enum class Mode {
   kIntro,
@@ -66,7 +65,8 @@ struct GameSession::State {
   assets::MenuAssets menu_assets;
   assets::OverworldAssets overworld_assets;
   assets::HudAssets hud_assets;
-  assets::GameplayAssets gameplay_assets;
+  assets::GameplaySpriteAssets gameplay_sprites;
+  assets::SwitchBoothAssets switch_booth_assets;
   presentation::SmallFontRenderer small_font;
   presentation::LargeFontRenderer large_font;
 
@@ -95,7 +95,8 @@ struct GameSession::State {
         menu_assets(assets::LoadMenuAssets(archive)),
         overworld_assets(assets::LoadOverworldAssets(archive)),
         hud_assets(assets::LoadHudAssets(archive)),
-        gameplay_assets(assets::LoadGameplayAssets(archive)),
+        gameplay_sprites(assets::LoadGameplaySpriteAssets(archive)),
+        switch_booth_assets(assets::LoadSwitchBoothAssets(archive)),
         small_font(assets::LoadSmallFontAssets(archive)),
         large_font(assets::LoadLargeFontAssets(archive)),
         audio(archive, synthesizer),
@@ -127,7 +128,8 @@ struct GameSession::State {
         gameplay(
           archive,
           hud_assets,
-          gameplay_assets,
+          gameplay_sprites,
+          switch_booth_assets,
           small_font,
           strings,
           audio,
@@ -267,8 +269,8 @@ struct GameSession::State {
       case Mode::kGameplay: {
         const GameplayStepResult res = gameplay.Tick(input);
         if (res.action == GameplayAction::kCompletedLevel) {
-          run_state.score += static_cast<std::uint32_t>(res.collected_flakes) *
-                             kPointsPerFlakeBonus;
+          run_state.score +=
+            static_cast<std::uint32_t>(run_state.flakes) * kPointsPerFlakeBonus;
           if (
             res.total_vitamins > 0 &&
             std::popcount(res.collected_vitamins_mask) >= res.total_vitamins

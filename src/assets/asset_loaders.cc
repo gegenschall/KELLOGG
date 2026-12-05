@@ -204,7 +204,7 @@ OverworldAssets LoadOverworldAssets(const FloppyArchive& archive) {
   };
 }
 
-GameplayAssets LoadGameplayAssets(const FloppyArchive& archive) {
+GameplaySpriteAssets LoadGameplaySpriteAssets(const FloppyArchive& archive) {
   return {
     .doors_sprites = DecodeAsset(archive, "DOORS.SRB", DecodeSrb),
     .vitamin_sprites = DecodeAsset(archive, "VITAMIN.SRB", DecodeSrb),
@@ -213,6 +213,11 @@ GameplayAssets LoadGameplayAssets(const FloppyArchive& archive) {
     .cloud_sprites = DecodeAsset(archive, "WOLKE.SRB", DecodeSrb),
     .platform_sprites = DecodeAsset(archive, "PLATFW1.SRB", DecodeSrb),
     .bubble_sprites = DecodeAsset(archive, "L.SRB", DecodeSrb),
+  };
+}
+
+SwitchBoothAssets LoadSwitchBoothAssets(const FloppyArchive& archive) {
+  return {
     .switch_unlocked =
       {
         DecodeAsset(archive, "WECH_1.PCC", DecodePcc),

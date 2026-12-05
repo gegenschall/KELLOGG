@@ -74,7 +74,10 @@ void ScreenNavigator::PerformSwap() {
   }
 
   if (spec_.fade_in_frames > 0) {
-    fader_.SetImmediate(engine::RgbaPalette{});
+    if (!spec_.fade_mask.has_value()) {
+      fader_.SetImmediate(engine::RgbaPalette{});
+    }
+
     fader_.StartFadeTo(target, spec_.fade_in_frames);
     stage_ = Stage::kFadingIn;
   } else {
