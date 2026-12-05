@@ -119,18 +119,7 @@ jobs:
 
       - name: Package macOS DMG
         run: |
-          mkdir -p dist/dmg/Kellogg.app/Contents/MacOS
-          cp packaging/macos/Info.plist dist/dmg/Kellogg.app/Contents/Info.plist
-          cp build/release/kellogg dist/dmg/Kellogg.app/Contents/MacOS/kellogg
-          chmod +x dist/dmg/Kellogg.app/Contents/MacOS/kellogg
-          codesign --force --deep --sign - dist/dmg/Kellogg.app
-          ln -s /Applications dist/dmg/Applications
-          hdiutil create \
-            -volname "Kellogg's Land" \
-            -srcfolder dist/dmg \
-            -ov \
-            -format UDZO \
-            dist/Kellogg-macOS-arm64.dmg
+          cpack --preset release
           ls -lh dist/Kellogg-macOS-arm64.dmg
 
       - name: Upload macOS DMG artifact
@@ -180,17 +169,9 @@ jobs:
       - name: Package Windows ZIP
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/win64 | Out-Null
-          Copy-Item build/release/kellogg.exe dist/win64/kellogg.exe
-          @"
-          Tony & Friends in Kellogg's Land (Windows x64)
-
-          Place the original 1994 floppy files (PCKELL.SET) in an `original\` folder next
-          to `kellogg.exe`, or pass `--data <dir>` on the command line:
-
-            kellogg.exe --data C:\path\to\original
-          "@ | Set-Content -Path dist/win64/README.txt -Encoding UTF8
-          Compress-Archive -Path dist/win64/* -DestinationPath dist/Kellogg-Windows-x64.zip -Force
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cpack --preset release
           Get-Item dist/Kellogg-Windows-x64.zip
 
       - name: Upload Windows ZIP artifact

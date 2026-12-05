@@ -130,5 +130,12 @@
       "inherits": "test-base",
       "configurePreset": "headless"
     }
+  ],
+  "packagePresets": [
+    {
+      "name": "release",
+      "configurePreset": "release",
+      "packageDirectory": "${sourceDir}/dist"
+    }
   ]
 }
