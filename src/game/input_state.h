@@ -26,6 +26,7 @@ struct InputState {
   bool confirm_pressed = false;
   bool back_pressed = false;
   bool special_pressed = false;
+  bool pause_pressed = false;  // P
   // True when any non-modifier key was pressed this tick, including arrows,
   // confirm, and back. Check specific keys (e.g. left_pressed) before this.
   bool any_key_pressed = false;
@@ -33,6 +34,9 @@ struct InputState {
   // Uppercase ASCII letters ('A'..'Z') pressed this tick, in press order.
   std::array<char, kMaxTypedCharsPerTick> typed_chars{};
   std::uint8_t typed_count = 0;
+  // ASCII digit ('1'..'4') pressed this tick for cheat character switch, or
+  // '\0' if none.
+  char digit_pressed = '\0';
 
   void PushTypedChar(char ch) noexcept {
     if (typed_count < typed_chars.size()) {
@@ -49,8 +53,10 @@ struct InputState {
     confirm_pressed = false;
     back_pressed = false;
     special_pressed = false;
+    pause_pressed = false;
     any_key_pressed = false;
     typed_count = 0;
+    digit_pressed = '\0';
   }
 };
 

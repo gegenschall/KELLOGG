@@ -66,6 +66,9 @@ void ApplyKeyDownEdge(
     case SDL_SCANCODE_RCTRL:
       input.special_pressed = true;
       break;
+    case SDL_SCANCODE_P:
+      input.pause_pressed = true;
+      break;
     default:
       break;
   }
@@ -76,6 +79,8 @@ void ApplyKeyDownEdge(
 
   if (key_event.key >= SDLK_A && key_event.key <= SDLK_Z) {
     input.PushTypedChar(static_cast<char>('A' + (key_event.key - SDLK_A)));
+  } else if (key_event.key >= SDLK_1 && key_event.key <= SDLK_4) {
+    input.digit_pressed = static_cast<char>('1' + (key_event.key - SDLK_1));
   }
 }
 

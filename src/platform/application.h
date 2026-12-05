@@ -34,10 +34,12 @@ struct InputSnapshot {
   bool confirm_pressed = false;
   bool back_pressed = false;
   bool special_pressed = false;
+  bool pause_pressed = false;
   bool any_key_pressed = false;
 
   std::array<char, kMaxTypedCharsPerTick> typed_chars{};
   std::uint8_t typed_count = 0;
+  char digit_pressed = '\0';
 
   void PushTypedChar(char ch) noexcept {
     if (typed_count < typed_chars.size()) {
@@ -54,8 +56,10 @@ struct InputSnapshot {
     confirm_pressed = false;
     back_pressed = false;
     special_pressed = false;
+    pause_pressed = false;
     any_key_pressed = false;
     typed_count = 0;
+    digit_pressed = '\0';
   }
 };
 

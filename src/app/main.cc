@@ -66,7 +66,9 @@ kellogg::game::InputState ToGameInput(
     .confirm_pressed = src.confirm_pressed,
     .back_pressed = src.back_pressed,
     .special_pressed = src.special_pressed,
+    .pause_pressed = src.pause_pressed,
     .any_key_pressed = src.any_key_pressed,
+    .digit_pressed = src.digit_pressed,
   };
   for (std::uint8_t i = 0; i < src.typed_count; ++i) {
     dst.PushTypedChar(src.typed_chars[i]);

@@ -19,6 +19,7 @@ constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
     .palette_file = "TONY.PCC",
     .srb_file = "TONY.SRB",
     .cereal_prefix = "FROS",
+    .cereal_srb_file = "FROSTIES.SRB",
   },
   {
     .id = CharacterId::kSmacks,
@@ -26,6 +27,7 @@ constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
     .palette_file = "SMACKS.PCC",
     .srb_file = "SMACKS.SRB",
     .cereal_prefix = "SMAC",
+    .cereal_srb_file = "SMACKIES.SRB",
   },
   {
     .id = CharacterId::kToucan,
@@ -33,6 +35,7 @@ constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
     .palette_file = "TOUCAN.PCC",
     .srb_file = "TOUCAN.SRB",
     .cereal_prefix = "LOOP",
+    .cereal_srb_file = "LOOPS.SRB",
   },
   {
     .id = CharacterId::kCoco,
@@ -40,6 +43,7 @@ constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
     .palette_file = "COCO.PCC",
     .srb_file = "COCO.SRB",
     .cereal_prefix = "COCO",
+    .cereal_srb_file = "COCOPOPS.SRB",
   },
 }};
 

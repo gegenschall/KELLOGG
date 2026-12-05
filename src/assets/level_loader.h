@@ -21,6 +21,7 @@ struct LevelAssets {
   AreaData area;
   TileBank tiles;
   SpriteSheet character_sprites;
+  SpriteSheet cereal_sprites;
   Palette palette{};
 };
 

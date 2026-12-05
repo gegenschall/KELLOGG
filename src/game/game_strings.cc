@@ -185,6 +185,9 @@ constexpr GameStrings kGermanStrings{
   .cheat_enabled_banner = "CHEAT-MODE AKTIV",
   .extra_lives_banner = "6 LEBEN AKTIV",
   .tutorial_title = "TUTORIAL (W1L0)",
+  .pause_banner = "PAUSE",
+  .time_out_banner = "TIME OUT",
+  .switch_character_prompt = "FIGUR WÄHLEN",
 };
 
 }  // namespace

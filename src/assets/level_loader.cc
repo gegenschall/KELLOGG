@@ -67,6 +67,7 @@ LevelAssets LoadLevel(
     LevelUsesBossSnake(stem)
   );
   out.character_sprites = LoadCharacterSprites(archive, out.character);
+  out.cereal_sprites = LoadCharacterCerealSprites(archive, out.character);
   out.palette = LoadWorldGameplayPalette(archive, out.world, out.character);
   return out;
 }
@@ -93,6 +94,7 @@ void ValidateLevelAssets(
 
   for (const CharacterId character : kAllCharacters) {
     (void)LoadCharacterSprites(archive, character);
+    (void)LoadCharacterCerealSprites(archive, character);
   }
 
   (void)DecodeAsset(archive, "ANTS.PCC", DecodePccPalette6);

@@ -92,13 +92,17 @@ add_library(kellogg_game STATIC
     src/game/audio_controller.cc
     src/game/game_session.cc
     src/game/game_strings.cc
+    src/game/gameplay_screen.cc
     src/game/hiscore_table.cc
     src/game/intro_screen.cc
+    src/game/level_objects.cc
     src/game/menu_screens.cc
     src/game/overworld_data.cc
     src/game/overworld_screen.cc
+    src/game/player_physics.cc
     src/game/screen_helpers.cc
     src/game/screen_navigator.cc
+    src/game/tile_collision.cc
 )
 target_include_directories(kellogg_game PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(kellogg_game
@@ -269,6 +273,7 @@ if(BUILD_TESTING)
 
     add_executable(kellogg_game_tests
         tests/game/game_session_test.cc
+        tests/game/gameplay_test.cc
     )
     target_include_directories(kellogg_game_tests
         PRIVATE

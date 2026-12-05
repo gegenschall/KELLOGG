@@ -358,7 +358,7 @@ MenuAction MenuScreens::TickManual(const InputState& input) {
     if (manual_page_ + 1U < strings_.manual_pages.size()) {
       ++manual_page_;
     } else {
-      EnterMainMenu();
+      return MenuAction::kStartTutorial;
     }
   }
 

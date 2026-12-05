@@ -52,7 +52,12 @@ template <typename DecodeFn>
 [[nodiscard]] IntroAssets LoadIntroAssets(const FloppyArchive& archive);
 [[nodiscard]] MenuAssets LoadMenuAssets(const FloppyArchive& archive);
 [[nodiscard]] OverworldAssets LoadOverworldAssets(const FloppyArchive& archive);
+[[nodiscard]] GameplayAssets LoadGameplayAssets(const FloppyArchive& archive);
 [[nodiscard]] SpriteSheet LoadCharacterSprites(
+  const FloppyArchive& archive,
+  CharacterId character
+);
+[[nodiscard]] SpriteSheet LoadCharacterCerealSprites(
   const FloppyArchive& archive,
   CharacterId character
 );

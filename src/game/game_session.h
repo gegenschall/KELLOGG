@@ -27,6 +27,7 @@ enum class GameScreen : std::uint8_t {
   kOptions,
   kSoundTest,
   kOverworld,
+  kGameplay,
 };
 
 struct BootOptions {
@@ -43,7 +44,8 @@ struct GameSessionConfig {
 };
 
 // SDL-free 70 Hz game state machine covering the intro sequence, Main Menu,
-// High Scores, Manual, Options, hidden Sound Test, and Overworld Map (KARTE).
+// High Scores, Manual, Options, hidden Sound Test, Overworld Map (KARTE),
+// and playable 70 Hz gameplay.
 class GameSession {
  public:
   GameSession(
@@ -75,6 +77,8 @@ class GameSession {
   [[nodiscard]] bool CheatModeEnabled() const noexcept;
   [[nodiscard]] int StartingLives() const noexcept;
   [[nodiscard]] const HiscoreTable& HighScores() const noexcept;
+  [[nodiscard]] int PlayerX() const noexcept;
+  [[nodiscard]] int PlayerY() const noexcept;
 
  private:
   struct State;

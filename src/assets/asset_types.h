@@ -44,6 +44,7 @@ struct CharacterAssetSpec {
   std::string_view palette_file;
   std::string_view srb_file;
   std::string_view cereal_prefix;
+  std::string_view cereal_srb_file;
 };
 
 struct WorldAssetSpec {
@@ -99,6 +100,18 @@ struct OverworldAssets {
   std::array<PccImage, kCharacterCount> character_icons;
   PccImage world2_overlay;
   PccImage world3_overlay;
+};
+
+struct GameplayAssets {
+  SpriteSheet doors_sprites;
+  SpriteSheet vitamin_sprites;
+  SpriteSheet keys_sprites;
+  SpriteSheet flower_sprites;
+  SpriteSheet cloud_sprites;
+  SpriteSheet platform_sprites;
+  SpriteSheet bubble_sprites;
+  std::array<PccImage, kCharacterCount> switch_unlocked;
+  std::array<PccImage, kCharacterCount> switch_locked;
 };
 
 [[nodiscard]] const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept;

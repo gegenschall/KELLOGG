@@ -40,8 +40,10 @@ engine::RgbaPalette OverworldScreen::Enter(bool animate_walk) {
   tick_ = 0;
   audio_.PlayTrack(audio::MusicTrack::kOverworld, true);
 
-  run_state_.character = CharacterForLevel(run_state_.level);
   const auto& node = OverworldNode(run_state_.level);
+  if (node.forced_character.has_value()) {
+    run_state_.character = *node.forced_character;
+  }
 
   walking_ = animate_walk && !node.trail_stones.empty();
   walk_step_ = 0;
@@ -139,18 +141,24 @@ OverworldAction OverworldScreen::Tick(const InputState& input) {
     return OverworldAction::kReturnToMenu;
   }
 
+  if (input.confirm_pressed) {
+    return OverworldAction::kStartLevel;
+  }
+
   if (run_state_.cheats) {
     if (
       input.right_pressed &&
       run_state_.level < static_cast<int>(kOverworldLevelCount)
     ) {
       ++run_state_.level;
+      run_state_.character = CharacterForLevel(run_state_.level);
       Enter(true);
       return OverworldAction::kNone;
     }
 
     if (input.left_pressed && run_state_.level > 1) {
       --run_state_.level;
+      run_state_.character = CharacterForLevel(run_state_.level);
       Enter(false);
       return OverworldAction::kNone;
     }
