@@ -2,7 +2,6 @@
 
 #include <SDL3/SDL.h>
 
-#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -25,7 +24,7 @@ std::filesystem::path PathFromUtf8Internal(std::string_view utf8) {
 }
 
 bool IsHeadlessVideoDriver() noexcept {
-  const char* driver = std::getenv("SDL_VIDEODRIVER");
+  const char* driver = SDL_getenv("SDL_VIDEODRIVER");
   if (driver == nullptr) {
     return false;
   }
