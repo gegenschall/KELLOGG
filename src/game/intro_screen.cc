@@ -49,6 +49,11 @@ constexpr int kKelloggsWhiteStart = 0x20;
 constexpr int kKelloggsWhiteEnd = 0x2F;
 constexpr std::uint8_t kChannelMax = 255;
 
+// Exact Mode X Hi-Res framebuffer (360x480) from FUN_1000_211c / CRTC[0x01]=89.
+// The 320x480 KELL256A..D artwork sits centered inside 360x480, giving the
+// authentic 1.78:1 Mode X pixel aspect ratio when displayed in a 4:3 frame.
+constexpr int kTitleModeWidth = 360;
+constexpr int kTitleModeHeight = 480;
 constexpr int kTitleHalfHeight = 240;
 constexpr int kTitleWipeStride = 2;
 
@@ -82,16 +87,7 @@ IntroSequence::IntroSequence(
 
 void IntroSequence::Start() {
   if (boot_.skip_rauser) {
-    navigator_.TransitionTo(
-      engine::RgbaPalette{},
-      TransitionSpec::FadeThroughBlack(
-        0,
-        kBlackHoldFrames,
-        kLogoFadeFrames,
-        true
-      ),
-      [this]() { return EnterFactor5(); }
-    );
+    navigator_.SetImmediatePalette(EnterFactor5());
   } else {
     navigator_.SetImmediatePalette(EnterRauser());
   }
@@ -118,12 +114,13 @@ engine::RgbaPalette IntroSequence::EnterFactor5() {
     engine::kLogicalWidth,
     engine::kLogicalHeight
   );
+  // Original FUN_1008_1305 starts TITEL2 subsong 1 BEFORE the 70-frame black
+  // lead-in so the swoosh swells during black and climaxes across the logo.
   audio_.PlayTrack(audio::MusicTrack::kFactor5Logo, false);
-  const engine::RgbaPalette pal =
-    presentation::ToRgbaPalette(intro_assets_.factor5.palette);
-  local_fader_.SetImmediate(pal);
+  const engine::RgbaPalette black{};
+  local_fader_.SetImmediate(black);
   RenderFactor5();
-  return pal;
+  return black;
 }
 
 engine::RgbaPalette IntroSequence::EnterKelloggs() {
@@ -152,11 +149,7 @@ engine::RgbaPalette IntroSequence::EnterTitle() {
   screen_ = GameScreen::kIntroTitle;
   tick_ = 0;
   phase_ = 0;
-  EnsureFramebufferSize(
-    framebuffer_,
-    intro_assets_.title_screen.width,
-    intro_assets_.title_screen.height
-  );
+  EnsureFramebufferSize(framebuffer_, kTitleModeWidth, kTitleModeHeight);
   framebuffer_.Clear(0);
   const engine::RgbaPalette pal =
     presentation::ToRgbaPalette(intro_assets_.title_screen.palette);
@@ -242,14 +235,15 @@ void IntroSequence::RenderTitle() {
     presentation::AsSurface(intro_assets_.title_screen);
   const int w = intro_assets_.title_screen.width;
   const int h = intro_assets_.title_screen.height;
+  const int offset_x = (kTitleModeWidth - w) / 2;
   const int pass_steps = kTitleHalfHeight / kTitleWipeStride;
 
   const int pass1_steps = std::min(tick_, pass_steps);
   for (int step = 0; step < pass1_steps; ++step) {
     const int y_top = step * kTitleWipeStride;
     const int y_bot = (h - 1) - (step * kTitleWipeStride);
-    blitter.BlitOpaque(view, {0, y_top, w, 1}, 0, y_top);
-    blitter.BlitOpaque(view, {0, y_bot, w, 1}, 0, y_bot);
+    blitter.BlitOpaque(view, {0, y_top, w, 1}, offset_x, y_top);
+    blitter.BlitOpaque(view, {0, y_bot, w, 1}, offset_x, y_bot);
   }
 
   const int pass2_steps =
@@ -257,8 +251,8 @@ void IntroSequence::RenderTitle() {
   for (int step = 0; step < pass2_steps; ++step) {
     const int y_bot = kTitleHalfHeight + (step * kTitleWipeStride);
     const int y_top = (kTitleHalfHeight - 1) - (step * kTitleWipeStride);
-    blitter.BlitOpaque(view, {0, y_bot, w, 1}, 0, y_bot);
-    blitter.BlitOpaque(view, {0, y_top, w, 1}, 0, y_top);
+    blitter.BlitOpaque(view, {0, y_bot, w, 1}, offset_x, y_bot);
+    blitter.BlitOpaque(view, {0, y_top, w, 1}, offset_x, y_top);
   }
 }
 
@@ -278,12 +272,7 @@ bool IntroSequence::Tick(const InputState& input) {
       if (input.confirm_pressed) {
         navigator_.TransitionTo(
           local_fader_.Current(),
-          TransitionSpec::FadeThroughBlack(
-            kLogoFadeFrames,
-            kBlackHoldFrames,
-            kLogoFadeFrames,
-            true
-          ),
+          TransitionSpec::Fade(kLogoFadeFrames, 0, true),
           [this]() { return EnterFactor5(); }
         );
         return false;
@@ -310,12 +299,7 @@ bool IntroSequence::Tick(const InputState& input) {
       ) {
         navigator_.TransitionTo(
           local_fader_.Current(),
-          TransitionSpec::FadeThroughBlack(
-            kLogoFadeFrames,
-            kBlackHoldFrames,
-            kLogoFadeFrames,
-            true
-          ),
+          TransitionSpec::Fade(kLogoFadeFrames, 0, true),
           [this]() { return EnterFactor5(); }
         );
         return false;
@@ -326,16 +310,32 @@ bool IntroSequence::Tick(const InputState& input) {
       return false;
 
     case GameScreen::kIntroFactor5:
-      if (input.confirm_pressed || tick_ >= kFactor5HoldFrames) {
+      if (input.confirm_pressed) {
+        const int out_frames = phase_ == 0 ? 0 : kLogoFadeFrames;
         navigator_.TransitionTo(
           local_fader_.Current(),
-          TransitionSpec::Fade(kLogoFadeFrames, kLogoFadeFrames, true),
+          TransitionSpec::Fade(out_frames, kLogoFadeFrames, true),
           [this]() { return EnterKelloggs(); }
         );
         return false;
       }
 
       ++tick_;
+      if (phase_ == 0 && tick_ >= kBlackHoldFrames) {
+        phase_ = 1;
+        tick_ = 0;
+        const engine::RgbaPalette pal =
+          presentation::ToRgbaPalette(intro_assets_.factor5.palette);
+        local_fader_.SetImmediate(pal);
+        navigator_.StartFadeIn(pal, kLogoFadeFrames, true);
+      } else if (phase_ == 1 && tick_ >= kFactor5HoldFrames) {
+        navigator_.TransitionTo(
+          local_fader_.Current(),
+          TransitionSpec::Fade(kLogoFadeFrames, kLogoFadeFrames, true),
+          [this]() { return EnterKelloggs(); }
+        );
+      }
+
       return false;
 
     case GameScreen::kIntroKelloggs:

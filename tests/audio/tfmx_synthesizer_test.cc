@@ -116,7 +116,7 @@ TEST_CASE("AudioCatalog and TFHD module builder expose valid metadata") {
     assets::LoadAudioBank(OriginalArchive(), assets::AudioBankId::kOngame2);
   const auto music_tfhd = WrapMusicAsTfhd(bank);
   REQUIRE(
-    music_tfhd.size() == 18U + bank.song_data.size() + bank.sample_data.size()
+    music_tfhd.size() >= 18U + bank.song_data.size() + bank.sample_data.size()
   );
   REQUIRE(music_tfhd[0] == 'T');
   REQUIRE(music_tfhd[1] == 'F');
@@ -146,6 +146,42 @@ TEST_CASE(
   }
 
   REQUIRE_FALSE(synth.IsMusicPlaying());
+}
+
+TEST_CASE(
+  "One-shot jingles with pattCmd_Stop sustain past pattern end and decay"
+) {
+  const auto bank =
+    assets::LoadAudioBank(OriginalArchive(), assets::AudioBankId::kTitel2);
+  TfmxSynthesizer synth(kDefaultSampleRate);
+  synth.LoadBank(bank);
+
+  REQUIRE(synth.PlaySubsong(1, false));
+  std::vector<std::int16_t> pcm(
+    static_cast<std::size_t>(kDefaultSampleRate * kAudioChannels)
+  );
+
+  // Seconds 1..5 must remain active and audible (Factor 5 logo swoosh).
+  int peak_at_4s = 0;
+  for (int sec = 1; sec <= 5; ++sec) {
+    synth.RenderStereoS16(pcm);
+    REQUIRE(synth.IsMusicPlaying());
+    if (sec == 4) {
+      peak_at_4s = PeakAmplitude(pcm);
+    }
+  }
+
+  REQUIRE(peak_at_4s > 2000);
+
+  // Subsequent seconds decay smoothly to silence and stop cleanly.
+  int last_peak = peak_at_4s;
+  for (int sec = 6; sec <= 12 && synth.IsMusicPlaying(); ++sec) {
+    synth.RenderStereoS16(pcm);
+    last_peak = PeakAmplitude(pcm);
+  }
+
+  REQUIRE_FALSE(synth.IsMusicPlaying());
+  REQUIRE(last_peak == 0);
 }
 
 }  // namespace

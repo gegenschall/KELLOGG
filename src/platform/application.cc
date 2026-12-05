@@ -169,6 +169,7 @@ struct Application::State {
   game::InputState input;
   engine::TickClock clock;
   engine::ScaleMode scale_mode = engine::ScaleMode::kFit;
+  bool preserve_crt_aspect = true;
   std::uint64_t last_time_ns = 0;
   std::uint64_t tick_count = 0;
   bool running = true;
@@ -182,6 +183,7 @@ struct Application::State {
         synthesizer(audio::kDefaultSampleRate),
         clock(config.clock),
         scale_mode(config.scale_mode),
+        preserve_crt_aspect(config.preserve_crt_aspect),
         last_time_ns(SDL_GetTicksNS()) {
     if (!config.data_dir.empty()) {
       archive.emplace(
@@ -392,13 +394,17 @@ bool Application::Iterate() {
       pitch
     );
 
-    const engine::ViewportRect rect = engine::FitViewport(
-      fb.Width(),
-      fb.Height(),
-      out_w,
-      out_h,
-      state_->scale_mode
-    );
+    const engine::ViewportRect rect =
+      (state_->scale_mode == engine::ScaleMode::kFit &&
+        state_->preserve_crt_aspect)
+        ? engine::FitAspectViewport(engine::kCrtAspectRatio, out_w, out_h)
+        : engine::FitViewport(
+            fb.Width(),
+            fb.Height(),
+            out_w,
+            out_h,
+            state_->scale_mode
+          );
     if (rect.width > 0 && rect.height > 0) {
       const SDL_FRect dst{
         static_cast<float>(rect.x),

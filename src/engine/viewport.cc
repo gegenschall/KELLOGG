@@ -63,4 +63,18 @@ ViewportRect FitViewport(
   };
 }
 
+ViewportRect FitAspectViewport(
+  AspectRatio aspect,
+  int output_width,
+  int output_height
+) noexcept {
+  return FitViewport(
+    aspect.width,
+    aspect.height,
+    output_width,
+    output_height,
+    ScaleMode::kFit
+  );
+}
+
 }  // namespace kellogg::engine

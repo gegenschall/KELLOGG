@@ -92,6 +92,18 @@ TEST_CASE("FitViewport preserves aspect ratio for fit and integer scaling") {
   REQUIRE(fit_tall.width == 400);
   REQUIRE(fit_tall.x == 280);
   REQUIRE(fit_tall.y == 0);
+
+  const auto crt_fit = FitAspectViewport(kCrtAspectRatio, 1920, 1080);
+  REQUIRE(crt_fit.width == 1440);
+  REQUIRE(crt_fit.height == 1080);
+  REQUIRE(crt_fit.x == 240);
+  REQUIRE(crt_fit.y == 0);
+
+  const auto crt_exact = FitAspectViewport(kCrtAspectRatio, 960, 720);
+  REQUIRE(crt_exact.width == 960);
+  REQUIRE(crt_exact.height == 720);
+  REQUIRE(crt_exact.x == 0);
+  REQUIRE(crt_exact.y == 0);
 }
 
 TEST_CASE(

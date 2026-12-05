@@ -200,7 +200,7 @@ TEST_CASE(
   session.Tick(PressConfirm());
   session.Tick(PressConfirm());
   REQUIRE(session.Screen() == GameScreen::kIntroTitle);
-  REQUIRE(session.Framebuffer().Width() == assets::kTitleScreenWidth);
+  REQUIRE(session.Framebuffer().Width() == 360);
   REQUIRE(session.Framebuffer().Height() == assets::kTitleScreenHeight);
 
   session.Tick(PressConfirm());

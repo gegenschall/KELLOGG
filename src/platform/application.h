@@ -12,7 +12,7 @@
 namespace kellogg::platform {
 
 inline constexpr int kDefaultWindowWidth = 960;
-inline constexpr int kDefaultWindowHeight = 600;
+inline constexpr int kDefaultWindowHeight = 720;
 
 struct BootFlags {
   bool skip_intro = false;     // -I
@@ -27,6 +27,7 @@ struct ApplicationConfig {
   int window_height = kDefaultWindowHeight;
   engine::TickClockConfig clock = {};
   engine::ScaleMode scale_mode = engine::ScaleMode::kFit;
+  bool preserve_crt_aspect = true;
   std::filesystem::path data_dir;
   std::filesystem::path hiscore_path;
   BootFlags boot;
