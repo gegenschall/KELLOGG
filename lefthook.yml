@@ -8,14 +8,4 @@ pre-commit:
       stage_fixed: true
     - name: cpp-tidy
       glob: "{src,tests}/**/*.cc"
-      run: |
-        if [ ! -f build/debug/compile_commands.json ]; then
-          echo "Skipping clang-tidy (build/debug/compile_commands.json not found; run 'cmake --preset debug')"
-          exit 0
-        fi
-        TIDY=$(command -v clang-tidy || command -v clang-tidy-23 || echo /opt/homebrew/opt/llvm/bin/clang-tidy)
-        if [ ! -x "$TIDY" ]; then
-          echo "Skipping clang-tidy (not installed)"
-          exit 0
-        fi
-        "$TIDY" --quiet -p build/debug {staged_files}
+      run: clang-tidy --quiet -p build/debug {staged_files}

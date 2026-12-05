@@ -512,24 +512,15 @@ void TfmxSynthesizer::RenderStereoS16(
 
       // Apply a linear fade-out over the final kFadeOutFrames of the SFX budget
       // so the voice never cuts abruptly when the budget expires.
-      if (impl_->sfx_render_frames_remaining <= kFadeOutFrames + chunk_frames) {
-        for (int frame = 0; frame < chunk_frames; ++frame) {
-          const int rem = impl_->sfx_render_frames_remaining - frame;
-          if (rem <= kFadeOutFrames) {
-            const std::int32_t gain_num = rem > 0 ? rem - 1 : 0;
-            const std::size_t idx = static_cast<std::size_t>(frame) *
-                                    static_cast<std::size_t>(kAudioChannels);
-            for (int ch = 0; ch < kAudioChannels; ++ch) {
-              const std::int32_t scaled =
-                (static_cast<std::int32_t>(
-                   sfx_span[idx + static_cast<std::size_t>(ch)]
-                 ) *
-                  gain_num) /
-                kFadeOutFrames;
-              sfx_span[idx + static_cast<std::size_t>(ch)] = ClampS16(scaled);
-            }
-          }
-        }
+      if (impl_->sfx_render_frames_remaining < kFadeOutFrames + chunk_frames) {
+        const int full_gain_frames =
+          std::max(0, impl_->sfx_render_frames_remaining - kFadeOutFrames);
+        int fade_remaining =
+          std::min(impl_->sfx_render_frames_remaining, kFadeOutFrames);
+        const std::size_t fade_offset =
+          static_cast<std::size_t>(full_gain_frames) *
+          static_cast<std::size_t>(kAudioChannels);
+        ApplyLinearFadeOut(sfx_span.subspan(fade_offset), fade_remaining);
       }
 
       for (std::size_t i = 0; i < chunk_samples; ++i) {
