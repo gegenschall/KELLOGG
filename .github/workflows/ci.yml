@@ -39,7 +39,8 @@ jobs:
             -DCMAKE_C_COMPILER=clang-23 \
             -DCMAKE_CXX_COMPILER=clang++-23 \
             -DKELLOGG_CLANG_FORMAT_EXECUTABLE=/usr/bin/clang-format-23 \
-            -DKELLOGG_CLANG_TIDY_EXECUTABLE=/usr/bin/clang-tidy-23
+            -DKELLOGG_CLANG_TIDY_EXECUTABLE=/usr/bin/clang-tidy-23 \
+            -DSDL_UNIX_CONSOLE_BUILD=ON
 
       - name: Check C++ formatting
         run: cmake --build --preset debug --target format-check
