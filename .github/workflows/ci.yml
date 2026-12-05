@@ -107,6 +107,8 @@ jobs:
       - name: Build and test (debug)
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           cmake --preset debug
           cmake --build --preset debug
           ctest --preset debug --output-on-failure
@@ -114,6 +116,8 @@ jobs:
       - name: Build and test (release)
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           cmake --preset release
           cmake --build --preset release
           ctest --preset release --output-on-failure
@@ -162,11 +166,15 @@ jobs:
           path: release-artifacts
           merge-multiple: true
 
-      - name: Create GitHub Release
+      - name: Publish or attach binaries to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            release-artifacts/* \
-            --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" release-artifacts/* --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              release-artifacts/* \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
