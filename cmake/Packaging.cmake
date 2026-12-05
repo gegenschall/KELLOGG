@@ -5,6 +5,11 @@ if(APPLE)
     install(FILES "${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist"
         DESTINATION "Kellogg.app/Contents"
     )
+    install(FILES
+        "${PROJECT_SOURCE_DIR}/LICENSE"
+        "${PROJECT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
+        DESTINATION "Kellogg.app/Contents/Resources"
+    )
     install(CODE "
         execute_process(
             COMMAND codesign --force --deep --sign - \"\${CMAKE_INSTALL_PREFIX}/Kellogg.app\"
@@ -20,7 +25,10 @@ elseif(WIN32)
     install(TARGETS kellogg_app
         RUNTIME DESTINATION "."
     )
-    install(FILES "${PROJECT_SOURCE_DIR}/packaging/windows/README.txt"
+    install(FILES
+        "${PROJECT_SOURCE_DIR}/packaging/windows/README.txt"
+        "${PROJECT_SOURCE_DIR}/LICENSE"
+        "${PROJECT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
         DESTINATION "."
     )
 
@@ -34,6 +42,11 @@ elseif(WIN32)
     set(CPACK_PACKAGE_FILE_NAME "Kellogg-Windows-${_kellogg_win_arch}")
 else()
     install(TARGETS kellogg_app RUNTIME DESTINATION "bin")
+    install(FILES
+        "${PROJECT_SOURCE_DIR}/LICENSE"
+        "${PROJECT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
+        DESTINATION "share/doc/kellogg"
+    )
     set(CPACK_GENERATOR "TGZ")
     set(CPACK_PACKAGE_FILE_NAME "Kellogg-Linux-${CMAKE_SYSTEM_PROCESSOR}")
 endif()
