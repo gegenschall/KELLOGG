@@ -4,7 +4,9 @@ project(kellogg LANGUAGES CXX)
 
 option(KELLOGG_BUILD_APP "Build the SDL3 platform layer and application" ON)
 option(KELLOGG_ENABLE_SANITIZERS "Enable ASan and UBSan on project targets" OFF)
+option(KELLOGG_ENABLE_TSAN "Enable ThreadSanitizer on project targets" OFF)
 option(KELLOGG_ENABLE_DEBUG_UI "Build standalone debug-only asset inspector app" OFF)
+option(KELLOGG_ENABLE_FUZZERS "Build libFuzzer harnesses for asset decoders (Clang only)" OFF)
 
 set(_kellogg_default_original_dir "${PROJECT_SOURCE_DIR}/original")
 if(NOT EXISTS "${_kellogg_default_original_dir}/PCKELL.SET" AND EXISTS "${PROJECT_SOURCE_DIR}/../original/PCKELL.SET")
@@ -108,7 +110,7 @@ target_link_libraries(kellogg_game
 )
 
 set(KELLOGG_BUILD_INSPECTOR OFF)
-if(KELLOGG_BUILD_APP AND KELLOGG_ENABLE_DEBUG_UI AND NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+if(KELLOGG_BUILD_APP AND KELLOGG_ENABLE_DEBUG_UI AND NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE STREQUAL "Release")
     set(KELLOGG_BUILD_INSPECTOR ON)
 endif()
 
@@ -195,6 +197,10 @@ if(BUILD_TESTING)
     add_executable(kellogg_assets_tests
         tests/assets/assets_test.cc
     )
+    target_include_directories(kellogg_assets_tests
+        PRIVATE
+            "${PROJECT_SOURCE_DIR}/tests"
+    )
     target_compile_definitions(kellogg_assets_tests
         PRIVATE
             KELLOGG_ORIGINAL_DIR="${KELLOGG_ORIGINAL_DIR}"
@@ -205,18 +211,17 @@ if(BUILD_TESTING)
             kellogg_project_options
             Catch2::Catch2WithMain
     )
-    set(_kellogg_catch_spec)
-    if(NOT KELLOGG_HAS_ORIGINAL_DATA)
-        set(_kellogg_catch_spec TEST_SPEC "~[original_data]")
-    endif()
-
     catch_discover_tests(kellogg_assets_tests
-        ${_kellogg_catch_spec}
+        ADD_TAGS_AS_LABELS
         PROPERTIES LABELS "headless"
     )
 
     add_executable(kellogg_audio_tests
         tests/audio/tfmx_synthesizer_test.cc
+    )
+    target_include_directories(kellogg_audio_tests
+        PRIVATE
+            "${PROJECT_SOURCE_DIR}/tests"
     )
     target_compile_definitions(kellogg_audio_tests
         PRIVATE
@@ -228,14 +233,17 @@ if(BUILD_TESTING)
             kellogg_project_options
             Catch2::Catch2WithMain
     )
-    if(KELLOGG_HAS_ORIGINAL_DATA)
-        catch_discover_tests(kellogg_audio_tests
-            PROPERTIES LABELS "headless"
-        )
-    endif()
+    catch_discover_tests(kellogg_audio_tests
+        ADD_TAGS_AS_LABELS
+        PROPERTIES LABELS "headless"
+    )
 
     add_executable(kellogg_presentation_tests
         tests/presentation/presentation_test.cc
+    )
+    target_include_directories(kellogg_presentation_tests
+        PRIVATE
+            "${PROJECT_SOURCE_DIR}/tests"
     )
     target_compile_definitions(kellogg_presentation_tests
         PRIVATE
@@ -247,14 +255,17 @@ if(BUILD_TESTING)
             kellogg_project_options
             Catch2::Catch2WithMain
     )
-    if(KELLOGG_HAS_ORIGINAL_DATA)
-        catch_discover_tests(kellogg_presentation_tests
-            PROPERTIES LABELS "headless"
-        )
-    endif()
+    catch_discover_tests(kellogg_presentation_tests
+        ADD_TAGS_AS_LABELS
+        PROPERTIES LABELS "headless"
+    )
 
     add_executable(kellogg_game_tests
         tests/game/game_session_test.cc
+    )
+    target_include_directories(kellogg_game_tests
+        PRIVATE
+            "${PROJECT_SOURCE_DIR}/tests"
     )
     target_compile_definitions(kellogg_game_tests
         PRIVATE
@@ -267,13 +278,17 @@ if(BUILD_TESTING)
             Catch2::Catch2WithMain
     )
     catch_discover_tests(kellogg_game_tests
-        ${_kellogg_catch_spec}
+        ADD_TAGS_AS_LABELS
         PROPERTIES LABELS "headless"
     )
 
     if(KELLOGG_BUILD_APP)
         add_executable(kellogg_platform_tests
             tests/platform/application_test.cc
+        )
+        target_include_directories(kellogg_platform_tests
+            PRIVATE
+                "${PROJECT_SOURCE_DIR}/tests"
         )
         target_compile_definitions(kellogg_platform_tests
             PRIVATE
@@ -287,7 +302,7 @@ if(BUILD_TESTING)
                 SDL3::SDL3-static
         )
         catch_discover_tests(kellogg_platform_tests
-            ${_kellogg_catch_spec}
+            ADD_TAGS_AS_LABELS
             PROPERTIES
                 LABELS "platform"
                 TIMEOUT 15
@@ -302,11 +317,16 @@ if(BUILD_TESTING)
         set_tests_properties(kellogg_cli_startup PROPERTIES
             LABELS "platform"
             TIMEOUT 15
+            ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy"
         )
 
         if(KELLOGG_BUILD_INSPECTOR)
             add_executable(kellogg_inspector_tests
                 tests/tools/inspector_test.cc
+            )
+            target_include_directories(kellogg_inspector_tests
+                PRIVATE
+                    "${PROJECT_SOURCE_DIR}/tests"
             )
             target_compile_definitions(kellogg_inspector_tests
                 PRIVATE
@@ -319,13 +339,12 @@ if(BUILD_TESTING)
                     Catch2::Catch2WithMain
                     SDL3::SDL3-static
             )
-            if(KELLOGG_HAS_ORIGINAL_DATA)
-                catch_discover_tests(kellogg_inspector_tests
-                    PROPERTIES
-                        LABELS "platform"
-                        TIMEOUT 15
-                )
-            endif()
+            catch_discover_tests(kellogg_inspector_tests
+                ADD_TAGS_AS_LABELS
+                PROPERTIES
+                    LABELS "platform"
+                    TIMEOUT 15
+            )
 
             add_test(
                 NAME kellogg_inspector_cli_startup
@@ -336,9 +355,26 @@ if(BUILD_TESTING)
             set_tests_properties(kellogg_inspector_cli_startup PROPERTIES
                 LABELS "platform"
                 TIMEOUT 15
+                ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy"
             )
         endif()
     endif()
+endif()
+
+if(KELLOGG_ENABLE_FUZZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "KELLOGG_ENABLE_FUZZERS requires Clang with libFuzzer")
+    endif()
+    add_executable(kellogg_decoders_fuzz
+        tests/fuzz/decoders_fuzz.cc
+    )
+    target_link_libraries(kellogg_decoders_fuzz
+        PRIVATE
+            kellogg_assets
+            kellogg_project_options
+    )
+    target_compile_options(kellogg_decoders_fuzz PRIVATE -fsanitize=fuzzer)
+    target_link_options(kellogg_decoders_fuzz PRIVATE -fsanitize=fuzzer)
 endif()
 
 include(cmake/Formatting.cmake)

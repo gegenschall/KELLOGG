@@ -25,7 +25,7 @@ constexpr std::size_t kPcxPlanesOffset = 65;
 constexpr std::size_t kPcxBytesPerLineOffset = 66;
 constexpr std::uint8_t kPcxRleFlag = 0xC0U;
 constexpr std::uint8_t kPcxRleCountMask = 0x3FU;
-constexpr int kMaxPccDimension = 4096;
+constexpr int kMaxPccDimension = 1024;
 
 constexpr unsigned kVga6Shift = 2U;
 constexpr int kVga6Max = 63;
@@ -120,6 +120,17 @@ PccImage DecodePcc(std::span<const std::uint8_t> data) {
   const std::size_t palette_marker_offset = data.size() - kPcxPaletteBlockSize;
   if (data[palette_marker_offset] != kPcxPaletteMarker) {
     throw std::runtime_error("Missing 0x0C VGA palette marker in PCC");
+  }
+
+  const std::size_t encoded_bytes = palette_marker_offset - kPcxHeaderSize;
+  const std::size_t required_scanline_bytes =
+    static_cast<std::size_t>(bytes_per_line) * static_cast<std::size_t>(height);
+  const std::size_t min_encoded_bytes =
+    (required_scanline_bytes + kPcxRleCountMask - 1U) / kPcxRleCountMask;
+  if (encoded_bytes < min_encoded_bytes) {
+    throw std::runtime_error(
+      "PCC RLE stream too short for declared dimensions"
+    );
   }
 
   PccImage image;

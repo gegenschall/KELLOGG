@@ -1,6 +1,7 @@
 #include "assets/tile_bank.h"
 
 #include <cstddef>
+#include <stdexcept>
 
 #include "assets/asset_catalog.h"
 #include "assets/floppy_archive.h"
@@ -27,10 +28,15 @@ TileBank TileBank::LoadForLevel(
 void TileBank::LoadWorld(const FloppyArchive& archive, WorldId world) {
   present_.fill(false);
   const auto& spec = WorldSpec(world);
-  CopyRange(DecodeIco(archive.Require(spec.tileset_file)), kWorldBaseSlot);
+  CopyRange(
+    DecodeIco(archive.Require(spec.tileset_file)),
+    kWorldBaseSlot,
+    kWorldSlotCount
+  );
   CopyRange(
     DecodeIco(archive.Require(spec.animated_tileset_file)),
-    kAnimatedBaseSlot
+    kAnimatedBaseSlot,
+    kAnimatedSlotCount
   );
 }
 
@@ -41,24 +47,36 @@ void TileBank::LoadCharacterCollectibles(
 ) {
   ClearRange(kCerealBaseSlot, kCerealSlotCount);
   const auto file = CharacterCerealTilesetFile(character, world);
-  CopyRange(DecodeIco(archive.Require(file)), kCerealBaseSlot);
+  CopyRange(
+    DecodeIco(archive.Require(file)),
+    kCerealBaseSlot,
+    kCerealSlotCount
+  );
 }
 
 void TileBank::LoadBossSnake(const FloppyArchive& archive) {
   ClearRange(kSnakeBaseSlot, kSnakeSlotCount);
-  CopyRange(DecodeIco(archive.Require("W2SNAKE.ICO")), kSnakeBaseSlot);
+  CopyRange(
+    DecodeIco(archive.Require("W2SNAKE.ICO")),
+    kSnakeBaseSlot,
+    kSnakeSlotCount
+  );
 }
 
 void TileBank::CopyRange(
   const TileSet& tileset,
-  std::size_t base_slot
-) noexcept {
+  std::size_t base_slot,
+  std::size_t capacity
+) {
+  if (
+    tileset.tiles.size() > capacity ||
+    base_slot > kSlotCount - tileset.tiles.size()
+  ) {
+    throw std::runtime_error("ICO tileset exceeds tile bank range capacity");
+  }
+
   for (std::size_t i = 0; i < tileset.tiles.size(); ++i) {
     const std::size_t slot = base_slot + i;
-    if (slot >= kSlotCount) {
-      break;
-    }
-
     tiles_[slot] = tileset.tiles[i];
     present_[slot] = true;
   }

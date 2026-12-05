@@ -39,8 +39,15 @@ class SpriteSheet {
  private:
   static constexpr std::int16_t kNoFrame = -1;
 
+  static constexpr std::array<std::int16_t, kIdTableSize>
+  MakeEmptyIndex() noexcept {
+    std::array<std::int16_t, kIdTableSize> table{};
+    table.fill(kNoFrame);
+    return table;
+  }
+
   std::vector<SpriteFrame> frames_;
-  std::array<std::int16_t, kIdTableSize> id_index_{};
+  std::array<std::int16_t, kIdTableSize> id_index_ = MakeEmptyIndex();
 };
 
 [[nodiscard]] SpriteSheet DecodeSrb(std::span<const std::uint8_t> data);

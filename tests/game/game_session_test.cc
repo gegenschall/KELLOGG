@@ -1,11 +1,11 @@
 #include "game/game_session.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <filesystem>
 #include <string_view>
 
 #include "assets/asset_catalog.h"
-#include "assets/floppy_archive.h"
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
@@ -13,17 +13,10 @@
 #include "game/input_state.h"
 #include "game/overworld_data.h"
 #include "game/screen_navigator.h"
+#include "support/original_data.h"
 
 namespace kellogg::game {
 namespace {
-
-const assets::FloppyArchive& OriginalArchive() {
-  static const assets::FloppyArchive archive =
-    assets::FloppyArchive::LoadFromFile(
-      std::filesystem::path(KELLOGG_ORIGINAL_DIR) / "PCKELL.SET"
-    );
-  return archive;
-}
 
 InputState PressConfirm() {
   InputState in;
@@ -57,12 +50,39 @@ InputState PressDown() {
   return in;
 }
 
+InputState PressLeft() {
+  InputState in;
+  in.left = true;
+  in.left_pressed = true;
+  in.any_key_pressed = true;
+  return in;
+}
+
 InputState PressRight() {
   InputState in;
   in.right = true;
   in.right_pressed = true;
   in.any_key_pressed = true;
   return in;
+}
+
+bool AdvanceUntil(GameSession& session, GameScreen target, int max_ticks) {
+  const InputState idle;
+  for (int i = 0; i < max_ticks; ++i) {
+    if (session.Screen() == target) {
+      // Allow any remaining fade-in ticks to settle so subsequent input is not
+      // gated by an active ScreenNavigator transition.
+      for (int settle = 0; settle < 40; ++settle) {
+        session.Tick(idle);
+      }
+
+      return session.Screen() == target;
+    }
+
+    session.Tick(idle);
+  }
+
+  return session.Screen() == target;
 }
 
 void AdvanceTicks(GameSession& session, int ticks) {
@@ -151,17 +171,28 @@ TEST_CASE("HiscoreTable round-trips HISCORE.DAT XOR encryption and checksum") {
   REQUIRE(table.Entries()[3].name == "TONY");
   REQUIRE(table.Entries()[3].level_reached == kMaxRecordedLevel);
 
+  // Tie with top score inserts after existing equal entry; lowest qualifying
+  // score lands in last place.
+  REQUIRE(table.Insert("tie", 100000U, 10U, 1U) == 1U);
+  const std::uint32_t last_place_score = table.Entries()[7].score + 1U;
+  REQUIRE(table.Insert("last", last_place_score, 1U, 1U) == 7U);
+
   auto raw = table.Serialize();
   REQUIRE(raw.size() == kHiscoreFileSize);
 
   const auto decoded = HiscoreTable::Deserialize(raw);
   REQUIRE(decoded.has_value());
-  REQUIRE(decoded->Entries()[3].name == "TONY");
-  REQUIRE(decoded->Entries()[3].score == 55000U);
-  REQUIRE(decoded->Entries()[3].total_items == 1234U);
+  REQUIRE(decoded->Entries()[1].name == "TIE");
+  REQUIRE(decoded->Entries()[7].name == "LAST");
 
   raw[10] ^= 0x01U;
   REQUIRE_FALSE(HiscoreTable::Deserialize(raw).has_value());
+
+  // Missing file falls back to defaults.
+  const HiscoreTable fallback = HiscoreTable::LoadOrDefault(
+    std::filesystem::path("/definitely/nonexistent/hiscore.dat")
+  );
+  REQUIRE(fallback.Entries()[0].name == "MATTHIAS");
 }
 
 TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
@@ -179,8 +210,10 @@ TEST_CASE(
   "GameSession intro sequence steps through all screens and supports ESC skip",
   "[original_data]"
 ) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
   audio::TfmxSynthesizer synth;
-  GameSession session(OriginalArchive(), synth);
+  GameSession session(archive, synth);
 
   REQUIRE(session.Screen() == GameScreen::kIntroRauser);
   REQUIRE(session.Framebuffer().Width() == 640);
@@ -214,13 +247,41 @@ TEST_CASE(
 }
 
 TEST_CASE(
-  "GameSession Main Menu, Options, Manual, Cheats, Sound Test, and Overworld",
+  "GameSession -T skips only title illustration after Kellogg logo reveal",
   "[original_data]"
 ) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  audio::TfmxSynthesizer synth;
+  GameSessionConfig cfg;
+  cfg.boot.skip_rauser = true;
+  cfg.boot.skip_title = true;
+  GameSession session(archive, synth, cfg);
+
+  REQUIRE(session.Screen() == GameScreen::kIntroFactor5);
+  session.Tick(PressConfirm());
+  session.Tick(PressConfirm());
+  REQUIRE(session.Screen() == GameScreen::kIntroKelloggs);
+
+  // After the 105-frame white hold + 70-frame reveal fade, we must still be on
+  // the Kellogg's logo (not prematurely bounced to Notice during phase 0).
+  AdvanceTicks(session, 130);
+  REQUIRE(session.Screen() == GameScreen::kIntroKelloggs);
+
+  // Once phase 1 finishes, -T transitions straight to Notice (skipping Title).
+  REQUIRE(AdvanceUntil(session, GameScreen::kIntroNotice, 200));
+}
+
+TEST_CASE(
+  "GameSession menus, manual navigation, cheats, sound test, and overworld",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
   audio::TfmxSynthesizer synth;
   GameSessionConfig cfg;
   cfg.boot.skip_intro = true;
-  GameSession session(OriginalArchive(), synth, cfg);
+  GameSession session(archive, synth, cfg);
 
   REQUIRE(session.Screen() == GameScreen::kMainMenu);
   REQUIRE(session.SelectedMenuItem() == 3);
@@ -230,102 +291,116 @@ TEST_CASE(
     audio::MusicSpec(audio::MusicTrack::kTitleMenu).subsong
   );
 
-  // Navigate to OPTIONEN (index 2). Options defaults cursor to EXIT (2).
-  session.Tick(PressUp());
-  REQUIRE(session.SelectedMenuItem() == 2);
-  session.Tick(PressConfirm());
-  REQUIRE(session.Screen() == GameScreen::kOptions);
-  session.Tick(PressUp());  // FX (1)
-  session.Tick(PressUp());  // MUSIK (0)
-  session.Tick(PressConfirm());
-  REQUIRE_FALSE(synth.MusicEnabled());
-  session.Tick(PressDown());  // FX (1)
-  session.Tick(PressConfirm());
-  REQUIRE_FALSE(synth.SfxEnabled());
-  session.Tick(PressConfirm());
-  REQUIRE(synth.SfxEnabled());
-  session.Tick(PressUp());  // MUSIK (0)
-  session.Tick(PressConfirm());
-  REQUIRE(synth.MusicEnabled());
-  session.Tick(PressBack());
-  REQUIRE(session.Screen() == GameScreen::kMainMenu);
-  REQUIRE(session.SelectedMenuItem() == 3);
+  SECTION("Options toggles music and SFX") {
+    session.Tick(PressUp());
+    REQUIRE(session.SelectedMenuItem() == 2);
+    session.Tick(PressConfirm());
+    REQUIRE(session.Screen() == GameScreen::kOptions);
+    session.Tick(PressUp());  // FX (1)
+    session.Tick(PressUp());  // MUSIK (0)
+    session.Tick(PressConfirm());
+    REQUIRE_FALSE(synth.MusicEnabled());
+    session.Tick(PressDown());  // FX (1)
+    session.Tick(PressConfirm());
+    REQUIRE_FALSE(synth.SfxEnabled());
+    session.Tick(PressConfirm());
+    REQUIRE(synth.SfxEnabled());
+    session.Tick(PressUp());  // MUSIK (0)
+    session.Tick(PressConfirm());
+    REQUIRE(synth.MusicEnabled());
+    session.Tick(PressBack());
+    REQUIRE(session.Screen() == GameScreen::kMainMenu);
+    REQUIRE(session.SelectedMenuItem() == 3);
+  }
 
-  // Without Cheat Mode, Left/Right browsing on KARTE Overworld is disabled.
-  session.Tick(PressConfirm());
-  AdvanceTicks(session, 60);
-  REQUIRE(session.Screen() == GameScreen::kOverworld);
-  REQUIRE(session.CurrentOverworldLevel() == 1);
-  session.Tick(PressRight());
-  REQUIRE(session.CurrentOverworldLevel() == 1);
-  session.Tick(PressBack());
-  AdvanceTicks(session, 60);
-  REQUIRE(session.Screen() == GameScreen::kMainMenu);
+  SECTION("Manual Left pages backward and never starts tutorial") {
+    // Navigate to ANLEITUNG (index 1).
+    session.Tick(PressUp());
+    session.Tick(PressUp());
+    REQUIRE(session.SelectedMenuItem() == 1);
+    session.Tick(PressConfirm());
+    REQUIRE(session.Screen() == GameScreen::kManual);
 
-  // Secret Main Menu codes.
-  TypeCode(session, "PCENGINEBYNEON");
-  REQUIRE(session.CheatModeEnabled());
-  TypeCode(session, "SMACKSAREGREAT");
-  REQUIRE(session.StartingLives() == 6);
-  TypeCode(session, "ILOVEKELLOGGS");
-  REQUIRE(session.Screen() == GameScreen::kSoundTest);
+    // Left on page 0 stays on page 0 (does not advance or start tutorial).
+    session.Tick(PressLeft());
+    REQUIRE(session.Screen() == GameScreen::kManual);
 
-  // Sound Test defaults cursor to FX 0 (index 2); move up twice to Track (0).
-  session.Tick(PressUp());
-  session.Tick(PressUp());
-  session.Tick(PressRight());
-  session.Tick(PressConfirm());
-  REQUIRE(synth.IsMusicPlaying());
-  REQUIRE(synth.CurrentSubsong() == 1);
-  session.Tick(PressBack());
-  REQUIRE(session.Screen() == GameScreen::kMainMenu);
-  REQUIRE(session.SelectedMenuItem() == 3);
+    // Advance to page 1, then page 2 (last page).
+    session.Tick(PressRight());
+    session.Tick(PressRight());
+    REQUIRE(session.Screen() == GameScreen::kManual);
 
-  // Manual (ANLEITUNG, index 1) -> 3 pages -> Tutorial W1L0 preview -> Main
-  // Menu.
-  session.Tick(PressUp());
-  session.Tick(PressUp());
-  REQUIRE(session.SelectedMenuItem() == 1);
-  session.Tick(PressConfirm());
-  REQUIRE(session.Screen() == GameScreen::kManual);
-  session.Tick(PressConfirm());
-  session.Tick(PressConfirm());
-  session.Tick(PressConfirm());
-  AdvanceTicks(session, 50);
-  REQUIRE(session.Screen() == GameScreen::kLevelPreview);
-  session.Tick(PressBack());
-  AdvanceTicks(session, 50);
-  REQUIRE(session.Screen() == GameScreen::kMainMenu);
-  REQUIRE(session.SelectedMenuItem() == 3);
+    // Left on last page goes back to page 1 instead of starting tutorial.
+    session.Tick(PressLeft());
+    AdvanceTicks(session, 40);
+    REQUIRE(session.Screen() == GameScreen::kManual);
 
-  // START (index 3) -> Overworld (with Cheat Mode) -> Level 2 -> Preview ->
-  // Back -> QUIT.
-  session.Tick(PressConfirm());
-  AdvanceTicks(session, 60);
-  REQUIRE(session.Screen() == GameScreen::kOverworld);
-  REQUIRE(session.CurrentOverworldLevel() == 1);
-  session.Tick(PressRight());
-  REQUIRE(session.CurrentOverworldLevel() == 2);
-  session.Tick(PressConfirm());
-  AdvanceTicks(session, 60);
-  REQUIRE(session.Screen() == GameScreen::kLevelPreview);
-  REQUIRE(
-    synth.CurrentSubsong() ==
-    audio::MusicSpec(audio::MusicTrack::kNatur1).subsong
-  );
-  session.Tick(PressBack());
-  AdvanceTicks(session, 60);
-  REQUIRE(session.Screen() == GameScreen::kOverworld);
-  session.Tick(PressBack());
-  AdvanceTicks(session, 60);
-  REQUIRE(session.Screen() == GameScreen::kMainMenu);
-  REQUIRE(session.SelectedMenuItem() == 3);
+    // Advance from page 1 -> page 2 -> confirm starts tutorial W1L0.
+    session.Tick(PressRight());
+    REQUIRE(session.Screen() == GameScreen::kManual);
+    session.Tick(PressConfirm());
+    REQUIRE(AdvanceUntil(session, GameScreen::kLevelPreview, 100));
 
-  session.Tick(PressDown());
-  REQUIRE(session.SelectedMenuItem() == 4);
-  session.Tick(PressConfirm());
-  AdvanceTicks(session, 25);
-  REQUIRE(session.ShouldQuit());
+    session.Tick(PressBack());
+    REQUIRE(AdvanceUntil(session, GameScreen::kMainMenu, 100));
+    REQUIRE(session.SelectedMenuItem() == 3);
+  }
+
+  SECTION("Overworld disables level browsing without cheat mode") {
+    session.Tick(PressConfirm());
+    REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
+    REQUIRE(session.CurrentOverworldLevel() == 1);
+    session.Tick(PressRight());
+    REQUIRE(session.CurrentOverworldLevel() == 1);
+    session.Tick(PressBack());
+    REQUIRE(AdvanceUntil(session, GameScreen::kMainMenu, 100));
+  }
+
+  SECTION(
+    "Cheat codes enable Sound Test, extra lives, overworld skip, and quit"
+  ) {
+    TypeCode(session, "PCENGINEBYNEON");
+    REQUIRE(session.CheatModeEnabled());
+    TypeCode(session, "SMACKSAREGREAT");
+    REQUIRE(session.StartingLives() == 6);
+    TypeCode(session, "ILOVEKELLOGGS");
+    REQUIRE(session.Screen() == GameScreen::kSoundTest);
+
+    // Sound Test defaults cursor to FX 0 (index 2); move up twice to Track (0).
+    session.Tick(PressUp());
+    session.Tick(PressUp());
+    session.Tick(PressRight());
+    session.Tick(PressConfirm());
+    REQUIRE(synth.IsMusicPlaying());
+    REQUIRE(synth.CurrentSubsong() == 1);
+    session.Tick(PressBack());
+    REQUIRE(session.Screen() == GameScreen::kMainMenu);
+    REQUIRE(session.SelectedMenuItem() == 3);
+
+    // START (index 3) -> Overworld -> Level 2 -> Preview -> Back -> QUIT.
+    session.Tick(PressConfirm());
+    REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
+    REQUIRE(session.CurrentOverworldLevel() == 1);
+    session.Tick(PressRight());
+    REQUIRE(session.CurrentOverworldLevel() == 2);
+    session.Tick(PressConfirm());
+    REQUIRE(AdvanceUntil(session, GameScreen::kLevelPreview, 100));
+    REQUIRE(
+      synth.CurrentSubsong() ==
+      audio::MusicSpec(audio::MusicTrack::kNatur1).subsong
+    );
+    session.Tick(PressBack());
+    REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
+    session.Tick(PressBack());
+    REQUIRE(AdvanceUntil(session, GameScreen::kMainMenu, 100));
+    REQUIRE(session.SelectedMenuItem() == 3);
+
+    session.Tick(PressDown());
+    REQUIRE(session.SelectedMenuItem() == 4);
+    session.Tick(PressConfirm());
+    AdvanceTicks(session, 25);
+    REQUIRE(session.ShouldQuit());
+  }
 }
 
 }  // namespace

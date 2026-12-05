@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 #include <vector>
 
 #include "assets/tfmx.h"
@@ -30,7 +31,7 @@ constexpr std::uint8_t kPatternStopTailWaitTicks = 0x40U;
 constexpr std::uint8_t kPatternEndOpcode = 0xF0U;
 constexpr std::size_t kPatternEntrySize = 4U;
 constexpr std::size_t kMaxTfmxPatterns = 0x80U;
-constexpr std::uint8_t kTrackEmptyHi = 0x80U;
+constexpr std::uint8_t kTrackEmptyHi = 0xFFU;
 constexpr std::uint8_t kTrackStopHi = 0xEFU;
 constexpr std::uint8_t kTrackStopLo = 0xFEU;
 constexpr int kTrackCount = 8;
@@ -103,16 +104,21 @@ std::vector<std::uint8_t> WrapTfhd(
 }  // namespace
 
 std::vector<std::uint8_t> WrapMusicAsTfhd(const assets::TfmxBank& bank) {
+  if (bank.song_data.size() < assets::kTfmxMinHeaderSize) {
+    throw std::invalid_argument("TFMX song data shorter than 512-byte header");
+  }
+
   std::vector<std::uint8_t> mod(bank.song_data.begin(), bank.song_data.end());
 
   // Original TFMX lets active macros finish after pattCmd_Stop (0xF4), whereas
   // libtfmxaudiodecoder halts macros immediately when all tracks hit 0xF4.
   // Redirect 0xF4 to a shared wait-then-stop tail so one-shot jingles such as
   // the Factor 5 logo and Game Over play their full sustain and fade-out.
+  const std::size_t ts_off = bank.trackstep_offset;
   const std::size_t pt_off = bank.pattern_table_offset;
   const std::size_t mc_off = bank.macro_table_offset;
   if (
-    pt_off < mc_off && mc_off <= mod.size() &&
+    ts_off <= pt_off && pt_off < mc_off && mc_off <= mod.size() &&
     ((mc_off - pt_off) % kPatternEntrySize) == 0U
   ) {
     const std::size_t pattern_count = (mc_off - pt_off) / kPatternEntrySize;
@@ -121,7 +127,7 @@ std::vector<std::uint8_t> WrapMusicAsTfhd(const assets::TfmxBank& bank) {
       bounds.reserve(pattern_count + 1U);
       for (std::size_t i = 0; i < pattern_count; ++i) {
         const std::size_t off = GetBe32(mod, pt_off + (i * kPatternEntrySize));
-        if (off < pt_off) {
+        if (off >= ts_off && off < pt_off && (off & kAlignMask) == 0U) {
           bounds.push_back(off);
         }
       }
@@ -138,6 +144,10 @@ std::vector<std::uint8_t> WrapMusicAsTfhd(const assets::TfmxBank& bank) {
           pos + kPatternEntrySize <= bounds[i + 1U];
           pos += kPatternEntrySize
         ) {
+          if (mod[pos] == kPatternEndOpcode) {
+            break;
+          }
+
           if (mod[pos] == kPatternStopOpcode) {
             mod[pos] = kPatternGotoOpcode;
             mod[pos + 1U] = tail_index;
@@ -180,12 +190,40 @@ std::vector<std::uint8_t> WrapMusicAsTfhd(const assets::TfmxBank& bank) {
 }
 
 std::vector<std::uint8_t> BuildSfxModuleAsTfhd(const assets::TfmxBank& bank) {
+  if (bank.song_data.size() < assets::kTfmxMinHeaderSize) {
+    throw std::invalid_argument("TFMX song data shorter than 512-byte header");
+  }
+
   std::vector<std::uint8_t> mod(bank.song_data.begin(), bank.song_data.end());
   const std::size_t count =
     std::min(bank.sfx_entries.size(), kMaxSyntheticSfxSlots);
 
   while ((mod.size() & kAlignMask) != 0U) {
     mod.push_back(0U);
+  }
+
+  // Write the track table before the SFX patterns so pattern 0 starts right
+  // after the track table (matching libtfmxaudiodecoder's trackTableEnd check).
+  const auto track_table_off = static_cast<std::uint32_t>(mod.size());
+  for (std::size_t i = 0; i < count; ++i) {
+    mod.push_back(static_cast<std::uint8_t>(i));
+    mod.push_back(0U);
+
+    for (int track = 1; track < kTrackCount; ++track) {
+      mod.push_back(kTrackEmptyHi);
+      mod.push_back(0U);
+    }
+
+    mod.push_back(kTrackStopHi);
+    mod.push_back(kTrackStopLo);
+
+    for (
+      int byte_idx = static_cast<int>(kStepPairSize);
+      byte_idx < kTrackstepBytes;
+      ++byte_idx
+    ) {
+      mod.push_back(0U);
+    }
   }
 
   std::vector<std::uint32_t> pattern_offsets;
@@ -217,28 +255,6 @@ std::vector<std::uint8_t> BuildSfxModuleAsTfhd(const assets::TfmxBank& bank) {
   const auto pattern_table_off = static_cast<std::uint32_t>(mod.size());
   for (const std::uint32_t off : pattern_offsets) {
     PushBe32(mod, off);
-  }
-
-  const auto track_table_off = static_cast<std::uint32_t>(mod.size());
-  for (std::size_t i = 0; i < count; ++i) {
-    mod.push_back(static_cast<std::uint8_t>(i));
-    mod.push_back(0U);
-
-    for (int track = 1; track < kTrackCount; ++track) {
-      mod.push_back(kTrackEmptyHi);
-      mod.push_back(0U);
-    }
-
-    mod.push_back(kTrackStopHi);
-    mod.push_back(kTrackStopLo);
-
-    for (
-      int byte_idx = static_cast<int>(kStepPairSize);
-      byte_idx < kTrackstepBytes;
-      ++byte_idx
-    ) {
-      mod.push_back(0U);
-    }
   }
 
   for (std::size_t i = 0; i < assets::kTfmxSubsongSlots; ++i) {

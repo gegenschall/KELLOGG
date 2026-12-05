@@ -2,22 +2,222 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
+#include "assets/asset_catalog.h"
+#include "assets/binary_reader.h"
 #include "assets/floppy_archive.h"
 #include "assets/ico.h"
 #include "assets/level.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
 #include "assets/tfmx.h"
+#include "assets/tile_bank.h"
 #include "assets/zip_implode.h"
+#include "support/original_data.h"
 
 namespace kellogg::assets {
 namespace {
+
+void PushU16Le(std::vector<std::uint8_t>& out, std::uint16_t v) {
+  out.push_back(static_cast<std::uint8_t>(v & 0xFFU));
+  out.push_back(static_cast<std::uint8_t>((v >> 8U) & 0xFFU));
+}
+
+void PushU32Le(std::vector<std::uint8_t>& out, std::uint32_t v) {
+  out.push_back(static_cast<std::uint8_t>(v & 0xFFU));
+  out.push_back(static_cast<std::uint8_t>((v >> 8U) & 0xFFU));
+  out.push_back(static_cast<std::uint8_t>((v >> 16U) & 0xFFU));
+  out.push_back(static_cast<std::uint8_t>((v >> 24U) & 0xFFU));
+}
+
+void PushU16Be(std::vector<std::uint8_t>& out, std::uint16_t v) {
+  out.push_back(static_cast<std::uint8_t>((v >> 8U) & 0xFFU));
+  out.push_back(static_cast<std::uint8_t>(v & 0xFFU));
+}
+
+std::vector<std::uint8_t> BuildSingleMemberZip(
+  std::string_view name,
+  std::span<const std::uint8_t> payload,
+  std::uint16_t method,
+  std::uint16_t flags,
+  std::uint32_t uncompressed_size,
+  std::uint32_t crc
+) {
+  std::vector<std::uint8_t> zip;
+  const auto local_offset = static_cast<std::uint32_t>(zip.size());
+  PushU32Le(zip, 0x04034B50U);
+  PushU16Le(zip, 10U);
+  PushU16Le(zip, flags);
+  PushU16Le(zip, method);
+  PushU16Le(zip, 0U);
+  PushU16Le(zip, 0U);
+  PushU32Le(zip, crc);
+  PushU32Le(zip, static_cast<std::uint32_t>(payload.size()));
+  PushU32Le(zip, uncompressed_size);
+  PushU16Le(zip, static_cast<std::uint16_t>(name.size()));
+  PushU16Le(zip, 0U);
+  zip.insert(zip.end(), name.begin(), name.end());
+  zip.insert(zip.end(), payload.begin(), payload.end());
+
+  const auto cd_offset = static_cast<std::uint32_t>(zip.size());
+  PushU32Le(zip, 0x02014B50U);
+  PushU16Le(zip, 10U);
+  PushU16Le(zip, 10U);
+  PushU16Le(zip, flags);
+  PushU16Le(zip, method);
+  PushU16Le(zip, 0U);
+  PushU16Le(zip, 0U);
+  PushU32Le(zip, crc);
+  PushU32Le(zip, static_cast<std::uint32_t>(payload.size()));
+  PushU32Le(zip, uncompressed_size);
+  PushU16Le(zip, static_cast<std::uint16_t>(name.size()));
+  PushU16Le(zip, 0U);
+  PushU16Le(zip, 0U);
+  PushU16Le(zip, 0U);
+  PushU16Le(zip, 0U);
+  PushU32Le(zip, 0U);
+  PushU32Le(zip, local_offset);
+  zip.insert(zip.end(), name.begin(), name.end());
+  const auto cd_size = static_cast<std::uint32_t>(zip.size() - cd_offset);
+
+  PushU32Le(zip, 0x06054B50U);
+  PushU16Le(zip, 0U);
+  PushU16Le(zip, 0U);
+  PushU16Le(zip, 1U);
+  PushU16Le(zip, 1U);
+  PushU32Le(zip, cd_size);
+  PushU32Le(zip, cd_offset);
+  PushU16Le(zip, 0U);
+  return zip;
+}
+
+std::vector<std::uint8_t> BuildPreMember(
+  const std::vector<std::pair<std::string, std::vector<std::uint8_t>>>& entries
+) {
+  std::vector<std::uint8_t> pre;
+  for (const auto& [name, data] : entries) {
+    pre.push_back(static_cast<std::uint8_t>(name.size()));
+    std::array<std::uint8_t, 255> field{};
+    for (std::size_t i = 0; i < name.size() && i < field.size(); ++i) {
+      field[i] = static_cast<std::uint8_t>(name[i]);
+    }
+
+    pre.insert(pre.end(), field.begin(), field.end());
+    PushU32Le(pre, static_cast<std::uint32_t>(data.size()));
+    pre.insert(pre.end(), data.begin(), data.end());
+  }
+
+  return pre;
+}
+
+std::vector<std::uint8_t> BuildValidSyntheticPcc() {
+  std::vector<std::uint8_t> pcc(128, 0);
+  pcc[0] = 0x0AU;  // manufacturer
+  pcc[1] = 5U;     // version
+  pcc[2] = 1U;     // RLE
+  pcc[3] = 8U;     // bpp
+  pcc[8] = 3U;     // xmax = 3 -> width = 4
+  pcc[10] = 1U;    // ymax = 1 -> height = 2
+  pcc[65] = 1U;    // planes
+  pcc[66] = 4U;    // bytes_per_line
+  // Row 0: RLE run of 4x pixel 7. Row 1: 4 literal pixels 1, 2, 3, 4.
+  pcc.push_back(0xC4U);
+  pcc.push_back(7U);
+  pcc.push_back(1U);
+  pcc.push_back(2U);
+  pcc.push_back(3U);
+  pcc.push_back(4U);
+  pcc.push_back(0x0CU);
+  for (std::size_t i = 0; i < 256U * 3U; ++i) {
+    pcc.push_back(static_cast<std::uint8_t>(i & 0xFCU));
+  }
+
+  return pcc;
+}
+
+std::vector<std::uint8_t> BuildValidSyntheticMap(
+  std::uint16_t width,
+  std::uint16_t height
+) {
+  std::vector<std::uint8_t> map = {'T', 'L', 'E', '1'};
+  PushU16Be(map, width);
+  PushU16Be(map, height);
+  PushU16Be(map, 9U);
+  for (std::size_t i = 0; i < static_cast<std::size_t>(width) * height; ++i) {
+    PushU16Be(map, static_cast<std::uint16_t>(i % 5U));
+  }
+
+  return map;
+}
+
+std::vector<std::uint8_t> BuildValidSyntheticArea(
+  std::uint16_t map_width,
+  std::uint16_t map_height,
+  std::uint16_t water_y
+) {
+  std::vector<std::uint8_t> are;
+  for (int i = 0; i < 4; ++i) {
+    PushU16Be(are, 0U);
+  }
+
+  PushU16Be(are, static_cast<std::uint16_t>(map_width * 2U));
+  PushU16Be(are, static_cast<std::uint16_t>(map_width * 16U - 336U));
+  PushU16Be(are, static_cast<std::uint16_t>(map_height * 16U - 208U));
+  PushU16Be(are, static_cast<std::uint16_t>((map_width / 4U) + 1U));
+  PushU16Be(are, static_cast<std::uint16_t>((map_height / 4U) + 1U));
+  PushU16Be(are, 0U);
+  PushU16Be(are, 0U);
+  PushU16Be(are, water_y);
+  PushU16Be(are, 0U);  // vitamins
+  PushU16Be(are, 1U);  // collectibles (1 flake)
+
+  for (int i = 0; i < 32; ++i) {
+    PushU16Be(are, 0U);
+    PushU16Be(are, 0U);
+  }
+
+  are.insert(are.end(), 196U, 0U);
+  // Grid table (2500 cells): cell 0 points to offset 5000 (right after grid).
+  PushU16Be(are, 5000U);
+  for (int i = 1; i < 2500; ++i) {
+    PushU16Be(are, 0xFFFFU);
+  }
+
+  // One flake entity (type 151) + 0xFFFF list terminator.
+  PushU16Be(are, 151U);
+  PushU16Be(are, 16U);
+  PushU16Be(are, 24U);
+  PushU16Be(are, 0xFFFFU);
+  return are;
+}
+
+std::vector<std::uint8_t> BuildValidSyntheticTfmx() {
+  std::vector<std::uint8_t> tfx(0x230, 0);
+  const std::string_view magic = "TFMX-SONG ";
+  for (std::size_t i = 0; i < magic.size(); ++i) {
+    tfx[i] = static_cast<std::uint8_t>(magic[i]);
+  }
+
+  // Trackstep at 0x208 (1 SFX entry at 0x200), pattern table at 0x218,
+  // macro table at 0x220.
+  const auto put_le32 = [&](std::size_t off, std::uint32_t v) {
+    tfx[off] = static_cast<std::uint8_t>(v & 0xFFU);
+    tfx[off + 1U] = static_cast<std::uint8_t>((v >> 8U) & 0xFFU);
+    tfx[off + 2U] = static_cast<std::uint8_t>((v >> 16U) & 0xFFU);
+    tfx[off + 3U] = static_cast<std::uint8_t>((v >> 24U) & 0xFFU);
+  };
+  put_le32(0x1D0, 0x208U);
+  put_le32(0x1D4, 0x218U);
+  put_le32(0x1D8, 0x220U);
+  return tfx;
+}
 
 TEST_CASE("ComputeCrc32 matches standard IEEE 802.3 test vector") {
   const std::array<std::uint8_t, 9> input = {
@@ -32,6 +232,25 @@ TEST_CASE("ComputeCrc32 matches standard IEEE 802.3 test vector") {
     '9',
   };
   REQUIRE(ComputeCrc32(input) == 0xCBF43926U);
+}
+
+TEST_CASE("BinaryReader enforces bounds and reads little/big-endian values") {
+  const std::array<std::uint8_t, 6> bytes = {
+    0x12U,
+    0x34U,
+    0x56U,
+    0x78U,
+    'O',
+    'K',
+  };
+  BinaryReader reader(bytes);
+  REQUIRE(reader.Remaining() == 6U);
+  REQUIRE(reader.ReadU16Le() == 0x3412U);
+  REQUIRE(reader.ReadU16Be() == 0x5678U);
+  REQUIRE(reader.ReadAscii(2U) == "OK");
+  REQUIRE(reader.Remaining() == 0U);
+  REQUIRE_THROWS_AS(reader.ReadU8(), std::runtime_error);
+  REQUIRE_THROWS_AS(reader.Seek(7U), std::runtime_error);
 }
 
 TEST_CASE("DecodeIco de-interleaves row-planar 16x16 tiles") {
@@ -99,6 +318,27 @@ TEST_CASE("DecodeSrb handles transparency and +50 horizontal mirroring") {
   REQUIRE(sheet.Find(11) == nullptr);
 }
 
+TEST_CASE("SpriteSheet Find is safe when default-constructed or moved-from") {
+  const SpriteSheet empty;
+  REQUIRE(empty.Frames().empty());
+  REQUIRE(empty.Find(0) == nullptr);
+  REQUIRE(empty.Find(1023) == nullptr);
+  REQUIRE(empty.Find(2000) == nullptr);
+
+  SpriteFrame frame;
+  frame.id = 4;
+  frame.width = 1;
+  frame.height = 1;
+  frame.pixels = {1U};
+  SpriteSheet source({frame});
+  REQUIRE(source.Find(4) != nullptr);
+
+  const SpriteSheet moved_into(std::move(source));
+  REQUIRE(moved_into.Find(4) != nullptr);
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  REQUIRE(source.Find(4) == nullptr);
+}
+
 TEST_CASE("BuildGameplayPalette6 applies exact underwater blue tint formula") {
   VgaPalette6 pal{};
   pal[0] = {63, 50, 10};
@@ -127,14 +367,245 @@ TEST_CASE("BuildGameplayPalette6 applies exact underwater blue tint formula") {
 }
 
 TEST_CASE(
+  "Synthetic ZIP stored and Implode extraction and FloppyArchive checks"
+) {
+  const std::vector<std::uint8_t> pre = BuildPreMember(
+    {
+      {"GAMEDATA\\TONY.BOB", {1U, 2U, 3U}},
+      {"w1l1.map", {4U, 5U}},
+    }
+  );
+  const auto stored_zip = BuildSingleMemberZip(
+    "PCKELL.PRE",
+    pre,
+    0U,
+    0U,
+    static_cast<std::uint32_t>(pre.size()),
+    ComputeCrc32(pre)
+  );
+  const FloppyArchive archive = FloppyArchive::LoadFromMemory(stored_zip);
+  REQUIRE(archive.FileCount() == 2U);
+  REQUIRE(archive.Contains("TONY.SRB"));
+  REQUIRE(archive.Contains("W1L1.MAP"));
+  REQUIRE(archive.Require("tony.bob").size() == 3U);
+
+  // Bad CRC must be rejected.
+  const auto bad_crc_zip = BuildSingleMemberZip(
+    "PCKELL.PRE",
+    pre,
+    0U,
+    0U,
+    static_cast<std::uint32_t>(pre.size()),
+    ComputeCrc32(pre) ^ 1U
+  );
+  REQUIRE_THROWS_AS(
+    FloppyArchive::LoadFromMemory(bad_crc_zip),
+    std::runtime_error
+  );
+
+  // Duplicate normalized names in PCKELL.PRE must be rejected.
+  const std::vector<std::uint8_t> dup_pre = BuildPreMember(
+    {
+      {"GAMEDATA\\TONY.BOB", {1U}},
+      {"tony.srb", {2U}},
+    }
+  );
+  const auto dup_zip = BuildSingleMemberZip(
+    "PCKELL.PRE",
+    dup_pre,
+    0U,
+    0U,
+    static_cast<std::uint32_t>(dup_pre.size()),
+    ComputeCrc32(dup_pre)
+  );
+  REQUIRE_THROWS_AS(FloppyArchive::LoadFromMemory(dup_zip), std::runtime_error);
+
+  // Hand-built 2-tree Implode stream decoding "ABCABC" via 3 literals + match.
+  std::vector<std::uint8_t> imploded;
+  // Length tree: 64 symbols, all bit length 6 (4 pairs of count=16, len=6).
+  imploded.push_back(3U);
+  imploded.insert(imploded.end(), 4U, 0xF5U);
+  // Distance tree: identical 64 symbols of length 6.
+  imploded.push_back(3U);
+  imploded.insert(imploded.end(), 4U, 0xF5U);
+
+  std::uint64_t bits = 0;
+  int bit_count = 0;
+  const auto push_bits = [&](std::uint32_t value, int count) {
+    bits |= static_cast<std::uint64_t>(value) << bit_count;
+    bit_count += count;
+    while (bit_count >= 8) {
+      imploded.push_back(static_cast<std::uint8_t>(bits & 0xFFU));
+      bits >>= 8U;
+      bit_count -= 8;
+    }
+  };
+  // Literals 'A', 'B', 'C'.
+  push_bits(1U, 1);
+  push_bits('A', 8);
+  push_bits(1U, 1);
+  push_bits('B', 8);
+  push_bits(1U, 1);
+  push_bits('C', 8);
+  // Match: flag=0, low_dist=2 (distance=3), high_dist symbol 0 -> 111111,
+  // length_code symbol 1 (length=1+2=3) -> 1,1,1,1,1,0 in stream order.
+  push_bits(0U, 1);
+  push_bits(2U, 6);
+  push_bits(0x3FU, 6);
+  push_bits(0x1FU, 6);
+  if (bit_count > 0) {
+    imploded.push_back(static_cast<std::uint8_t>(bits & 0xFFU));
+  }
+
+  const std::array<std::uint8_t, 6> expected = {'A', 'B', 'C', 'A', 'B', 'C'};
+  const auto implode_zip = BuildSingleMemberZip(
+    "TEST.BIN",
+    imploded,
+    6U,
+    0U,
+    static_cast<std::uint32_t>(expected.size()),
+    ComputeCrc32(expected)
+  );
+  const auto extracted = ExtractZipMember(implode_zip, "TEST.BIN");
+  REQUIRE(
+    extracted == std::vector<std::uint8_t>(expected.begin(), expected.end())
+  );
+}
+
+TEST_CASE(
+  "Decoders reject hostile headers, overlapping ARE lists, and truncation"
+) {
+  // PCC: valid synthetic decode, then oversized dimensions with tiny RLE
+  // stream.
+  const auto valid_pcc = BuildValidSyntheticPcc();
+  const PccImage img = DecodePcc(valid_pcc);
+  REQUIRE(img.width == 4);
+  REQUIRE(img.height == 2);
+  REQUIRE(img.pixels == std::vector<std::uint8_t>{7, 7, 7, 7, 1, 2, 3, 4});
+
+  auto huge_pcc = valid_pcc;
+  huge_pcc[8] = 0xFFU;
+  huge_pcc[9] = 0x03U;  // width = 1024
+  huge_pcc[10] = 0xFFU;
+  huge_pcc[11] = 0x03U;  // height = 1024
+  huge_pcc[66] = 0x00U;
+  huge_pcc[67] = 0x04U;  // bytes_per_line = 1024
+  REQUIRE_THROWS_AS(DecodePcc(huge_pcc), std::runtime_error);
+
+  // ARE: valid synthetic decode + WaterLine() + overlapping-cell rejection.
+  const auto valid_map = BuildValidSyntheticMap(24, 16);
+  const TileMap map = DecodeMap(valid_map);
+  const auto dry_are = BuildValidSyntheticArea(map.width, map.height, 0U);
+  const AreaData dry = DecodeArea(dry_are, map.width, map.height);
+  REQUIRE(dry.WaterLine() == std::nullopt);
+
+  const auto wet_are = BuildValidSyntheticArea(map.width, map.height, 120U);
+  const AreaData wet = DecodeArea(wet_are, map.width, map.height);
+  REQUIRE(wet.WaterLine() == std::optional<int>(120));
+
+  // Point every grid cell at the same entity list -> must hit overlap cap.
+  auto overlap_are = wet_are;
+  for (std::size_t cell = 0; cell < 16U; ++cell) {
+    const std::size_t off = 0x160U + cell * 2U;
+    overlap_are[off] = static_cast<std::uint8_t>(5000U >> 8U);
+    overlap_are[off + 1U] = static_cast<std::uint8_t>(5000U & 0xFFU);
+  }
+  REQUIRE_THROWS_AS(
+    DecodeArea(overlap_are, map.width, map.height),
+    std::runtime_error
+  );
+
+  // TFMX: valid synthetic decode + misordered/misaligned section offsets + bad
+  // subsong range.
+  const auto valid_tfx = BuildValidSyntheticTfmx();
+  const std::array<std::uint8_t, 4> dummy_sam = {0, 1, 2, 3};
+  const TfmxBank bank = DecodeTfmx(valid_tfx, dummy_sam);
+  REQUIRE(bank.sfx_entries.size() == 1U);
+
+  auto bad_align_tfx = valid_tfx;
+  bad_align_tfx[0x1D4] = 0x19U;  // misaligned pattern_table_offset
+  REQUIRE_THROWS_AS(DecodeTfmx(bad_align_tfx, dummy_sam), std::runtime_error);
+
+  auto bad_subsong_tfx = valid_tfx;
+  bad_subsong_tfx[0x101] = 5U;  // subsong_start[0] = 5 > subsong_end[0] = 0
+  REQUIRE_THROWS_AS(DecodeTfmx(bad_subsong_tfx, dummy_sam), std::runtime_error);
+
+  // TileBank rejects ICO exceeding per-range capacity.
+  std::vector<std::uint8_t> oversize_cereal_ico(28U * 256U, 0U);
+  const auto bad_bank_pre = BuildPreMember(
+    {
+      {"FROS_W1.ICO", oversize_cereal_ico},
+    }
+  );
+  const auto bad_bank_zip = BuildSingleMemberZip(
+    "PCKELL.PRE",
+    bad_bank_pre,
+    0U,
+    0U,
+    static_cast<std::uint32_t>(bad_bank_pre.size()),
+    ComputeCrc32(bad_bank_pre)
+  );
+  const FloppyArchive bad_bank_archive =
+    FloppyArchive::LoadFromMemory(bad_bank_zip);
+  TileBank tile_bank;
+  REQUIRE_THROWS_AS(
+    tile_bank.LoadCharacterCollectibles(
+      bad_bank_archive,
+      WorldId::kWorld1,
+      CharacterId::kTony
+    ),
+    std::runtime_error
+  );
+
+  // Prefix truncation test across all decoders: every strict prefix must
+  // either succeed cleanly or throw std::runtime_error without crashing/UB.
+  const auto check_exact_truncation =
+    [](const std::vector<std::uint8_t>& blob, auto decode_fn) {
+      for (std::size_t len = 0; len < blob.size(); ++len) {
+        REQUIRE_THROWS_AS(
+          decode_fn(std::span<const std::uint8_t>(blob.data(), len)),
+          std::runtime_error
+        );
+      }
+    };
+  check_exact_truncation(valid_pcc, DecodePcc);
+  check_exact_truncation(valid_map, DecodeMap);
+  for (std::size_t len = 0; len < valid_tfx.size(); ++len) {
+    try {
+      (void)DecodeTfmx(
+        std::span<const std::uint8_t>(valid_tfx.data(), len),
+        dummy_sam
+      );
+    } catch (const std::runtime_error&) {
+      // Expected for truncated TFX headers/tables.
+    }
+  }
+  // Sample ARE truncation around header, grid, and entity pool boundaries.
+  for (
+    const std::size_t len : std::array<std::size_t, 6>{0U,
+      10U,
+      0x15FU,
+      0x160U,
+      5350U,
+      wet_are.size() - 1U}
+  ) {
+    REQUIRE_THROWS_AS(
+      DecodeArea(
+        std::span<const std::uint8_t>(wet_are.data(), len),
+        map.width,
+        map.height
+      ),
+      std::runtime_error
+    );
+  }
+}
+
+TEST_CASE(
   "FloppyArchive decodes all 181 files from original/PCKELL.SET",
   "[original_data]"
 ) {
-  const std::filesystem::path pckell_set =
-    std::filesystem::path(KELLOGG_ORIGINAL_DIR) / "PCKELL.SET";
-  REQUIRE(std::filesystem::exists(pckell_set));
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const FloppyArchive archive = FloppyArchive::LoadFromFile(pckell_set);
   REQUIRE(archive.FileCount() == 181);
   REQUIRE(archive.Contains("GAMEDATA\\TONY.BOB"));
   REQUIRE(archive.Contains("w1l1.map"));
@@ -203,6 +674,7 @@ TEST_CASE(
   const AreaData w1l1_are =
     DecodeArea(archive.Require("W1L1.ARE"), w1l1_map.width, w1l1_map.height);
   REQUIRE(w1l1_are.water_y == 656);
+  REQUIRE(w1l1_are.WaterLine() == std::optional<int>(656));
   REQUIRE(w1l1_are.vitamin_count == 6);
   REQUIRE(w1l1_are.collectible_count == 158);
   REQUIRE(w1l1_are.spawns[0].WorldX() == 288);

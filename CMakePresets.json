@@ -34,6 +34,17 @@
       }
     },
     {
+      "name": "tsan",
+      "displayName": "Headless ThreadSanitizer build",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "KELLOGG_BUILD_APP": false,
+        "KELLOGG_ENABLE_DEBUG_UI": false,
+        "KELLOGG_ENABLE_TSAN": true
+      }
+    },
+    {
       "name": "release",
       "displayName": "Optimized native application",
       "inherits": "base",
@@ -60,6 +71,10 @@
     {
       "name": "sanitize",
       "configurePreset": "sanitize"
+    },
+    {
+      "name": "tsan",
+      "configurePreset": "tsan"
     },
     {
       "name": "release",
@@ -94,7 +109,16 @@
     {
       "name": "sanitize",
       "inherits": "test-base",
-      "configurePreset": "sanitize"
+      "configurePreset": "sanitize",
+      "environment": {
+        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1",
+        "ASAN_OPTIONS": "abort_on_error=1:detect_stack_use_after_return=1"
+      }
+    },
+    {
+      "name": "tsan",
+      "inherits": "test-base",
+      "configurePreset": "tsan"
     },
     {
       "name": "release",

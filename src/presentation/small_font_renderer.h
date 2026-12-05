@@ -49,6 +49,14 @@ class SmallFontRenderer final : public FontRenderer {
     std::string_view text
   ) const noexcept override;
 
+  void Draw(
+    engine::Blitter& blitter,
+    int x,
+    int y,
+    std::string_view text,
+    int advance
+  ) const noexcept;
+
  private:
   assets::SmallFontAssets assets_;
   int advance_ = kDefaultAdvance;

@@ -19,9 +19,11 @@ class TileBank {
  public:
   static constexpr std::size_t kSlotCount = 500;
   static constexpr std::size_t kWorldBaseSlot = 0;
+  static constexpr std::size_t kWorldSlotCount = 400;
   static constexpr std::size_t kCerealBaseSlot = 400;
   static constexpr std::size_t kCerealSlotCount = 27;
   static constexpr std::size_t kAnimatedBaseSlot = 427;
+  static constexpr std::size_t kAnimatedSlotCount = 33;
   static constexpr std::size_t kSnakeBaseSlot = 460;
   static constexpr std::size_t kSnakeSlotCount = 32;
 
@@ -60,7 +62,11 @@ class TileBank {
   }
 
  private:
-  void CopyRange(const TileSet& tileset, std::size_t base_slot) noexcept;
+  void CopyRange(
+    const TileSet& tileset,
+    std::size_t base_slot,
+    std::size_t capacity
+  );
   void ClearRange(std::size_t base_slot, std::size_t count) noexcept;
 
   std::array<Tile, kSlotCount> tiles_{};

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <iostream>
 #include <memory>
 #include <optional>
 #include <span>
@@ -207,8 +208,12 @@ struct Application::State {
           [this](std::span<std::int16_t> pcm) {
             synthesizer.RenderStereoS16(pcm);
           },
-          audio::kDefaultSampleRate
+          synthesizer.SampleRate()
         );
+        if (!audio_output->IsOpen()) {
+          std::cerr << "Warning: audio output unavailable ("
+                    << audio_output->LastError() << ")\n";
+        }
       }
     }
 

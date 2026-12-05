@@ -48,6 +48,41 @@ jobs:
       - name: Run clang-tidy
         run: cmake --build --preset debug --target lint
 
+  sanitize:
+    name: Linux Sanitizers (ASan/UBSan + TSan)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Ninja and LLVM 23
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ca-certificates curl gnupg ninja-build
+          CODENAME=$(. /etc/os-release && echo "$VERSION_CODENAME")
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
+          echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/${CODENAME}/ llvm-toolchain-${CODENAME}-23 main" | sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-23
+
+      - name: Build and test (ASan + fatal UBSan)
+        run: |
+          cmake --preset sanitize \
+            -DCMAKE_C_COMPILER=clang-23 \
+            -DCMAKE_CXX_COMPILER=clang++-23 \
+            -DKELLOGG_BUILD_APP=OFF \
+            -DKELLOGG_ENABLE_DEBUG_UI=OFF
+          cmake --build --preset sanitize
+          ctest --preset sanitize -LE original_data --output-on-failure
+
+      - name: Build and test (TSan)
+        run: |
+          cmake --preset tsan \
+            -DCMAKE_C_COMPILER=clang-23 \
+            -DCMAKE_CXX_COMPILER=clang++-23
+          cmake --build --preset tsan
+          ctest --preset tsan -LE original_data --output-on-failure
+
   macos:
     name: macOS Build & Test
     runs-on: macos-latest
@@ -168,7 +203,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [format-and-lint, macos, windows]
+    needs: [format-and-lint, sanitize, macos, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
