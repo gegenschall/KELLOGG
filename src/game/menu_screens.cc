@@ -276,9 +276,15 @@ void MenuScreens::HandleCheatChar(char ch) {
   }
 }
 
+void MenuScreens::AdvanceMenuTicks() noexcept {
+  const int credit_period =
+    kCreditCycleFrames * static_cast<int>(strings_.rolling_credits.size());
+  credit_tick_ = (credit_tick_ + 1) % credit_period;
+  blink_tick_ = (blink_tick_ + 1) % kBlinkPeriodFrames;
+}
+
 MenuAction MenuScreens::TickMainMenu(const InputState& input) {
-  ++credit_tick_;
-  ++blink_tick_;
+  AdvanceMenuTicks();
 
   if (banner_ticks_remaining_ > 0) {
     --banner_ticks_remaining_;
@@ -326,7 +332,9 @@ MenuAction MenuScreens::TickMainMenu(const InputState& input) {
 }
 
 MenuAction MenuScreens::TickHighScores(const InputState& input) {
-  ++credit_tick_;
+  const int credit_period =
+    kCreditCycleFrames * static_cast<int>(strings_.rolling_credits.size());
+  credit_tick_ = (credit_tick_ + 1) % credit_period;
 
   if (input.back_pressed || input.confirm_pressed || input.any_key_pressed) {
     EnterMainMenu(true);
@@ -343,6 +351,15 @@ MenuAction MenuScreens::TickManual(const InputState& input) {
     return MenuAction::kNone;
   }
 
+  if (input.left_pressed) {
+    if (manual_page_ > 0U) {
+      --manual_page_;
+      RenderManual();
+    }
+
+    return MenuAction::kNone;
+  }
+
   if (input.confirm_pressed || input.right_pressed || input.any_key_pressed) {
     if (manual_page_ + 1U < strings_.manual_pages.size()) {
       ++manual_page_;
@@ -350,17 +367,13 @@ MenuAction MenuScreens::TickManual(const InputState& input) {
     } else {
       return MenuAction::kStartTutorial;
     }
-  } else if (input.left_pressed && manual_page_ > 0U) {
-    --manual_page_;
-    RenderManual();
   }
 
   return MenuAction::kNone;
 }
 
 MenuAction MenuScreens::TickOptions(const InputState& input) {
-  ++credit_tick_;
-  ++blink_tick_;
+  AdvanceMenuTicks();
 
   if (input.back_pressed) {
     EnterMainMenu(true);
@@ -393,8 +406,7 @@ MenuAction MenuScreens::TickOptions(const InputState& input) {
 }
 
 MenuAction MenuScreens::TickSoundTest(const InputState& input) {
-  ++credit_tick_;
-  ++blink_tick_;
+  AdvanceMenuTicks();
 
   if (input.back_pressed) {
     EnterMainMenu(true);

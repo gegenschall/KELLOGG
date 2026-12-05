@@ -4,6 +4,21 @@ if(NOT KELLOGG_CLANG_FORMAT_EXECUTABLE)
     return()
 endif()
 
+set(_kellogg_min_clang_format_major 22)
+execute_process(
+    COMMAND "${KELLOGG_CLANG_FORMAT_EXECUTABLE}" --version
+    OUTPUT_VARIABLE _kellogg_cf_version_out
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+)
+if(_kellogg_cf_version_out MATCHES "version ([0-9]+)\\.")
+    if(CMAKE_MATCH_1 LESS _kellogg_min_clang_format_major)
+        message(WARNING
+            "clang-format ${CMAKE_MATCH_1} detected (${KELLOGG_CLANG_FORMAT_EXECUTABLE}); "
+            ".clang-format requires clang-format >= ${_kellogg_min_clang_format_major} (LLVM 23 in CI)."
+        )
+    endif()
+endif()
+
 file(GLOB_RECURSE KELLOGG_FORMAT_SOURCES CONFIGURE_DEPENDS
     "${PROJECT_SOURCE_DIR}/src/*.cc"
     "${PROJECT_SOURCE_DIR}/src/*.h"

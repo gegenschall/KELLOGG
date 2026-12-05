@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <optional>
 
 #include "assets/ico.h"
 #include "assets/level.h"
@@ -30,7 +32,7 @@ void DrawTileMap(
   const assets::TileMap& map,
   const assets::TileBank& bank,
   Camera camera,
-  int water_y
+  std::optional<int> water_world_y
 ) noexcept {
   const engine::Rect view = blitter.ClipRect();
   if (view.Empty()) {
@@ -45,7 +47,18 @@ void DrawTileMap(
   // Screen position of world (0, 0) and of the water line.
   const int origin_x = view.x - camera.x;
   const int origin_y = view.y - camera.y;
-  const WaterSplit split = SplitAtWaterLine(view, origin_y + water_y);
+  int water_screen_y = kNoWaterLine;
+  if (water_world_y.has_value()) {
+    const std::int64_t y64 = static_cast<std::int64_t>(origin_y) +
+                             static_cast<std::int64_t>(*water_world_y);
+    water_screen_y = static_cast<int>(std::clamp<std::int64_t>(
+      y64,
+      std::numeric_limits<int>::min(),
+      std::numeric_limits<int>::max()
+    ));
+  }
+
+  const WaterSplit split = SplitAtWaterLine(view, water_screen_y);
   engine::Blitter above = blitter.Clipped(split.above);
   engine::Blitter below = blitter.Clipped(split.below);
 

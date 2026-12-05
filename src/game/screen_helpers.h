@@ -90,11 +90,8 @@ inline void DrawCompactLines(
   std::span<const PositionedLine> lines,
   int x = kCompactTextX
 ) noexcept {
-  presentation::SmallFontRenderer compact = font;
-  compact.SetAdvance(kCompactFontAdvance);
-
   for (const PositionedLine& line : lines) {
-    compact.Draw(blitter, x, line.y, line.text);
+    font.Draw(blitter, x, line.y, line.text, kCompactFontAdvance);
   }
 }
 

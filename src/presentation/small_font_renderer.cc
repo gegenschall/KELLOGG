@@ -88,6 +88,16 @@ void SmallFontRenderer::Draw(
   int y,
   std::string_view text
 ) const noexcept {
+  Draw(blitter, x, y, text, advance_);
+}
+
+void SmallFontRenderer::Draw(
+  engine::Blitter& blitter,
+  int x,
+  int y,
+  std::string_view text,
+  int advance
+) const noexcept {
   int cursor_x = x;
   std::size_t pos = 0;
   while (pos < text.size()) {
@@ -111,7 +121,7 @@ void SmallFontRenderer::Draw(
       );
     }
 
-    cursor_x += advance_;
+    cursor_x += advance;
   }
 }
 

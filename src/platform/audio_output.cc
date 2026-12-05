@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace kellogg::platform {
@@ -23,15 +25,18 @@ struct AudioOutput::State {
   const int sample_rate;
   bool sdl_audio_initialized = false;
   SDL_AudioStream* stream = nullptr;
+  std::string last_error;
   std::array<std::int16_t, kChunkSamples> scratch{};
 
   State(AudioRenderCallback cb, int rate)
       : callback(std::move(cb)), sample_rate(rate) {
     if (!callback) {
+      last_error = "Audio render callback is empty";
       return;
     }
 
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+      last_error = SDL_GetError();
       return;
     }
 
@@ -49,10 +54,15 @@ struct AudioOutput::State {
       this
     );
     if (stream == nullptr) {
+      last_error = SDL_GetError();
       return;
     }
 
-    (void)SDL_ResumeAudioStreamDevice(stream);
+    if (!SDL_ResumeAudioStreamDevice(stream)) {
+      last_error = SDL_GetError();
+      SDL_DestroyAudioStream(stream);
+      stream = nullptr;
+    }
   }
 
   ~State() {
@@ -122,6 +132,10 @@ bool AudioOutput::IsOpen() const noexcept {
 
 int AudioOutput::SampleRate() const noexcept {
   return state_ ? state_->sample_rate : 0;
+}
+
+std::string_view AudioOutput::LastError() const noexcept {
+  return state_ ? std::string_view(state_->last_error) : std::string_view{};
 }
 
 }  // namespace kellogg::platform

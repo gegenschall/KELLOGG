@@ -20,6 +20,8 @@ struct InputState {
   bool confirm_pressed = false;
   bool back_pressed = false;
   bool special_pressed = false;
+  // True when any non-modifier key was pressed this tick, including arrows,
+  // confirm, and back. Check specific keys (e.g. left_pressed) before this.
   bool any_key_pressed = false;
 
   // Uppercase ASCII letter ('A'..'Z') pressed this tick, or '\0' if none.

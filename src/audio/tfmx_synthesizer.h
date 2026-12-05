@@ -25,7 +25,12 @@ class TfmxSynthesizer {
   TfmxSynthesizer(TfmxSynthesizer&&) = delete;
   TfmxSynthesizer& operator=(TfmxSynthesizer&&) = delete;
 
+  // Loads both music and SFX from `bank` (clears SFX if the bank has none).
   void LoadBank(const assets::TfmxBank& bank);
+  // Loads only the music decoders from `bank`, preserving the active SFX bank.
+  void LoadMusicBank(const assets::TfmxBank& bank);
+  // Loads only the SFX decoders from `bank`, preserving the active music bank.
+  void LoadSfxBank(const assets::TfmxBank& bank);
 
   bool PlaySubsong(int subsong, bool loop = true);
   void SetMusicLoop(bool loop) noexcept;

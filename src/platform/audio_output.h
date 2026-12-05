@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <span>
+#include <string_view>
 
 namespace kellogg::platform {
 
@@ -31,6 +32,7 @@ class AudioOutput {
 
   [[nodiscard]] bool IsOpen() const noexcept;
   [[nodiscard]] int SampleRate() const noexcept;
+  [[nodiscard]] std::string_view LastError() const noexcept;
 
  private:
   struct State;

@@ -10,6 +10,7 @@
 namespace kellogg::assets {
 
 inline constexpr std::size_t kTfmxSubsongSlots = 32;
+inline constexpr std::size_t kTfmxMinHeaderSize = 0x200;
 
 struct TfmxSfxEntry {
   std::uint8_t note = 0;

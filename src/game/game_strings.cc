@@ -1,9 +1,15 @@
 #include "game/game_strings.h"
 
 #include <array>
+#include <string_view>
 
 namespace kellogg::game {
 namespace {
+
+static_assert(
+  std::string_view("Ä") == "\xC3\x84",
+  "Source files must be compiled with UTF-8 execution charset"
+);
 
 // Exact 1994 verbatim Manual pages & Y coordinates from START.EXE
 // FUN_1008_2ab5.

@@ -49,7 +49,7 @@ const SpriteFrame* SpriteSheet::Find(std::uint16_t sprite_id) const noexcept {
   }
 
   const std::int16_t index = id_index_[sprite_id];
-  if (index < 0) {
+  if (index < 0 || static_cast<std::size_t>(index) >= frames_.size()) {
     return nullptr;
   }
 

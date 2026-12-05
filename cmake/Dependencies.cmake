@@ -70,6 +70,7 @@ function(kellogg_fetch_tfmx)
             CXX_STANDARD_REQUIRED ON
             CXX_EXTENSIONS OFF
         )
+        target_link_libraries(kellogg_tfmx PRIVATE kellogg_sanitizers)
         if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
             target_compile_options(kellogg_tfmx PRIVATE -w)
         elseif(MSVC)

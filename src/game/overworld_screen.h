@@ -50,7 +50,7 @@ class OverworldScreen {
   engine::RgbaPalette palette_{};
   int level_ = 1;
   assets::CharacterId active_character_ = assets::CharacterId::kTony;
-  int tick_ = 0;
+  std::uint32_t tick_ = 0;
   int walk_step_ = 0;
   int walk_timer_ = 0;
   bool walking_ = false;

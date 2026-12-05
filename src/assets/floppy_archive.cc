@@ -104,10 +104,14 @@ FloppyArchive FloppyArchive::LoadFromMemory(
       throw std::runtime_error("Empty filename in PCKELL.PRE");
     }
 
-    files.emplace(
-      name,
-      std::vector<std::uint8_t>(payload.begin(), payload.end())
-    );
+    if (!files
+          .try_emplace(
+            name,
+            std::vector<std::uint8_t>(payload.begin(), payload.end())
+          )
+          .second) {
+      throw std::runtime_error("Duplicate asset after normalization: " + name);
+    }
   }
 
   return FloppyArchive(std::move(files));

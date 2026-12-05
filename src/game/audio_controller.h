@@ -13,14 +13,14 @@
 
 namespace kellogg::game {
 
-// Caches decoded TFMX banks lazily and drives a TfmxSynthesizer using typed
-// MusicTrack and SfxId identifiers.
+// Preloads all decoded TFMX banks at startup and drives a TfmxSynthesizer using
+// typed MusicTrack and SfxId identifiers without reloading banks during SFX.
 class AudioController {
  public:
   AudioController(
     const assets::FloppyArchive& archive,
     audio::TfmxSynthesizer& synthesizer
-  ) noexcept;
+  );
 
   void EnsureBankLoaded(assets::AudioBankId bank_id);
   void PlayTrack(audio::MusicTrack track, bool loop = true);
@@ -40,10 +40,9 @@ class AudioController {
   [[nodiscard]] bool SfxEnabled() const noexcept;
 
  private:
-  const assets::FloppyArchive& archive_;
   audio::TfmxSynthesizer& synthesizer_;
-  std::array<std::optional<assets::TfmxBank>, assets::kAudioBankCount> banks_;
-  std::optional<assets::AudioBankId> loaded_bank_;
+  std::array<assets::TfmxBank, assets::kAudioBankCount> banks_;
+  std::optional<assets::AudioBankId> loaded_music_bank_;
 };
 
 }  // namespace kellogg::game

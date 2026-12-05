@@ -20,8 +20,8 @@ namespace {
 
 constexpr std::uint8_t kKarteTransparentKey = 255;
 constexpr int kOverworldStepFrames = 25;
-constexpr int kCharBlinkMask =
-  0x10;  // 16 frames ON, 16 frames OFF (FUN_1000_1494)
+constexpr std::uint32_t kCharBlinkMask =
+  0x10U;  // 16 frames ON, 16 frames OFF (FUN_1000_1494)
 
 }  // namespace
 

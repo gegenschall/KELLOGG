@@ -30,6 +30,8 @@ constexpr std::size_t kAreaGridSlots = 2500;
 constexpr std::size_t kAreaGridBytes = kAreaGridSlots * 2U;
 constexpr std::uint16_t kAreaEmptyCell = 0xFFFFU;
 constexpr std::uint16_t kAreaListEnd = 0xFFFFU;
+constexpr std::size_t kAreaEntityRecordBytes = 6;
+constexpr std::uint16_t kAreaEntityTypeMask = 0x00FFU;
 constexpr std::uint16_t kAreaCellPixels = 64;
 constexpr std::uint16_t kTilesPerAreaCell = 4;
 constexpr std::uint16_t kTilePixels = 16;
@@ -170,6 +172,11 @@ AreaData DecodeArea(
   }
 
   std::size_t max_end = kAreaGridBytes;
+  const std::size_t entity_pool_bytes =
+    data.size() > (kAreaGridOffset + kAreaGridBytes)
+      ? (data.size() - kAreaGridOffset - kAreaGridBytes)
+      : 0U;
+  const std::size_t max_entities = entity_pool_bytes / kAreaEntityRecordBytes;
   std::uint16_t counted_vitamins = 0;
   std::uint16_t counted_collectibles = 0;
 
@@ -192,9 +199,14 @@ AreaData DecodeArea(
           break;
         }
 
+        if (area.entities.size() >= max_entities) {
+          throw std::runtime_error("ARE entity lists overlap or exceed file");
+        }
+
         const std::uint16_t off_x = reader.ReadU16Be();
         const std::uint16_t off_y = reader.ReadU16Be();
-        const auto type_id = static_cast<std::uint8_t>(word0 & 0xFFU);
+        const auto type_id =
+          static_cast<std::uint8_t>(word0 & kAreaEntityTypeMask);
         area.entities.push_back(
           {
             type_id,

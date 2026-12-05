@@ -181,7 +181,11 @@ struct AudioScope {
   std::size_t write_pos = 0;
 
   void PushStereoS16(std::span<const std::int16_t> pcm) noexcept {
-    std::scoped_lock lock(mutex);
+    std::unique_lock lock(mutex, std::try_to_lock);
+    if (!lock.owns_lock()) {
+      return;
+    }
+
     const std::size_t frames =
       pcm.size() / static_cast<std::size_t>(audio::kAudioChannels);
 
@@ -584,7 +588,7 @@ struct AssetInspector::State {
         audio_synth.RenderStereoS16(pcm);
         audio_scope.PushStereoS16(pcm);
       },
-      audio::kDefaultSampleRate
+      audio_synth.SampleRate()
     );
 
     if (!config.data_dir.empty()) {
@@ -981,7 +985,7 @@ struct AssetInspector::State {
       level_map,
       level_bank,
       {.x = level_cam_x, .y = level_cam_y},
-      static_cast<int>(level_area.water_y)
+      level_area.WaterLine()
     );
     std::vector<std::uint32_t> rgba(
       static_cast<std::size_t>(level_view_w) *
@@ -1648,8 +1652,11 @@ struct AssetInspector::State {
         true
       );
 
-      if (ov_water) {
-        const int water_sy = static_cast<int>(level_area.water_y) - level_cam_y;
+      if (
+        const auto water_y = level_area.WaterLine();
+        ov_water && water_y.has_value()
+      ) {
+        const int water_sy = *water_y - level_cam_y;
         if (water_sy >= 0 && water_sy < level_view_h) {
           const float y = origin.y + static_cast<float>(water_sy) * zoom_f;
           dl->AddLine(

@@ -12,13 +12,13 @@ namespace kellogg::assets {
 namespace {
 
 constexpr std::string_view kTfmxMagic = "TFMX-SONG ";
-constexpr std::size_t kTfmxMinHeaderSize = 0x200;
 constexpr std::size_t kSubsongStartOffset = 0x100;
 constexpr std::size_t kSubsongEndOffset = 0x140;
 constexpr std::size_t kSubsongTempoOffset = 0x180;
 constexpr std::size_t kPcPointersOffset = 0x1D0;
 constexpr std::size_t kSfxTableOffset = 0x200;
 constexpr std::size_t kSfxEntrySize = 8;
+constexpr std::size_t kTableAlignMask = 3U;
 constexpr std::uint8_t kChannelMask = 0x0FU;
 constexpr unsigned kVolumeShift = 4U;
 
@@ -61,12 +61,20 @@ TfmxBank DecodeTfmx(
 
   if (
     bank.trackstep_offset < kSfxTableOffset ||
-    bank.trackstep_offset > tfx_data.size() ||
-    bank.pattern_table_offset > tfx_data.size() ||
+    bank.trackstep_offset > bank.pattern_table_offset ||
+    bank.pattern_table_offset >= bank.macro_table_offset ||
     bank.macro_table_offset > tfx_data.size() ||
-    ((bank.trackstep_offset - kSfxTableOffset) % kSfxEntrySize) != 0U
+    ((bank.trackstep_offset - kSfxTableOffset) % kSfxEntrySize) != 0U ||
+    (bank.pattern_table_offset & kTableAlignMask) != 0U ||
+    (bank.macro_table_offset & kTableAlignMask) != 0U
   ) {
     throw std::runtime_error("Invalid TFX section offsets");
+  }
+
+  for (std::size_t i = 0; i < kTfmxSubsongSlots; ++i) {
+    if (bank.subsong_start[i] > bank.subsong_end[i]) {
+      throw std::runtime_error("Invalid TFX subsong start/end range");
+    }
   }
 
   const std::size_t sfx_count =

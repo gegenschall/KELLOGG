@@ -84,6 +84,8 @@ class MenuScreens {
   MenuAction TickOptions(const InputState& input);
   MenuAction TickSoundTest(const InputState& input);
 
+  void AdvanceMenuTicks() noexcept;
+
   const assets::MenuAssets& menu_assets_;
   const presentation::SmallFontRenderer& small_font_;
   const presentation::LargeFontRenderer& large_font_;

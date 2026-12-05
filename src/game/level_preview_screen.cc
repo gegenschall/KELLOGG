@@ -1,6 +1,7 @@
 #include "game/level_preview_screen.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -140,10 +141,9 @@ void LevelPreviewScreen::Render() {
   framebuffer_.Clear(0);
   engine::Blitter blitter(framebuffer_);
 
-  const int water_y = d.area.water_y > 0 ? static_cast<int>(d.area.water_y)
-                                         : presentation::kNoWaterLine;
+  const std::optional<int> water_y = d.area.WaterLine();
   const int water_screen_y =
-    d.area.water_y > 0 ? (water_y - d.cam_y) : presentation::kNoWaterLine;
+    water_y.has_value() ? (*water_y - d.cam_y) : presentation::kNoWaterLine;
 
   engine::Blitter playfield = blitter.Clipped(presentation::kPlayfieldRect);
   presentation::DrawTileMap(

@@ -2,7 +2,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 #include "assets/asset_catalog.h"
@@ -21,21 +22,58 @@
 #include "presentation/small_font_renderer.h"
 #include "presentation/sprite_renderer.h"
 #include "presentation/surface_views.h"
+#include "presentation/text_encoding.h"
 #include "presentation/tile_map_renderer.h"
+#include "presentation/water_line.h"
+#include "support/original_data.h"
 
 namespace kellogg::presentation {
 namespace {
 
-const assets::FloppyArchive& OriginalArchive() {
-  static const assets::FloppyArchive archive =
-    assets::FloppyArchive::LoadFromFile(
-      std::filesystem::path(KELLOGG_ORIGINAL_DIR) / "PCKELL.SET"
-    );
-  return archive;
+TEST_CASE(
+  "SplitAtWaterLine and DrawTileMap handle offset views without water"
+) {
+  const engine::Rect view{.x = 0, .y = 20, .width = 32, .height = 16};
+  const WaterSplit dry = SplitAtWaterLine(view, kNoWaterLine);
+  REQUIRE(dry.above.height == 16);
+  REQUIRE(dry.below.Empty());
+
+  const WaterSplit mid = SplitAtWaterLine(view, 26);
+  REQUIRE(mid.above.y == 20);
+  REQUIRE(mid.above.height == 6);
+  REQUIRE(mid.below.y == 26);
+  REQUIRE(mid.below.height == 10);
+
+  // Positive view.y with std::nullopt water_world_y must not overflow.
+  engine::Framebuffer fb(32, 48);
+  engine::Blitter sub(fb, view);
+  assets::TileMap map;
+  map.width = 2;
+  map.height = 1;
+  map.tiles = {0U, 0U};
+  assets::TileBank empty_bank;
+  DrawTileMap(sub, map, empty_bank, {.x = 0, .y = 0}, std::nullopt);
+  REQUIRE(fb.Pixels()[20U * 32U] == kBackgroundIndex);
 }
 
-TEST_CASE("Title screen asset stitches KELL256A..D into 320x480 and blits") {
-  const assets::PccImage title = assets::LoadTitleScreen(OriginalArchive());
+TEST_CASE("Text encoding normalizes UTF-8 and CP437 umlauts consistently") {
+  REQUIRE(CountNormalizedChars("ÄÖÜß 123!") == 9);
+  REQUIRE(CountNormalizedChars("äöü") == 3);
+
+  std::size_t pos = 0;
+  const std::string_view text = "Äö";
+  REQUIRE(NextNormalizedChar(text, pos) == kCp437LowerAUmlaut);
+  REQUIRE(NextNormalizedChar(text, pos) == kCp437LowerOUmlaut);
+  REQUIRE(pos == text.size());
+}
+
+TEST_CASE(
+  "Title screen asset stitches KELL256A..D into 320x480 and blits",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  const assets::PccImage title = assets::LoadTitleScreen(archive);
   REQUIRE(title.width == assets::kTitleScreenWidth);
   REQUIRE(title.height == assets::kTitleScreenHeight);
 
@@ -55,8 +93,12 @@ TEST_CASE("Title screen asset stitches KELL256A..D into 320x480 and blits") {
   REQUIRE(rgba[0] != 0U);
 }
 
-TEST_CASE("W1L1 renders tilemap water split, Tony sprite, and HUD bar") {
-  const auto& archive = OriginalArchive();
+TEST_CASE(
+  "W1L1 renders tilemap water split, Tony sprite, and HUD bar",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
   const auto map = assets::DecodeMap(archive.Require("W1L1.MAP"));
   const auto area =
     assets::DecodeArea(archive.Require("W1L1.ARE"), map.width, map.height);
@@ -93,13 +135,7 @@ TEST_CASE("W1L1 renders tilemap water split, Tony sprite, and HUD bar") {
   const int cam_y = static_cast<int>(area.water_y) - 80;
   engine::Framebuffer fb(kScreenWidth, kScreenHeight);
   engine::Blitter playfield(fb, kPlayfieldRect);
-  DrawTileMap(
-    playfield,
-    map,
-    bank,
-    {.x = 0, .y = cam_y},
-    static_cast<int>(area.water_y)
-  );
+  DrawTileMap(playfield, map, bank, {.x = 0, .y = cam_y}, area.WaterLine());
 
   const auto pixels = fb.Pixels();
   bool any_above_high_bit = false;
@@ -159,8 +195,12 @@ TEST_CASE("W1L1 renders tilemap water split, Tony sprite, and HUD bar") {
   REQUIRE(rgba.size() == 320U * 200U);
 }
 
-TEST_CASE("SmallFontRenderer and LargeFontRenderer implement FontRenderer") {
-  const auto& archive = OriginalArchive();
+TEST_CASE(
+  "SmallFontRenderer and LargeFontRenderer implement FontRenderer",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
   const SmallFontRenderer small_impl(assets::LoadSmallFontAssets(archive));
   const LargeFontRenderer large_impl(assets::LoadLargeFontAssets(archive));
 
@@ -181,6 +221,15 @@ TEST_CASE("SmallFontRenderer and LargeFontRenderer implement FontRenderer") {
       return px != 0;
     });
   REQUIRE(small_drawn > 100);
+
+  // Explicit advance overload renders without copying the font.
+  fb.Clear(0);
+  small_impl.Draw(blitter, 10, 8, "HALLO", 8);
+  const auto compact_drawn =
+    std::count_if(fb.Pixels().begin(), fb.Pixels().end(), [](std::uint8_t px) {
+      return px != 0;
+    });
+  REQUIRE(compact_drawn > 20);
 
   fb.Clear(0);
   REQUIRE(large_font.MeasureWidth("START") == 5 * 16);

@@ -12,21 +12,26 @@ namespace kellogg::game {
 AudioController::AudioController(
   const assets::FloppyArchive& archive,
   audio::TfmxSynthesizer& synthesizer
-) noexcept
-    : archive_(archive), synthesizer_(synthesizer) {}
+)
+    : synthesizer_(synthesizer),
+      banks_{
+        assets::LoadAudioBank(archive, assets::AudioBankId::kTitel),
+        assets::LoadAudioBank(archive, assets::AudioBankId::kTitel2),
+        assets::LoadAudioBank(archive, assets::AudioBankId::kOngame2),
+      } {
+  synthesizer_.LoadSfxBank(
+    banks_[static_cast<std::size_t>(assets::AudioBankId::kOngame2)]
+  );
+}
 
 void AudioController::EnsureBankLoaded(assets::AudioBankId bank_id) {
-  if (loaded_bank_ == bank_id) {
+  if (loaded_music_bank_ == bank_id) {
     return;
   }
 
   const auto idx = static_cast<std::size_t>(bank_id);
-  if (!banks_[idx].has_value()) {
-    banks_[idx] = assets::LoadAudioBank(archive_, bank_id);
-  }
-
-  synthesizer_.LoadBank(*banks_[idx]);
-  loaded_bank_ = bank_id;
+  synthesizer_.LoadMusicBank(banks_[idx]);
+  loaded_music_bank_ = bank_id;
 }
 
 void AudioController::PlayTrack(audio::MusicTrack track, bool loop) {
@@ -39,7 +44,7 @@ void AudioController::PlayBankSubsong(
   int subsong,
   bool loop
 ) {
-  const bool same_bank = (loaded_bank_ == bank_id);
+  const bool same_bank = (loaded_music_bank_ == bank_id);
   EnsureBankLoaded(bank_id);
 
   if (
@@ -58,7 +63,6 @@ void AudioController::StopMusic() noexcept {
 }
 
 void AudioController::TriggerSfx(std::size_t sfx_index) {
-  EnsureBankLoaded(assets::AudioBankId::kOngame2);
   synthesizer_.TriggerSfx(sfx_index);
 }
 

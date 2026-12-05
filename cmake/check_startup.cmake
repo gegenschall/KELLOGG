@@ -40,6 +40,6 @@ execute_process(
 if(missing_rc EQUAL 0)
     message(FATAL_ERROR "Missing --data directory unexpectedly succeeded")
 endif()
-if(NOT missing_err MATCHES "Error:")
-    message(FATAL_ERROR "Missing --data stderr missing Error diagnostic: ${missing_err}")
+if(NOT missing_err MATCHES "Failed to open floppy archive")
+    message(FATAL_ERROR "Missing --data stderr did not report missing floppy archive: ${missing_err}")
 endif()

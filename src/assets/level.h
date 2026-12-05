@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -61,6 +62,16 @@ struct AreaData {
   std::uint16_t collectible_count = 0;
   std::array<AreaSpawn, kAreaSpawnCount> spawns{};
   std::vector<AreaEntity> entities;
+
+  // World-space Y row where underwater tint begins, or std::nullopt when the
+  // level has no water (water_y == 0).
+  [[nodiscard]] std::optional<int> WaterLine() const noexcept {
+    if (water_y == 0U) {
+      return std::nullopt;
+    }
+
+    return static_cast<int>(water_y);
+  }
 };
 
 [[nodiscard]] TileMap DecodeMap(std::span<const std::uint8_t> data);

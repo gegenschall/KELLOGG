@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 #include "assets/asset_catalog.h"
 #include "audio/audio_catalog.h"
@@ -366,15 +367,6 @@ bool IntroSequence::Tick(const InputState& input) {
       local_fader_.Step();
 
       if (phase_ == 0 && tick_ >= kKelloggsWhiteHoldFrames) {
-        if (boot_.skip_title) {
-          navigator_.TransitionTo(
-            local_fader_.Current(),
-            TransitionSpec::Fade(kLogoFadeFrames, kNoticeFadeFrames, true),
-            [this]() { return EnterNotice(); }
-          );
-          return false;
-        }
-
         phase_ = 1;
         tick_ = 0;
         local_fader_.StartFadeTo(
@@ -384,16 +376,24 @@ bool IntroSequence::Tick(const InputState& input) {
       } else if (
         phase_ == 1 && !local_fader_.Active() && tick_ >= kKelloggsHoldFrames
       ) {
-        navigator_.TransitionTo(
-          local_fader_.Current(),
-          TransitionSpec::FadeThroughBlack(
-            kLogoFadeFrames,
-            kBlackHoldFrames,
-            0,
-            true
-          ),
-          [this]() { return EnterTitle(); }
-        );
+        if (boot_.skip_title) {
+          navigator_.TransitionTo(
+            local_fader_.Current(),
+            TransitionSpec::Fade(kLogoFadeFrames, kNoticeFadeFrames, true),
+            [this]() { return EnterNotice(); }
+          );
+        } else {
+          navigator_.TransitionTo(
+            local_fader_.Current(),
+            TransitionSpec::FadeThroughBlack(
+              kLogoFadeFrames,
+              kBlackHoldFrames,
+              0,
+              true
+            ),
+            [this]() { return EnterTitle(); }
+          );
+        }
       }
 
       return false;
@@ -412,7 +412,10 @@ bool IntroSequence::Tick(const InputState& input) {
         return false;
       }
 
-      ++tick_;
+      if (tick_ < std::numeric_limits<int>::max()) {
+        ++tick_;
+      }
+
       RenderTitle();
       return false;
     }
@@ -422,7 +425,10 @@ bool IntroSequence::Tick(const InputState& input) {
         return true;
       }
 
-      ++tick_;
+      if (tick_ < std::numeric_limits<int>::max()) {
+        ++tick_;
+      }
+
       return false;
 
     default:

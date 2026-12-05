@@ -5,10 +5,11 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
-#include <filesystem>
 #include <span>
+#include <string_view>
 
 #include "platform/audio_output.h"
+#include "support/original_data.h"
 
 namespace kellogg::platform {
 namespace {
@@ -47,11 +48,20 @@ TEST_CASE(
   "Application loads floppy archive and iterates cleanly",
   "[original_data]"
 ) {
+  const auto pckell_set = test_support::TryOriginalDataPath();
+  if (!pckell_set.has_value()) {
+    if (test_support::RequireOriginalDataEnabled()) {
+      FAIL("Original PCKELL.SET not found (KELLOGG_REQUIRE_ORIGINAL_DATA=1)");
+    }
+
+    SKIP("Original PCKELL.SET not found");
+  }
+
   ApplicationConfig config;
   config.title = "Kellogg Data Test";
   config.window_width = 640;
   config.window_height = 400;
-  config.data_dir = std::filesystem::path(KELLOGG_ORIGINAL_DIR);
+  config.data_dir = pckell_set->parent_path();
   Application app(config);
 
   REQUIRE(app.HasArchive());
@@ -63,14 +73,26 @@ TEST_CASE(
   REQUIRE_FALSE(app.Iterate());
 }
 
-TEST_CASE("AudioOutput opens dummy playback stream and closes cleanly") {
+TEST_CASE(
+  "AudioOutput opens dummy playback stream and reports errors cleanly"
+) {
   SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
-  AudioOutput output([](std::span<std::int16_t> pcm) {
-    std::fill(pcm.begin(), pcm.end(), std::int16_t{0});
-  });
+  {
+    AudioOutput output([](std::span<std::int16_t> pcm) {
+      std::fill(pcm.begin(), pcm.end(), std::int16_t{0});
+    });
 
-  REQUIRE(output.IsOpen());
-  REQUIRE(output.SampleRate() == kDefaultAudioSampleRate);
+    REQUIRE(output.IsOpen());
+    REQUIRE(output.LastError().empty());
+    REQUIRE(output.SampleRate() == kDefaultAudioSampleRate);
+    const char* driver = SDL_GetCurrentAudioDriver();
+    REQUIRE(driver != nullptr);
+    REQUIRE(std::string_view(driver) == "dummy");
+  }
+
+  const AudioOutput empty_cb(nullptr);
+  REQUIRE_FALSE(empty_cb.IsOpen());
+  REQUIRE_FALSE(empty_cb.LastError().empty());
 }
 
 }  // namespace

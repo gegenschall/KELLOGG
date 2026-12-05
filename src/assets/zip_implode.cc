@@ -148,7 +148,7 @@ ShannonFanoTree ReadShannonFanoTree(
   }
 
   // PKWARE APPNOTE 4.4.4 canonical Shannon-Fano assignment:
-  // Sort by (length DESC, symbol ASC) and decrement code from 0x10000.
+  // Sort by (length DESC, symbol DESC) and assign bit-reversed canonical codes.
   struct Entry {
     int symbol = 0;
     int length = 0;
@@ -321,7 +321,11 @@ std::vector<std::uint8_t> ExtractZipMember(
   const std::uint32_t cd_size = eocd.ReadU32Le();
   const std::uint32_t cd_offset = eocd.ReadU32Le();
 
-  if (static_cast<std::size_t>(cd_offset) + cd_size > zip_data.size()) {
+  if (
+    static_cast<std::size_t>(cd_offset) > zip_data.size() ||
+    static_cast<std::size_t>(cd_size) >
+      zip_data.size() - static_cast<std::size_t>(cd_offset)
+  ) {
     throw std::runtime_error("ZIP central directory out of bounds");
   }
 
