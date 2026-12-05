@@ -72,44 +72,39 @@
   ],
   "testPresets": [
     {
-      "name": "debug",
-      "configurePreset": "debug",
+      "name": "test-base",
+      "hidden": true,
+      "environment": {
+        "SDL_VIDEO_DRIVER": "dummy",
+        "SDL_RENDER_DRIVER": "software",
+        "SDL_AUDIO_DRIVER": "dummy"
+      },
       "output": {
         "outputOnFailure": true
       },
       "execution": {
         "noTestsAction": "error"
       }
+    },
+    {
+      "name": "debug",
+      "inherits": "test-base",
+      "configurePreset": "debug"
     },
     {
       "name": "sanitize",
-      "configurePreset": "sanitize",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
+      "inherits": "test-base",
+      "configurePreset": "sanitize"
     },
     {
       "name": "release",
-      "configurePreset": "release",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
+      "inherits": "test-base",
+      "configurePreset": "release"
     },
     {
       "name": "headless",
-      "configurePreset": "headless",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "noTestsAction": "error"
-      }
+      "inherits": "test-base",
+      "configurePreset": "headless"
     }
   ]
 }
