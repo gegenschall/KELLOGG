@@ -9,7 +9,7 @@ WarningsAsErrors: '*'
 HeaderFilterRegex: '(^|/)(src|tests)/'
 FormatStyle: file
 CheckOptions:
-  misc-include-cleaner.IgnoreHeaders: '(^|/)SDL3/.*\.h$'
+  misc-include-cleaner.IgnoreHeaders: '(^|/)(SDL3/.*\.h|imgui.*\.h)$'
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: CamelCase
   readability-identifier-naming.StructCase: CamelCase

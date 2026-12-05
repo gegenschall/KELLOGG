@@ -28,3 +28,34 @@ function(kellogg_fetch_catch)
     list(APPEND CMAKE_MODULE_PATH "${kellogg_catch_SOURCE_DIR}/extras")
     set(CMAKE_MODULE_PATH "${CMAKE_MODULE_PATH}" PARENT_SCOPE)
 endfunction()
+
+function(kellogg_fetch_imgui)
+    FetchContent_Declare(kellogg_imgui_src
+        URL https://codeload.github.com/ocornut/imgui/tar.gz/refs/tags/v1.93.1
+        URL_HASH SHA256=ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af
+        DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+        SYSTEM
+    )
+    FetchContent_MakeAvailable(kellogg_imgui_src)
+
+    if(NOT TARGET kellogg_imgui)
+        add_library(kellogg_imgui STATIC
+            "${kellogg_imgui_src_SOURCE_DIR}/imgui.cpp"
+            "${kellogg_imgui_src_SOURCE_DIR}/imgui_draw.cpp"
+            "${kellogg_imgui_src_SOURCE_DIR}/imgui_tables.cpp"
+            "${kellogg_imgui_src_SOURCE_DIR}/imgui_widgets.cpp"
+            "${kellogg_imgui_src_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
+            "${kellogg_imgui_src_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp"
+        )
+        target_include_directories(kellogg_imgui SYSTEM PUBLIC
+            "${kellogg_imgui_src_SOURCE_DIR}"
+            "${kellogg_imgui_src_SOURCE_DIR}/backends"
+        )
+        target_link_libraries(kellogg_imgui PUBLIC SDL3::SDL3-static)
+        set_target_properties(kellogg_imgui PROPERTIES
+            CXX_STANDARD 23
+            CXX_STANDARD_REQUIRED ON
+            CXX_EXTENSIONS OFF
+        )
+    endif()
+endfunction()

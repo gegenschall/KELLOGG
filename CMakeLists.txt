@@ -56,6 +56,10 @@ target_link_libraries(kellogg_presentation
         kellogg_project_options
 )
 
+set(KELLOGG_BUILD_INSPECTOR OFF)
+if(KELLOGG_BUILD_APP AND KELLOGG_ENABLE_DEBUG_UI AND NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(KELLOGG_BUILD_INSPECTOR ON)
+endif()
 
 if(KELLOGG_BUILD_APP)
     kellogg_fetch_sdl()
@@ -84,6 +88,34 @@ if(KELLOGG_BUILD_APP)
             SDL3::SDL3-static
     )
 
+    if(KELLOGG_BUILD_INSPECTOR)
+        kellogg_fetch_imgui()
+
+        add_library(kellogg_inspector_lib STATIC
+            src/tools/inspector/asset_inspector.cc
+        )
+        target_include_directories(kellogg_inspector_lib PUBLIC "${PROJECT_SOURCE_DIR}/src")
+        target_link_libraries(kellogg_inspector_lib
+            PUBLIC
+                kellogg_project_options
+            PRIVATE
+                kellogg_assets
+                kellogg_engine
+                kellogg_presentation
+                kellogg_imgui
+                SDL3::SDL3-static
+        )
+
+        add_executable(kellogg_inspector
+            src/tools/inspector/main.cc
+        )
+        target_link_libraries(kellogg_inspector
+            PRIVATE
+                kellogg_inspector_lib
+                kellogg_project_options
+                SDL3::SDL3-static
+        )
+    endif()
 endif()
 
 if(BUILD_TESTING)
@@ -171,6 +203,39 @@ if(BUILD_TESTING)
             TIMEOUT 15
         )
 
+        if(KELLOGG_BUILD_INSPECTOR)
+            add_executable(kellogg_inspector_tests
+                tests/tools/inspector_test.cc
+            )
+            target_compile_definitions(kellogg_inspector_tests
+                PRIVATE
+                    KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+            )
+            target_link_libraries(kellogg_inspector_tests
+                PRIVATE
+                    kellogg_inspector_lib
+                    kellogg_project_options
+                    Catch2::Catch2WithMain
+                    SDL3::SDL3-static
+            )
+            catch_discover_tests(kellogg_inspector_tests
+                PROPERTIES
+                    LABELS "platform"
+                    TIMEOUT 15
+                    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software"
+            )
+
+            add_test(
+                NAME kellogg_inspector_cli_startup
+                COMMAND "${CMAKE_COMMAND}"
+                    "-DKELLOGG_EXECUTABLE=$<TARGET_FILE:kellogg_inspector>"
+                    -P "${PROJECT_SOURCE_DIR}/cmake/check_startup.cmake"
+            )
+            set_tests_properties(kellogg_inspector_cli_startup PROPERTIES
+                LABELS "platform"
+                TIMEOUT 15
+            )
+        endif()
     endif()
 endif()
 
