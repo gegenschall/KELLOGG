@@ -126,7 +126,10 @@ TEST_CASE("BuildGameplayPalette6 applies exact underwater blue tint formula") {
   REQUIRE(composite[224] == VgaColor6{40, 40, 40});
 }
 
-TEST_CASE("FloppyArchive decodes all 181 files from original/PCKELL.SET") {
+TEST_CASE(
+  "FloppyArchive decodes all 181 files from original/PCKELL.SET",
+  "[original_data]"
+) {
   const std::filesystem::path pckell_set =
     std::filesystem::path(KELLOGG_ORIGINAL_DIR) / "PCKELL.SET";
   REQUIRE(std::filesystem::exists(pckell_set));

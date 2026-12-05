@@ -46,7 +46,7 @@ ctest --preset debug --output-on-failure
 cmake --preset release && cmake --build --preset release && cmake --build --preset release --target lint && ctest --preset release --output-on-failure
 ```
 
-- Headless/CI runs of SDL platform and inspector tests use `SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy`.
+- Headless/CI runs of SDL platform and inspector tests use `SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy`.
 - Always confirm `build/release/kellogg_inspector` is not produced and neither `build/debug/kellogg` nor `build/release/kellogg` contains Dear ImGui symbols.
 
 ## Platform Notes

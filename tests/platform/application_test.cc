@@ -43,7 +43,10 @@ TEST_CASE("Application stops on Escape key down") {
   REQUIRE_FALSE(app.Iterate());
 }
 
-TEST_CASE("Application loads floppy archive and iterates cleanly") {
+TEST_CASE(
+  "Application loads floppy archive and iterates cleanly",
+  "[original_data]"
+) {
   ApplicationConfig config;
   config.title = "Kellogg Data Test";
   config.window_width = 640;
@@ -61,6 +64,7 @@ TEST_CASE("Application loads floppy archive and iterates cleanly") {
 }
 
 TEST_CASE("AudioOutput opens dummy playback stream and closes cleanly") {
+  SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
   AudioOutput output([](std::span<std::int16_t> pcm) {
     std::fill(pcm.begin(), pcm.end(), std::int16_t{0});
   });
