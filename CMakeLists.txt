@@ -291,7 +291,7 @@ if(BUILD_TESTING)
             PROPERTIES
                 LABELS "platform"
                 TIMEOUT 15
-                ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy"
+                ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy"
         )
 
         add_test(
@@ -325,7 +325,7 @@ if(BUILD_TESTING)
                     PROPERTIES
                         LABELS "platform"
                         TIMEOUT 15
-                        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy"
+                        ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy"
                 )
             endif()
 
