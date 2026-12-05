@@ -177,7 +177,8 @@ TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
 }
 
 TEST_CASE(
-  "GameSession intro sequence steps through all screens and supports ESC skip"
+  "GameSession intro sequence steps through all screens and supports ESC skip",
+  "[original_data]"
 ) {
   audio::TfmxSynthesizer synth;
   GameSession session(OriginalArchive(), synth);
@@ -214,7 +215,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-  "GameSession Main Menu, Options, Manual, Cheats, Sound Test, and Overworld"
+  "GameSession Main Menu, Options, Manual, Cheats, Sound Test, and Overworld",
+  "[original_data]"
 ) {
   audio::TfmxSynthesizer synth;
   GameSessionConfig cfg;

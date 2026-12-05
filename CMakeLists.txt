@@ -11,6 +11,13 @@ if(NOT EXISTS "${_kellogg_default_original_dir}/PCKELL.SET" AND EXISTS "${PROJEC
     get_filename_component(_kellogg_default_original_dir "${PROJECT_SOURCE_DIR}/../original" ABSOLUTE)
 endif()
 set(KELLOGG_ORIGINAL_DIR "${_kellogg_default_original_dir}" CACHE PATH "Directory containing original PCKELL.SET floppy file")
+set(KELLOGG_HAS_ORIGINAL_DATA OFF)
+if(EXISTS "${KELLOGG_ORIGINAL_DIR}/PCKELL.SET")
+    set(KELLOGG_HAS_ORIGINAL_DATA ON)
+    message(STATUS "Original game data found at ${KELLOGG_ORIGINAL_DIR}")
+else()
+    message(STATUS "Original PCKELL.SET not found at ${KELLOGG_ORIGINAL_DIR}; data-dependent tests will be skipped")
+endif()
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -198,7 +205,13 @@ if(BUILD_TESTING)
             kellogg_project_options
             Catch2::Catch2WithMain
     )
+    set(_kellogg_catch_spec)
+    if(NOT KELLOGG_HAS_ORIGINAL_DATA)
+        set(_kellogg_catch_spec TEST_SPEC "~[original_data]")
+    endif()
+
     catch_discover_tests(kellogg_assets_tests
+        ${_kellogg_catch_spec}
         PROPERTIES LABELS "headless"
     )
 
@@ -215,9 +228,11 @@ if(BUILD_TESTING)
             kellogg_project_options
             Catch2::Catch2WithMain
     )
-    catch_discover_tests(kellogg_audio_tests
-        PROPERTIES LABELS "headless"
-    )
+    if(KELLOGG_HAS_ORIGINAL_DATA)
+        catch_discover_tests(kellogg_audio_tests
+            PROPERTIES LABELS "headless"
+        )
+    endif()
 
     add_executable(kellogg_presentation_tests
         tests/presentation/presentation_test.cc
@@ -232,9 +247,11 @@ if(BUILD_TESTING)
             kellogg_project_options
             Catch2::Catch2WithMain
     )
-    catch_discover_tests(kellogg_presentation_tests
-        PROPERTIES LABELS "headless"
-    )
+    if(KELLOGG_HAS_ORIGINAL_DATA)
+        catch_discover_tests(kellogg_presentation_tests
+            PROPERTIES LABELS "headless"
+        )
+    endif()
 
     add_executable(kellogg_game_tests
         tests/game/game_session_test.cc
@@ -250,6 +267,7 @@ if(BUILD_TESTING)
             Catch2::Catch2WithMain
     )
     catch_discover_tests(kellogg_game_tests
+        ${_kellogg_catch_spec}
         PROPERTIES LABELS "headless"
     )
 
@@ -269,6 +287,7 @@ if(BUILD_TESTING)
                 SDL3::SDL3-static
         )
         catch_discover_tests(kellogg_platform_tests
+            ${_kellogg_catch_spec}
             PROPERTIES
                 LABELS "platform"
                 TIMEOUT 15
@@ -301,12 +320,14 @@ if(BUILD_TESTING)
                     Catch2::Catch2WithMain
                     SDL3::SDL3-static
             )
-            catch_discover_tests(kellogg_inspector_tests
-                PROPERTIES
-                    LABELS "platform"
-                    TIMEOUT 15
-                    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy"
-            )
+            if(KELLOGG_HAS_ORIGINAL_DATA)
+                catch_discover_tests(kellogg_inspector_tests
+                    PROPERTIES
+                        LABELS "platform"
+                        TIMEOUT 15
+                        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy"
+                )
+            endif()
 
             add_test(
                 NAME kellogg_inspector_cli_startup
