@@ -1,0 +1,98 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(kellogg LANGUAGES CXX)
+
+option(KELLOGG_BUILD_APP "Build the SDL3 platform layer and application" ON)
+option(KELLOGG_ENABLE_SANITIZERS "Enable ASan and UBSan on project targets" OFF)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+include(CTest)
+include(cmake/ProjectOptions.cmake)
+include(cmake/Dependencies.cmake)
+
+add_library(kellogg_engine STATIC
+    src/engine/tick_clock.cc
+)
+target_include_directories(kellogg_engine PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(kellogg_engine PUBLIC kellogg_project_options)
+
+if(KELLOGG_BUILD_APP)
+    kellogg_fetch_sdl()
+
+    add_library(kellogg_platform STATIC
+        src/platform/application.cc
+    )
+    target_include_directories(kellogg_platform PUBLIC "${PROJECT_SOURCE_DIR}/src")
+    target_link_libraries(kellogg_platform
+        PUBLIC
+            kellogg_engine
+            kellogg_project_options
+        PRIVATE
+            SDL3::SDL3-static
+    )
+
+    add_executable(kellogg_app
+        src/app/main.cc
+    )
+    set_target_properties(kellogg_app PROPERTIES OUTPUT_NAME kellogg)
+    target_link_libraries(kellogg_app
+        PRIVATE
+            kellogg_platform
+            kellogg_project_options
+            SDL3::SDL3-static
+    )
+endif()
+
+if(BUILD_TESTING)
+    kellogg_fetch_catch()
+    include(Catch)
+
+    add_executable(kellogg_engine_tests
+        tests/engine/tick_clock_test.cc
+    )
+    target_link_libraries(kellogg_engine_tests
+        PRIVATE
+            kellogg_engine
+            kellogg_project_options
+            Catch2::Catch2WithMain
+    )
+    catch_discover_tests(kellogg_engine_tests
+        PROPERTIES LABELS "headless"
+    )
+
+    if(KELLOGG_BUILD_APP)
+        add_executable(kellogg_platform_tests
+            tests/platform/application_test.cc
+        )
+        target_link_libraries(kellogg_platform_tests
+            PRIVATE
+                kellogg_platform
+                kellogg_project_options
+                Catch2::Catch2WithMain
+                SDL3::SDL3-static
+        )
+        catch_discover_tests(kellogg_platform_tests
+            PROPERTIES
+                LABELS "platform"
+                TIMEOUT 15
+                ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software"
+        )
+
+        add_test(
+            NAME kellogg_cli_startup
+            COMMAND "${CMAKE_COMMAND}"
+                "-DKELLOGG_EXECUTABLE=$<TARGET_FILE:kellogg_app>"
+                -P "${PROJECT_SOURCE_DIR}/cmake/check_startup.cmake"
+        )
+        set_tests_properties(kellogg_cli_startup PROPERTIES
+            LABELS "platform"
+            TIMEOUT 15
+        )
+    endif()
+endif()
+
+include(cmake/Formatting.cmake)
+include(cmake/Lint.cmake)

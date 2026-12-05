@@ -1,0 +1,23 @@
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++23
+ColumnLimit: 80
+AlignAfterOpenBracket: false
+ContinuationIndentWidth: 2
+AllowAllArgumentsOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: false
+AllowShortFunctionsOnASingleLine: Empty
+BreakAfterOpenBracketFunction: true
+BreakBeforeCloseBracketFunction: true
+BreakAfterOpenBracketIf: true
+BreakBeforeCloseBracketIf: true
+BreakAfterOpenBracketLoop: true
+BreakBeforeCloseBracketLoop: true
+BreakAfterOpenBracketSwitch: true
+BreakBeforeCloseBracketSwitch: true
+PackArguments:
+  BinPack: OnePerLine
+PackParameters:
+  BinPack: OnePerLine
+SeparateDefinitionBlocks: Always
+FixNamespaceComments: false

@@ -1,0 +1,44 @@
+#ifndef KELLOGG_PLATFORM_APPLICATION_H_
+#define KELLOGG_PLATFORM_APPLICATION_H_
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "engine/tick_clock.h"
+
+namespace kellogg::platform {
+
+inline constexpr int kDefaultWindowWidth = 960;
+inline constexpr int kDefaultWindowHeight = 600;
+
+struct ApplicationConfig {
+  std::string title = "Tony & Friends in Kellogg's Land";
+  int window_width = kDefaultWindowWidth;
+  int window_height = kDefaultWindowHeight;
+  engine::TickClockConfig clock = {};
+};
+
+class Application {
+ public:
+  explicit Application(ApplicationConfig config = {});
+  ~Application();
+
+  Application(const Application&) = delete;
+  Application& operator=(const Application&) = delete;
+  Application(Application&&) = delete;
+  Application& operator=(Application&&) = delete;
+
+  void Run();
+  bool Iterate();
+
+  [[nodiscard]] std::uint64_t TickCount() const noexcept;
+
+ private:
+  struct State;
+  std::unique_ptr<State> state_;
+};
+
+}  // namespace kellogg::platform
+
+#endif
