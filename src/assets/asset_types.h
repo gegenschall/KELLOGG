@@ -1,16 +1,15 @@
-#ifndef KELLOGG_ASSETS_ASSET_CATALOG_H_
-#define KELLOGG_ASSETS_ASSET_CATALOG_H_
+#ifndef KELLOGG_ASSETS_ASSET_TYPES_H_
+#define KELLOGG_ASSETS_ASSET_TYPES_H_
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
-#include "assets/floppy_archive.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
-#include "assets/tfmx.h"
 
 namespace kellogg::assets {
 
@@ -109,37 +108,10 @@ struct OverworldAssets {
   CharacterId character,
   WorldId world
 );
-
-[[nodiscard]] VgaPalette6 LoadWorldGameplayPalette6(
-  const FloppyArchive& archive,
-  WorldId world,
-  CharacterId character
-);
-
-[[nodiscard]] Palette LoadWorldGameplayPalette(
-  const FloppyArchive& archive,
-  WorldId world,
-  CharacterId character
-);
-
-// Decodes and stitches KELL256A..D.PCC into a 320x480 image with KELL256A's
-// palette.
-[[nodiscard]] PccImage LoadTitleScreen(const FloppyArchive& archive);
-
-[[nodiscard]] SmallFontAssets LoadSmallFontAssets(const FloppyArchive& archive);
-[[nodiscard]] LargeFontAssets LoadLargeFontAssets(const FloppyArchive& archive);
-[[nodiscard]] HudAssets LoadHudAssets(const FloppyArchive& archive);
-[[nodiscard]] IntroAssets LoadIntroAssets(const FloppyArchive& archive);
-[[nodiscard]] MenuAssets LoadMenuAssets(const FloppyArchive& archive);
-[[nodiscard]] OverworldAssets LoadOverworldAssets(const FloppyArchive& archive);
-[[nodiscard]] SpriteSheet LoadCharacterSprites(
-  const FloppyArchive& archive,
-  CharacterId character
-);
-[[nodiscard]] TfmxBank LoadAudioBank(
-  const FloppyArchive& archive,
-  AudioBankId bank
-);
+[[nodiscard]] std::optional<WorldId> TryWorldFromStem(
+  std::string_view stem
+) noexcept;
+[[nodiscard]] bool LevelUsesBossSnake(std::string_view stem) noexcept;
 
 }  // namespace kellogg::assets
 

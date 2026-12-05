@@ -43,6 +43,10 @@ struct PccImage {
 
 [[nodiscard]] PccImage DecodePcc(std::span<const std::uint8_t> data);
 
+// Extracts only the trailing 256-color 6-bit VGA palette from a PCX v5 / PCC
+// file without RLE-decoding the pixel stream.
+[[nodiscard]] VgaPalette6 DecodePccPalette6(std::span<const std::uint8_t> data);
+
 struct GameplayPaletteSources {
   const VgaPalette6& character;
   const VgaPalette6& ants;

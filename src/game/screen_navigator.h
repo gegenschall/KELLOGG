@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 #include "engine/framebuffer.h"
 #include "engine/palette_fader.h"
@@ -14,8 +15,8 @@ struct TransitionSpec {
   int fade_out_frames = 0;    // 0 = instant cut
   int hold_black_frames = 0;  // black gap between outgoing and incoming screen
   int fade_in_frames = 0;     // 0 = immediate palette on incoming screen
-  bool fade_all = true;       // false preserves HUD/Chocos bands
-  bool allow_skip = false;    // ESC aborts fade immediately
+  std::optional<engine::PaletteMask> fade_mask;  // empty = fade all entries
+  bool allow_skip = false;  // confirm input completes the active fade
 
   [[nodiscard]] static constexpr TransitionSpec Cut() noexcept {
     return {};
@@ -30,7 +31,7 @@ struct TransitionSpec {
       .fade_out_frames = out_frames,
       .hold_black_frames = 0,
       .fade_in_frames = in_frames,
-      .fade_all = true,
+      .fade_mask = std::nullopt,
       .allow_skip = allow_skip,
     };
   }
@@ -45,7 +46,7 @@ struct TransitionSpec {
       .fade_out_frames = out_frames,
       .hold_black_frames = hold_frames,
       .fade_in_frames = in_frames,
-      .fade_all = true,
+      .fade_mask = std::nullopt,
       .allow_skip = allow_skip,
     };
   }
@@ -76,8 +77,9 @@ class ScreenNavigator {
   // transition is in progress (consuming normal screen input).
   bool Step(bool skip_requested);
 
-  // Aborts any active transition immediately, jumping straight to the swap if
-  // pending.
+  // Aborts any active transition and drops the pending swap callback, leaving
+  // the fader at its current palette; the caller must enter the next screen
+  // and set its palette directly.
   void Cancel() noexcept;
 
   [[nodiscard]] bool IsTransitioning() const noexcept {

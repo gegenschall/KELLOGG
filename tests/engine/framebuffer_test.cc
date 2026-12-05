@@ -106,19 +106,26 @@ TEST_CASE("FitViewport preserves aspect ratio for fit and integer scaling") {
   REQUIRE(crt_exact.y == 0);
 }
 
-TEST_CASE(
-  "PaletteFader interpolates and optionally preserves HUD/Chocos bands"
-) {
+TEST_CASE("PaletteFader interpolates full and masked fade-outs") {
   RgbaPalette initial{};
   for (std::size_t i = 0; i < initial.size(); ++i) {
     initial[i] = {100, 120, 140, 255};
+  }
+
+  PaletteMask mask;
+  for (std::size_t i = 0; i < 64U; ++i) {
+    mask.set(i);
+  }
+
+  for (std::size_t i = 128U; i < 192U; ++i) {
+    mask.set(i);
   }
 
   PaletteFader fader;
   fader.SetImmediate(initial);
   REQUIRE_FALSE(fader.Active());
 
-  fader.StartFadeOut(4, /*fade_all=*/false);
+  fader.StartFadeOut(4, mask);
   REQUIRE(fader.Active());
 
   REQUIRE(fader.Step());
@@ -135,6 +142,15 @@ TEST_CASE(
   REQUIRE(fader.Current()[150].b == 0);
   REQUIRE(fader.Current()[100].r == 100);
   REQUIRE(fader.Current()[200].g == 120);
+
+  // Full fade-out zeroes every entry.
+  fader.SetImmediate(initial);
+  fader.StartFadeOut(2);
+  REQUIRE(fader.Step());
+  REQUIRE(fader.Step());
+  REQUIRE_FALSE(fader.Active());
+  REQUIRE(fader.Current()[100].r == 0);
+  REQUIRE(fader.Current()[200].g == 0);
 }
 
 }  // namespace

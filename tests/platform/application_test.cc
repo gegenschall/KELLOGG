@@ -6,23 +6,47 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 #include <string_view>
 
+#include "engine/framebuffer.h"
 #include "platform/audio_output.h"
-#include "support/original_data.h"
 
 namespace kellogg::platform {
 namespace {
 
-TEST_CASE("Application iterates cleanly and stops on SDL_EVENT_QUIT") {
+TEST_CASE("Application requires a non-empty render_frame callback") {
+  const ApplicationConfig config;
+  REQUIRE_THROWS_AS(
+    Application(config, HostCallbacks{}),
+    std::invalid_argument
+  );
+}
+
+TEST_CASE(
+  "Application drives HostCallbacks, presents frames, and stops on quit"
+) {
+  engine::Framebuffer fb(engine::kLogicalWidth, engine::kLogicalHeight);
+  engine::RgbaPalette pal{};
+  int render_calls = 0;
+
   ApplicationConfig config;
   config.title = "Kellogg Test";
   config.window_width = 320;
   config.window_height = 200;
-  Application app(config);
 
-  REQUIRE_FALSE(app.HasArchive());
+  HostCallbacks callbacks{
+    .tick = [](const InputSnapshot&) {},
+    .render_frame = [&]() -> FrameView {
+      ++render_calls;
+      return {.framebuffer = &fb, .palette = &pal};
+    },
+    .should_quit = []() { return false; },
+  };
+
+  Application app(config, callbacks);
   REQUIRE(app.Iterate());
+  REQUIRE(render_calls >= 1);
 
   SDL_Event quit_event{};
   quit_event.type = SDL_EVENT_QUIT;
@@ -30,47 +54,44 @@ TEST_CASE("Application iterates cleanly and stops on SDL_EVENT_QUIT") {
   REQUIRE_FALSE(app.Iterate());
 }
 
-TEST_CASE("Application stops on Escape key down") {
+TEST_CASE("Application routes keyboard input and honors should_quit") {
+  engine::Framebuffer fb(engine::kLogicalWidth, engine::kLogicalHeight);
+  engine::RgbaPalette pal{};
+  bool saw_back = false;
+
   ApplicationConfig config;
-  config.title = "Kellogg Escape Test";
+  config.title = "Kellogg Input Test";
   config.window_width = 320;
   config.window_height = 200;
-  Application app(config);
+
+  HostCallbacks callbacks{
+    .tick =
+      [&](const InputSnapshot& input) {
+        if (input.back_pressed) {
+          saw_back = true;
+        }
+      },
+    .render_frame = [&]() -> FrameView {
+      return {.framebuffer = &fb, .palette = &pal};
+    },
+    .should_quit = [&]() { return saw_back; },
+  };
+
+  Application app(config, callbacks);
 
   SDL_Event esc_event{};
   esc_event.type = SDL_EVENT_KEY_DOWN;
   esc_event.key.scancode = SDL_SCANCODE_ESCAPE;
   REQUIRE(SDL_PushEvent(&esc_event));
-  REQUIRE_FALSE(app.Iterate());
-}
 
-TEST_CASE(
-  "Application loads floppy archive and iterates cleanly",
-  "[original_data]"
-) {
-  const auto pckell_set = test_support::TryOriginalDataPath();
-  if (!pckell_set.has_value()) {
-    if (test_support::RequireOriginalDataEnabled()) {
-      FAIL("Original PCKELL.SET not found (KELLOGG_REQUIRE_ORIGINAL_DATA=1)");
-    }
-
-    SKIP("Original PCKELL.SET not found");
+  // Iterate until a tick processes the queued Escape event and triggers quit.
+  bool still_running = true;
+  for (int attempt = 0; attempt < 20 && still_running; ++attempt) {
+    still_running = app.Iterate();
   }
 
-  ApplicationConfig config;
-  config.title = "Kellogg Data Test";
-  config.window_width = 640;
-  config.window_height = 400;
-  config.data_dir = pckell_set->parent_path();
-  Application app(config);
-
-  REQUIRE(app.HasArchive());
-  REQUIRE(app.Iterate());
-
-  SDL_Event quit_event{};
-  quit_event.type = SDL_EVENT_QUIT;
-  REQUIRE(SDL_PushEvent(&quit_event));
-  REQUIRE_FALSE(app.Iterate());
+  REQUIRE(saw_back);
+  REQUIRE_FALSE(still_running);
 }
 
 TEST_CASE(

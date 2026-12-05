@@ -1,9 +1,13 @@
 #ifndef KELLOGG_ENGINE_PALETTE_FADER_H_
 #define KELLOGG_ENGINE_PALETTE_FADER_H_
 
+#include <bitset>
+
 #include "engine/framebuffer.h"
 
 namespace kellogg::engine {
+
+using PaletteMask = std::bitset<kIndexedPaletteSize>;
 
 class PaletteFader {
  public:
@@ -11,9 +15,12 @@ class PaletteFader {
 
   void StartFadeTo(const RgbaPalette& target, int duration_frames) noexcept;
 
-  // Fades to black: when fade_all is false, preserves HUD/Chocos bands
-  // (64..127 and 192..255), matching FUN_1000_25b2(0, N).
-  void StartFadeOut(int duration_frames, bool fade_all = true) noexcept;
+  // Fades every palette entry to black.
+  void StartFadeOut(int duration_frames) noexcept;
+
+  // Fades only palette entries whose bit is set in `fade_mask` to black,
+  // preserving all other indices.
+  void StartFadeOut(int duration_frames, const PaletteMask& fade_mask) noexcept;
 
   // Advances by one 70 Hz tick. Returns true while active or on completion.
   bool Step() noexcept;

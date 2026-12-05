@@ -4,6 +4,7 @@
 
 #include "assets/pcc.h"
 #include "engine/framebuffer.h"
+#include "engine/palette_fader.h"
 
 namespace kellogg::presentation {
 
@@ -14,6 +15,19 @@ engine::RgbaPalette ToRgbaPalette(const assets::Palette& palette) noexcept {
   }
 
   return out;
+}
+
+engine::PaletteMask GameplayPlayfieldFadeMask() noexcept {
+  engine::PaletteMask mask;
+  for (std::size_t i = 0; i < kPlayfieldFadeEnd; ++i) {
+    mask.set(i);
+  }
+
+  for (std::size_t i = kUnderwaterFadeStart; i < kUnderwaterFadeEnd; ++i) {
+    mask.set(i);
+  }
+
+  return mask;
 }
 
 }  // namespace kellogg::presentation

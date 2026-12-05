@@ -5,7 +5,7 @@
 #include <string_view>
 #include <utility>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "assets/pcc.h"
 #include "engine/blitter.h"
 #include "presentation/surface_views.h"

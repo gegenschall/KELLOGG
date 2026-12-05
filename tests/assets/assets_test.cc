@@ -10,11 +10,13 @@
 #include <utility>
 #include <vector>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_loaders.h"
+#include "assets/asset_types.h"
 #include "assets/binary_reader.h"
 #include "assets/floppy_archive.h"
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "assets/level_loader.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
 #include "assets/tfmx.h"
@@ -530,7 +532,10 @@ TEST_CASE(
   bad_subsong_tfx[0x101] = 5U;  // subsong_start[0] = 5 > subsong_end[0] = 0
   REQUIRE_THROWS_AS(DecodeTfmx(bad_subsong_tfx, dummy_sam), std::runtime_error);
 
-  // TileBank rejects ICO exceeding per-range capacity.
+  // TileBank is vector-backed (not a 128 KB inline stack array) and rejects
+  // ICOs exceeding per-range capacity.
+  STATIC_REQUIRE(sizeof(TileBank) < 1024U);
+
   std::vector<std::uint8_t> oversize_cereal_ico(28U * 256U, 0U);
   const auto bad_bank_pre = BuildPreMember(
     {
@@ -549,13 +554,50 @@ TEST_CASE(
     FloppyArchive::LoadFromMemory(bad_bank_zip);
   TileBank tile_bank;
   REQUIRE_THROWS_AS(
-    tile_bank.LoadCharacterCollectibles(
+    LoadTileBankCharacterCollectibles(
+      tile_bank,
       bad_bank_archive,
       WorldId::kWorld1,
       CharacterId::kTony
     ),
     std::runtime_error
   );
+
+  // DecodePccPalette6 matches DecodePcc().palette6 without full RLE decode.
+  const PccImage decoded_pcc = DecodePcc(valid_pcc);
+  const VgaPalette6 fast_pal = DecodePccPalette6(valid_pcc);
+  REQUIRE(fast_pal == decoded_pcc.palette6);
+
+  // DecodeAsset prefixes errors with the asset name; BinaryReader includes
+  // offset.
+  try {
+    (void)DecodeAsset(bad_bank_archive, "FROS_W1.ICO", DecodePcc);
+    FAIL("Expected DecodeAsset to throw");
+  } catch (const std::runtime_error& err) {
+    REQUIRE(
+      std::string_view(err.what()).find("FROS_W1.ICO") != std::string_view::npos
+    );
+  }
+
+  try {
+    const std::array<std::uint8_t, 2> tiny = {1U, 2U};
+    BinaryReader r(tiny);
+    (void)r.ReadU32Le();
+    FAIL("Expected BinaryReader::ReadU32Le to throw");
+  } catch (const std::runtime_error& err) {
+    REQUIRE(
+      std::string_view(err.what()).find("offset 0") != std::string_view::npos
+    );
+  }
+
+  // Stem helpers handle world derivation and boss snake detection consistently.
+  REQUIRE(TryWorldFromStem("W1L0") == WorldId::kWorld1);
+  REQUIRE(TryWorldFromStem("W2L7") == WorldId::kWorld2);
+  REQUIRE(TryWorldFromStem("w3l5") == WorldId::kWorld3);
+  REQUIRE(TryWorldFromStem("BAD") == std::nullopt);
+  REQUIRE(LevelUsesBossSnake("W2L7"));
+  REQUIRE(LevelUsesBossSnake("w2l7"));
+  REQUIRE_FALSE(LevelUsesBossSnake("W2L6"));
 
   // Prefix truncation test across all decoders: every strict prefix must
   // either succeed cleanly or throw std::runtime_error without crashing/UB.
@@ -685,6 +727,15 @@ TEST_CASE(
   REQUIRE(ongame2.sfx_entries.size() == 18);
   REQUIRE(ongame2.subsong_start[4] == 34);
   REQUIRE(ongame2.subsong_end[4] == 45);
+
+  // Shared LoadLevel loads W2L7 with boss-snake tiles and fast PCC palettes.
+  const LevelAssets boss_level = LoadLevel(archive, "W2L7", CharacterId::kCoco);
+  REQUIRE(boss_level.world == WorldId::kWorld2);
+  REQUIRE(boss_level.tiles.HasSlot(TileBank::kSnakeBaseSlot));
+  REQUIRE_FALSE(boss_level.character_sprites.Frames().empty());
+
+  const std::array<std::string_view, 2> sample_stems = {"W1L0", "W2L7"};
+  REQUIRE_NOTHROW(ValidateLevelAssets(archive, sample_stems));
 }
 
 }  // namespace

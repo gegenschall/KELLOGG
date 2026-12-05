@@ -40,10 +40,12 @@ target_include_directories(kellogg_engine PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(kellogg_engine PUBLIC kellogg_project_options)
 
 add_library(kellogg_assets STATIC
-    src/assets/asset_catalog.cc
+    src/assets/asset_loaders.cc
+    src/assets/asset_types.cc
     src/assets/floppy_archive.cc
     src/assets/ico.cc
     src/assets/level.cc
+    src/assets/level_loader.cc
     src/assets/pcc.cc
     src/assets/srb.cc
     src/assets/tfmx.cc
@@ -93,7 +95,6 @@ add_library(kellogg_game STATIC
     src/game/game_strings.cc
     src/game/hiscore_table.cc
     src/game/intro_screen.cc
-    src/game/level_preview_screen.cc
     src/game/menu_screens.cc
     src/game/overworld_data.cc
     src/game/overworld_screen.cc
@@ -127,9 +128,6 @@ if(KELLOGG_BUILD_APP)
             kellogg_engine
             kellogg_project_options
         PRIVATE
-            kellogg_assets
-            kellogg_audio
-            kellogg_game
             SDL3::SDL3-static
     )
 
@@ -139,6 +137,10 @@ if(KELLOGG_BUILD_APP)
     set_target_properties(kellogg_app PROPERTIES OUTPUT_NAME kellogg)
     target_link_libraries(kellogg_app
         PRIVATE
+            kellogg_assets
+            kellogg_audio
+            kellogg_engine
+            kellogg_game
             kellogg_platform
             kellogg_project_options
             SDL3::SDL3-static
@@ -287,14 +289,6 @@ if(BUILD_TESTING)
     if(KELLOGG_BUILD_APP)
         add_executable(kellogg_platform_tests
             tests/platform/application_test.cc
-        )
-        target_include_directories(kellogg_platform_tests
-            PRIVATE
-                "${PROJECT_SOURCE_DIR}/tests"
-        )
-        target_compile_definitions(kellogg_platform_tests
-            PRIVATE
-                KELLOGG_ORIGINAL_DIR="${KELLOGG_ORIGINAL_DIR}"
         )
         target_link_libraries(kellogg_platform_tests
             PRIVATE

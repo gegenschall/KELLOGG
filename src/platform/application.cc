@@ -4,24 +4,15 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <iostream>
 #include <memory>
-#include <optional>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "assets/floppy_archive.h"
-#include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
 #include "engine/tick_clock.h"
 #include "engine/viewport.h"
-#include "game/game_session.h"
-#include "game/input_state.h"
-#include "platform/audio_output.h"
 
 namespace kellogg::platform {
 namespace {
@@ -48,7 +39,7 @@ bool IsModifierKey(SDL_Scancode scancode) noexcept {
 }
 
 void ApplyKeyEvent(
-  game::InputState& input,
+  InputSnapshot& input,
   const SDL_KeyboardEvent& key_event,
   bool down
 ) noexcept {
@@ -151,23 +142,16 @@ using TextureHandle =
 }  // namespace
 
 struct Application::State {
-  std::optional<assets::FloppyArchive> archive;
   SdlSession sdl;
   WindowHandle window;
   RendererHandle renderer;
   TextureHandle screen_texture;
   int texture_width = 0;
   int texture_height = 0;
-
-  engine::Framebuffer fallback_framebuffer;
-  engine::RgbaPalette fallback_palette{};
   std::vector<std::uint32_t> rgba_scratch;
 
-  audio::TfmxSynthesizer synthesizer;
-  std::optional<game::GameSession> game_session;
-  std::unique_ptr<AudioOutput> audio_output;
-
-  game::InputState input;
+  HostCallbacks callbacks;
+  InputSnapshot input;
   engine::TickClock clock;
   engine::ScaleMode scale_mode = engine::ScaleMode::kFit;
   bool preserve_crt_aspect = true;
@@ -176,45 +160,18 @@ struct Application::State {
   bool running = true;
   bool needs_present = true;
 
-  explicit State(ApplicationConfig config)
+  State(ApplicationConfig config, HostCallbacks host_callbacks)
       : window(nullptr, &SDL_DestroyWindow),
         renderer(nullptr, &SDL_DestroyRenderer),
         screen_texture(nullptr, &SDL_DestroyTexture),
-        fallback_framebuffer(engine::kLogicalWidth, engine::kLogicalHeight),
-        synthesizer(audio::kDefaultSampleRate),
+        callbacks(std::move(host_callbacks)),
         clock(config.clock),
         scale_mode(config.scale_mode),
-        preserve_crt_aspect(config.preserve_crt_aspect),
-        last_time_ns(SDL_GetTicksNS()) {
-    if (!config.data_dir.empty()) {
-      archive.emplace(
-        assets::FloppyArchive::LoadFromFile(
-          assets::FloppyArchive::ResolvePath(config.data_dir)
-        )
+        preserve_crt_aspect(config.preserve_crt_aspect) {
+    if (!callbacks.render_frame) {
+      throw std::invalid_argument(
+        "Application requires a non-empty render_frame callback"
       );
-
-      game::GameSessionConfig game_cfg;
-      game_cfg.boot = {
-        .skip_intro = config.boot.skip_intro,
-        .skip_rauser = config.boot.skip_rauser,
-        .skip_title = config.boot.skip_title,
-        .disable_sound = config.boot.disable_sound,
-      };
-      game_cfg.hiscore_path = std::move(config.hiscore_path);
-      game_session.emplace(*archive, synthesizer, std::move(game_cfg));
-
-      if (!config.boot.disable_sound) {
-        audio_output = std::make_unique<AudioOutput>(
-          [this](std::span<std::int16_t> pcm) {
-            synthesizer.RenderStereoS16(pcm);
-          },
-          synthesizer.SampleRate()
-        );
-        if (!audio_output->IsOpen()) {
-          std::cerr << "Warning: audio output unavailable ("
-                    << audio_output->LastError() << ")\n";
-        }
-      }
     }
 
     window.reset(SDL_CreateWindow(
@@ -236,11 +193,10 @@ struct Application::State {
 
     (void)SDL_SetRenderVSync(renderer.get(), 1);
     EnsureTextureSize(engine::kLogicalWidth, engine::kLogicalHeight);
+    last_time_ns = SDL_GetTicksNS();
   }
 
   ~State() {
-    // Destroy audio stream before synthesizer and SDL_Quit().
-    audio_output.reset();
     screen_texture.reset();
   }
 
@@ -277,8 +233,9 @@ struct Application::State {
   }
 };
 
-Application::Application(ApplicationConfig config)
-    : state_(std::make_unique<State>(std::move(config))) {}
+Application::Application(ApplicationConfig config, HostCallbacks callbacks)
+    : state_(std::make_unique<State>(std::move(config), std::move(callbacks))) {
+}
 
 Application::~Application() = default;
 
@@ -299,19 +256,11 @@ bool Application::Iterate() {
     }
 
     if (event.type == SDL_EVENT_KEY_DOWN) {
-      if (!state_->game_session.has_value()) {
-        if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
-          state_->running = false;
-        }
-
-        return;
-      }
-
       ApplyKeyEvent(state_->input, event.key, true);
       return;
     }
 
-    if (event.type == SDL_EVENT_KEY_UP && state_->game_session.has_value()) {
+    if (event.type == SDL_EVENT_KEY_UP) {
       ApplyKeyEvent(state_->input, event.key, false);
       return;
     }
@@ -350,13 +299,14 @@ bool Application::Iterate() {
   if (steps > 0) {
     for (int i = 0; i < steps; ++i) {
       ++state_->tick_count;
-      if (state_->game_session.has_value()) {
-        state_->game_session->Tick(state_->input);
-        state_->input.ClearEdges();
-        if (state_->game_session->ShouldQuit()) {
-          state_->running = false;
-          break;
-        }
+      if (state_->callbacks.tick) {
+        state_->callbacks.tick(state_->input);
+      }
+
+      state_->input.ClearEdges();
+      if (state_->callbacks.should_quit && state_->callbacks.should_quit()) {
+        state_->running = false;
+        break;
       }
     }
 
@@ -368,64 +318,64 @@ bool Application::Iterate() {
   }
 
   if (state_->needs_present) {
-    const engine::Framebuffer& fb = state_->game_session.has_value()
-                                      ? state_->game_session->Framebuffer()
-                                      : state_->fallback_framebuffer;
-    const engine::RgbaPalette& pal = state_->game_session.has_value()
-                                       ? state_->game_session->Palette()
-                                       : state_->fallback_palette;
+    const FrameView view = state_->callbacks.render_frame();
+    if (view.framebuffer != nullptr && view.palette != nullptr) {
+      const engine::Framebuffer& fb = *view.framebuffer;
+      const engine::RgbaPalette& pal = *view.palette;
 
-    state_->EnsureTextureSize(fb.Width(), fb.Height());
+      state_->EnsureTextureSize(fb.Width(), fb.Height());
 
-    SDL_SetRenderDrawColor(
-      state_->renderer.get(),
-      kClearColor,
-      kClearColor,
-      kClearColor,
-      kClearAlpha
-    );
-    SDL_RenderClear(state_->renderer.get());
-
-    int out_w = 0;
-    int out_h = 0;
-    SDL_GetCurrentRenderOutputSize(state_->renderer.get(), &out_w, &out_h);
-
-    fb.ResolveAbgr8888(pal, state_->rgba_scratch);
-    const int pitch = fb.Width() * static_cast<int>(sizeof(std::uint32_t));
-    SDL_UpdateTexture(
-      state_->screen_texture.get(),
-      nullptr,
-      state_->rgba_scratch.data(),
-      pitch
-    );
-
-    const engine::ViewportRect rect =
-      (state_->scale_mode == engine::ScaleMode::kFit &&
-        state_->preserve_crt_aspect)
-        ? engine::FitAspectViewport(engine::kCrtAspectRatio, out_w, out_h)
-        : engine::FitViewport(
-            fb.Width(),
-            fb.Height(),
-            out_w,
-            out_h,
-            state_->scale_mode
-          );
-    if (rect.width > 0 && rect.height > 0) {
-      const SDL_FRect dst{
-        static_cast<float>(rect.x),
-        static_cast<float>(rect.y),
-        static_cast<float>(rect.width),
-        static_cast<float>(rect.height),
-      };
-      SDL_RenderTexture(
+      SDL_SetRenderDrawColor(
         state_->renderer.get(),
+        kClearColor,
+        kClearColor,
+        kClearColor,
+        kClearAlpha
+      );
+      SDL_RenderClear(state_->renderer.get());
+
+      int out_w = 0;
+      int out_h = 0;
+      SDL_GetCurrentRenderOutputSize(state_->renderer.get(), &out_w, &out_h);
+
+      fb.ResolveAbgr8888(pal, state_->rgba_scratch);
+      const int pitch = fb.Width() * static_cast<int>(sizeof(std::uint32_t));
+      SDL_UpdateTexture(
         state_->screen_texture.get(),
         nullptr,
-        &dst
+        state_->rgba_scratch.data(),
+        pitch
       );
+
+      const engine::ViewportRect rect =
+        (state_->scale_mode == engine::ScaleMode::kFit &&
+          state_->preserve_crt_aspect)
+          ? engine::FitAspectViewport(engine::kCrtAspectRatio, out_w, out_h)
+          : engine::FitViewport(
+              fb.Width(),
+              fb.Height(),
+              out_w,
+              out_h,
+              state_->scale_mode
+            );
+      if (rect.width > 0 && rect.height > 0) {
+        const SDL_FRect dst{
+          static_cast<float>(rect.x),
+          static_cast<float>(rect.y),
+          static_cast<float>(rect.width),
+          static_cast<float>(rect.height),
+        };
+        SDL_RenderTexture(
+          state_->renderer.get(),
+          state_->screen_texture.get(),
+          nullptr,
+          &dst
+        );
+      }
+
+      SDL_RenderPresent(state_->renderer.get());
     }
 
-    SDL_RenderPresent(state_->renderer.get());
     state_->needs_present = false;
   }
 
@@ -434,10 +384,6 @@ bool Application::Iterate() {
 
 std::uint64_t Application::TickCount() const noexcept {
   return state_->tick_count;
-}
-
-bool Application::HasArchive() const noexcept {
-  return state_->archive.has_value();
 }
 
 }  // namespace kellogg::platform

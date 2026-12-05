@@ -6,7 +6,7 @@
 #include <span>
 #include <string_view>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "game/game_strings.h"

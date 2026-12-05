@@ -1,7 +1,7 @@
 #ifndef KELLOGG_GAME_INTRO_SCREEN_H_
 #define KELLOGG_GAME_INTRO_SCREEN_H_
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "engine/framebuffer.h"
 #include "engine/palette_fader.h"
 #include "game/audio_controller.h"
@@ -22,14 +22,15 @@ class IntroSequence {
     const GameStrings& strings,
     const BootOptions& boot,
     AudioController& audio,
-    ScreenNavigator& navigator,
-    engine::Framebuffer& framebuffer
+    ScreenNavigator& navigator
   ) noexcept;
 
   void Start();
 
   // Returns true when the intro finishes or is skipped via ESC.
   bool Tick(const InputState& input);
+
+  void Render(engine::Framebuffer& framebuffer) const;
 
   [[nodiscard]] GameScreen CurrentScreen() const noexcept {
     return screen_;
@@ -46,11 +47,11 @@ class IntroSequence {
   engine::RgbaPalette EnterTitle();
   engine::RgbaPalette EnterNotice();
 
-  void RenderRauser();
-  void RenderFactor5();
-  void RenderKelloggs();
-  void RenderTitle();
-  void RenderNotice();
+  void RenderRauser(engine::Framebuffer& framebuffer) const;
+  void RenderFactor5(engine::Framebuffer& framebuffer) const;
+  void RenderKelloggs(engine::Framebuffer& framebuffer) const;
+  void RenderTitle(engine::Framebuffer& framebuffer) const;
+  void RenderNotice(engine::Framebuffer& framebuffer) const;
 
   const assets::IntroAssets& intro_assets_;
   const assets::MenuAssets& menu_assets_;
@@ -59,7 +60,6 @@ class IntroSequence {
   const BootOptions& boot_;
   AudioController& audio_;
   ScreenNavigator& navigator_;
-  engine::Framebuffer& framebuffer_;
 
   engine::PaletteFader local_fader_;
   GameScreen screen_ = GameScreen::kIntroRauser;

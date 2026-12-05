@@ -14,7 +14,8 @@
 #include <thread>
 #include <vector>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_loaders.h"
+#include "assets/asset_types.h"
 #include "assets/tfmx.h"
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_module_builder.h"

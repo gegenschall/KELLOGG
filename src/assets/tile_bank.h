@@ -1,11 +1,10 @@
 #ifndef KELLOGG_ASSETS_TILE_BANK_H_
 #define KELLOGG_ASSETS_TILE_BANK_H_
 
-#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <vector>
 
-#include "assets/asset_catalog.h"
-#include "assets/floppy_archive.h"
 #include "assets/ico.h"
 
 namespace kellogg::assets {
@@ -13,7 +12,8 @@ namespace kellogg::assets {
 // 500-slot runtime tile bank (Data6:0xb590):
 //   0..399:   world terrain (W1..W3.ICO)
 //   400..426: active character cereal collectibles
-//   ({FROS,SMAC,LOOP,COCO}_W*.ICO) 427..447: animated blocks (W*ANI.ICO)
+//             ({FROS,SMAC,LOOP,COCO}_W*.ICO)
+//   427..447: animated blocks (W*ANI.ICO)
 //   460..491: World 2 boss snake tiles (W2SNAKE.ICO)
 class TileBank {
  public:
@@ -27,26 +27,28 @@ class TileBank {
   static constexpr std::size_t kSnakeBaseSlot = 460;
   static constexpr std::size_t kSnakeSlotCount = 32;
 
-  [[nodiscard]] static TileBank LoadForLevel(
-    const FloppyArchive& archive,
-    WorldId world,
-    CharacterId character,
-    bool include_snake = false
+  void Clear() noexcept;
+
+  // Replaces the entire bank with world terrain (0..399) and animated blocks
+  // (427..459).
+  void SetWorldTiles(const TileSet& world_tiles, const TileSet& animated_tiles);
+
+  // Replaces slots 400..426 with the active character's cereal collectibles.
+  void SetCharacterCollectibles(const TileSet& cereal_tiles);
+
+  // Replaces slots 460..491 with World 2 boss snake tiles.
+  void SetBossSnake(const TileSet& snake_tiles);
+
+  // Copies a tileset into [base_slot, base_slot + capacity), clearing unused
+  // slots in that range.
+  void SetRange(
+    const TileSet& tileset,
+    std::size_t base_slot,
+    std::size_t capacity
   );
-
-  void LoadWorld(const FloppyArchive& archive, WorldId world);
-
-  // Reloads only slots 400..426 when switching characters mid-level.
-  void LoadCharacterCollectibles(
-    const FloppyArchive& archive,
-    WorldId world,
-    CharacterId character
-  );
-
-  void LoadBossSnake(const FloppyArchive& archive);
 
   [[nodiscard]] const Tile* At(std::size_t slot) const noexcept {
-    if (slot >= kSlotCount || !present_[slot]) {
+    if (slot >= present_.size() || present_[slot] == 0U) {
       return nullptr;
     }
 
@@ -54,7 +56,7 @@ class TileBank {
   }
 
   [[nodiscard]] bool HasSlot(std::size_t slot) const noexcept {
-    return slot < kSlotCount && present_[slot];
+    return slot < present_.size() && present_[slot] != 0U;
   }
 
   [[nodiscard]] std::size_t Size() const noexcept {
@@ -62,6 +64,7 @@ class TileBank {
   }
 
  private:
+  void EnsureAllocated();
   void CopyRange(
     const TileSet& tileset,
     std::size_t base_slot,
@@ -69,8 +72,8 @@ class TileBank {
   );
   void ClearRange(std::size_t base_slot, std::size_t count) noexcept;
 
-  std::array<Tile, kSlotCount> tiles_{};
-  std::array<bool, kSlotCount> present_{};
+  std::vector<Tile> tiles_;
+  std::vector<std::uint8_t> present_;
 };
 
 }  // namespace kellogg::assets

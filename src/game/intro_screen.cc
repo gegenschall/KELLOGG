@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <limits>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -74,8 +74,7 @@ IntroSequence::IntroSequence(
   const GameStrings& strings,
   const BootOptions& boot,
   AudioController& audio,
-  ScreenNavigator& navigator,
-  engine::Framebuffer& framebuffer
+  ScreenNavigator& navigator
 ) noexcept
     : intro_assets_(intro_assets),
       menu_assets_(menu_assets),
@@ -83,8 +82,7 @@ IntroSequence::IntroSequence(
       strings_(strings),
       boot_(boot),
       audio_(audio),
-      navigator_(navigator),
-      framebuffer_(framebuffer) {}
+      navigator_(navigator) {}
 
 void IntroSequence::Start() {
   if (boot_.skip_rauser) {
@@ -98,11 +96,9 @@ engine::RgbaPalette IntroSequence::EnterRauser() {
   screen_ = GameScreen::kIntroRauser;
   tick_ = 0;
   phase_ = 0;
-  EnsureFramebufferSize(framebuffer_, kRauserWidth, kRauserHeight);
   const engine::RgbaPalette pal =
     presentation::ToRgbaPalette(intro_assets_.rauser1.palette);
   local_fader_.SetImmediate(pal);
-  RenderRauser();
   return pal;
 }
 
@@ -110,17 +106,11 @@ engine::RgbaPalette IntroSequence::EnterFactor5() {
   screen_ = GameScreen::kIntroFactor5;
   tick_ = 0;
   phase_ = 0;
-  EnsureFramebufferSize(
-    framebuffer_,
-    engine::kLogicalWidth,
-    engine::kLogicalHeight
-  );
   // Original FUN_1008_1305 starts TITEL2 subsong 1 BEFORE the 70-frame black
   // lead-in so the swoosh swells during black and climaxes across the logo.
   audio_.PlayTrack(audio::MusicTrack::kFactor5Logo, false);
   const engine::RgbaPalette black{};
   local_fader_.SetImmediate(black);
-  RenderFactor5();
   return black;
 }
 
@@ -128,11 +118,6 @@ engine::RgbaPalette IntroSequence::EnterKelloggs() {
   screen_ = GameScreen::kIntroKelloggs;
   tick_ = 0;
   phase_ = 0;
-  EnsureFramebufferSize(
-    framebuffer_,
-    engine::kLogicalWidth,
-    engine::kLogicalHeight
-  );
   audio_.PlayTrack(audio::MusicTrack::kTitleMenu, true);
 
   engine::RgbaPalette initial =
@@ -142,7 +127,6 @@ engine::RgbaPalette IntroSequence::EnterKelloggs() {
   }
 
   local_fader_.SetImmediate(initial);
-  RenderKelloggs();
   return initial;
 }
 
@@ -150,12 +134,9 @@ engine::RgbaPalette IntroSequence::EnterTitle() {
   screen_ = GameScreen::kIntroTitle;
   tick_ = 0;
   phase_ = 0;
-  EnsureFramebufferSize(framebuffer_, kTitleModeWidth, kTitleModeHeight);
-  framebuffer_.Clear(0);
   const engine::RgbaPalette pal =
     presentation::ToRgbaPalette(intro_assets_.title_screen.palette);
   local_fader_.SetImmediate(pal);
-  RenderTitle();
   return pal;
 }
 
@@ -163,22 +144,39 @@ engine::RgbaPalette IntroSequence::EnterNotice() {
   screen_ = GameScreen::kIntroNotice;
   tick_ = 0;
   phase_ = 0;
-  EnsureFramebufferSize(
-    framebuffer_,
-    engine::kLogicalWidth,
-    engine::kLogicalHeight
-  );
   audio_.PlayTrack(audio::MusicTrack::kTitleMenu, true);
   const engine::RgbaPalette pal =
     presentation::ToRgbaPalette(menu_assets_.background.palette);
   local_fader_.SetImmediate(pal);
-  RenderNotice();
   return pal;
 }
 
-void IntroSequence::RenderRauser() {
-  framebuffer_.Clear(0);
-  engine::Blitter blitter(framebuffer_);
+void IntroSequence::Render(engine::Framebuffer& framebuffer) const {
+  switch (screen_) {
+    case GameScreen::kIntroRauser:
+      RenderRauser(framebuffer);
+      break;
+    case GameScreen::kIntroFactor5:
+      RenderFactor5(framebuffer);
+      break;
+    case GameScreen::kIntroKelloggs:
+      RenderKelloggs(framebuffer);
+      break;
+    case GameScreen::kIntroTitle:
+      RenderTitle(framebuffer);
+      break;
+    case GameScreen::kIntroNotice:
+      RenderNotice(framebuffer);
+      break;
+    default:
+      break;
+  }
+}
+
+void IntroSequence::RenderRauser(engine::Framebuffer& framebuffer) const {
+  EnsureFramebufferSize(framebuffer, kRauserWidth, kRauserHeight);
+  framebuffer.Clear(0);
+  engine::Blitter blitter(framebuffer);
 
   const int progress =
     phase_ == 0 ? std::min(tick_, kRauserRevealFrames) : kRauserRevealFrames;
@@ -215,23 +213,35 @@ void IntroSequence::RenderRauser() {
   }
 }
 
-void IntroSequence::RenderFactor5() {
-  framebuffer_.Clear(0);
-  engine::Blitter blitter(framebuffer_);
+void IntroSequence::RenderFactor5(engine::Framebuffer& framebuffer) const {
+  EnsureFramebufferSize(
+    framebuffer,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  framebuffer.Clear(0);
+  engine::Blitter blitter(framebuffer);
   blitter.BlitOpaque(presentation::AsSurface(intro_assets_.factor5), 0, 0);
 }
 
-void IntroSequence::RenderKelloggs() {
-  framebuffer_.Clear(0);
-  engine::Blitter blitter(framebuffer_);
+void IntroSequence::RenderKelloggs(engine::Framebuffer& framebuffer) const {
+  EnsureFramebufferSize(
+    framebuffer,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  framebuffer.Clear(0);
+  engine::Blitter blitter(framebuffer);
   blitter.BlitOpaque(presentation::AsSurface(intro_assets_.kelloggs), 0, 0);
 }
 
-void IntroSequence::RenderTitle() {
+void IntroSequence::RenderTitle(engine::Framebuffer& framebuffer) const {
   // Original 2-pass opposing interlaced curtain wipe (FUN_1008_17a6):
   // Pass 1: top half downward (even rows) & bottom half upward (odd rows).
   // Pass 2: bottom half downward (even rows) & top half upward (odd rows).
-  engine::Blitter blitter(framebuffer_);
+  EnsureFramebufferSize(framebuffer, kTitleModeWidth, kTitleModeHeight);
+  framebuffer.Clear(0);
+  engine::Blitter blitter(framebuffer);
   const engine::SurfaceView view =
     presentation::AsSurface(intro_assets_.title_screen);
   const int w = intro_assets_.title_screen.width;
@@ -257,8 +267,13 @@ void IntroSequence::RenderTitle() {
   }
 }
 
-void IntroSequence::RenderNotice() {
-  engine::Blitter blitter(framebuffer_);
+void IntroSequence::RenderNotice(engine::Framebuffer& framebuffer) const {
+  EnsureFramebufferSize(
+    framebuffer,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  engine::Blitter blitter(framebuffer);
   DrawMenuBackdrop(blitter, menu_assets_, false);
   DrawCompactLines(blitter, small_font_, strings_.freeware_notice);
 }
@@ -307,7 +322,6 @@ bool IntroSequence::Tick(const InputState& input) {
       }
 
       local_fader_.Step();
-      RenderRauser();
       return false;
 
     case GameScreen::kIntroFactor5:
@@ -416,7 +430,6 @@ bool IntroSequence::Tick(const InputState& input) {
         ++tick_;
       }
 
-      RenderTitle();
       return false;
     }
 
