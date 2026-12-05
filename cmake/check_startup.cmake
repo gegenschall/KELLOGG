@@ -29,3 +29,17 @@ endif()
 if(NOT bad_err MATCHES "Unknown option")
     message(FATAL_ERROR "Unknown flag stderr missing diagnostic: ${bad_err}")
 endif()
+
+# 3. Nonexistent --data path fails fast with non-zero exit
+execute_process(
+    COMMAND "${KELLOGG_EXECUTABLE}" --data /definitely/nonexistent/kellogg/path
+    RESULT_VARIABLE missing_rc
+    OUTPUT_VARIABLE missing_out
+    ERROR_VARIABLE missing_err
+)
+if(missing_rc EQUAL 0)
+    message(FATAL_ERROR "Missing --data directory unexpectedly succeeded")
+endif()
+if(NOT missing_err MATCHES "Error:")
+    message(FATAL_ERROR "Missing --data stderr missing Error diagnostic: ${missing_err}")
+endif()

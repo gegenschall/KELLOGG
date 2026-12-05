@@ -69,6 +69,7 @@ FloppyArchive FloppyArchive::LoadFromFile(
       "Failed to read floppy archive: " + pckell_set.string()
     );
   }
+
   return LoadFromMemory(bytes);
 }
 
@@ -92,6 +93,7 @@ FloppyArchive FloppyArchive::LoadFromMemory(
     if (name.empty()) {
       throw std::runtime_error("Empty filename in PCKELL.PRE");
     }
+
     files.emplace(
       name,
       std::vector<std::uint8_t>(payload.begin(), payload.end())
@@ -113,6 +115,7 @@ std::span<const std::uint8_t> FloppyArchive::Require(
   if (it == files_.end()) {
     throw std::runtime_error("Asset not found in PCKELL.SET: " + normalized);
   }
+
   return it->second;
 }
 
@@ -122,6 +125,7 @@ std::vector<std::string> FloppyArchive::ListNames() const {
   for (const auto& [name, data] : files_) {
     names.push_back(name);
   }
+
   std::sort(names.begin(), names.end());
   return names;
 }
@@ -133,9 +137,11 @@ std::string FloppyArchive::NormalizeName(std::string_view name) {
     const auto uch = static_cast<unsigned char>(ch);
     out.push_back(static_cast<char>(std::toupper(uch)));
   }
+
   if (out.starts_with(kGameDataPrefix)) {
     out.erase(0, kGameDataPrefix.size());
   }
+
   if (out.ends_with(kBobExtension)) {
     out.replace(
       out.size() - kBobExtension.size(),
@@ -143,6 +149,7 @@ std::string FloppyArchive::NormalizeName(std::string_view name) {
       kSrbExtension
     );
   }
+
   return out;
 }
 

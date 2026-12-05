@@ -21,20 +21,24 @@ TickClock::TickClock(TickClockConfig config)
   if (config.rate_numerator <= 0 || config.rate_denominator <= 0) {
     throw std::invalid_argument("TickClock rate must be positive");
   }
+
   if (config.maximum_steps <= 0) {
     throw std::invalid_argument("TickClock maximum_steps must be positive");
   }
+
   if (config.stall_threshold_ns <= 0) {
     throw std::invalid_argument(
       "TickClock stall_threshold_ns must be positive"
     );
   }
+
   if (
     config.rate_denominator >
     std::numeric_limits<std::int64_t>::max() / kNanosecondsPerSecond
   ) {
     throw std::overflow_error("TickClock step duration overflows int64");
   }
+
   step_units_ = kNanosecondsPerSecond * config.rate_denominator;
   if (
     config.stall_threshold_ns >
@@ -48,6 +52,7 @@ int TickClock::Advance(std::int64_t elapsed_ns) {
   if (elapsed_ns <= 0) {
     return 0;
   }
+
   if (elapsed_ns >= stall_threshold_ns_) {
     accumulator_ = 0;
     return 1;
@@ -66,6 +71,7 @@ int TickClock::Advance(std::int64_t elapsed_ns) {
   } else {
     accumulator_ -= raw_steps * step_units_;
   }
+
   return clamped_steps;
 }
 
@@ -77,6 +83,7 @@ std::int32_t TickClock::WaitMilliseconds() const {
   if (accumulator_ >= step_units_) {
     return 0;
   }
+
   const std::int64_t remaining_units = step_units_ - accumulator_;
   const std::int64_t remaining_ns =
     (remaining_units + rate_numerator_ - 1) / rate_numerator_;

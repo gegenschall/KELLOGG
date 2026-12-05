@@ -84,15 +84,19 @@ TEST_CASE("DecodeSrb handles transparency and +50 horizontal mirroring") {
   raw.push_back(7);
 
   const SpriteSheet sheet = DecodeSrb(raw);
-  REQUIRE(sheet.frames.size() == 2);
+  REQUIRE(sheet.Frames().size() == 2);
 
-  REQUIRE(sheet.frames[0].id == 10);
-  REQUIRE(sheet.frames[0].pixels == std::vector<std::uint8_t>{5, 0xFFU, 7});
+  REQUIRE(sheet.Frames()[0].id == 10);
+  REQUIRE(sheet.Frames()[0].pixels == std::vector<std::uint8_t>{5, 0xFFU, 7});
 
-  REQUIRE(sheet.frames[1].id == 60);
-  REQUIRE(sheet.frames[1].origin_x == 1);
-  REQUIRE(sheet.frames[1].origin_y == 2);
-  REQUIRE(sheet.frames[1].pixels == std::vector<std::uint8_t>{7, 0xFFU, 5});
+  REQUIRE(sheet.Frames()[1].id == 60);
+  REQUIRE(sheet.Frames()[1].origin_x == 1);
+  REQUIRE(sheet.Frames()[1].origin_y == 2);
+  REQUIRE(sheet.Frames()[1].pixels == std::vector<std::uint8_t>{7, 0xFFU, 5});
+
+  REQUIRE(sheet.Find(10) == &sheet.Frames()[0]);
+  REQUIRE(sheet.Find(60) == &sheet.Frames()[1]);
+  REQUIRE(sheet.Find(11) == nullptr);
 }
 
 TEST_CASE("BuildGameplayPalette6 applies exact underwater blue tint formula") {
@@ -161,7 +165,7 @@ TEST_CASE("FloppyArchive decodes all 181 files from original/PCKELL.SET") {
       ++ico_count;
     } else if (name.ends_with(".SRB")) {
       const SpriteSheet sheet = DecodeSrb(blob);
-      srb_frames += sheet.frames.size();
+      srb_frames += sheet.Frames().size();
       ++srb_count;
     } else if (name.ends_with(".MAP")) {
       const TileMap map = DecodeMap(blob);

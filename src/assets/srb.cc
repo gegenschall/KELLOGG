@@ -16,15 +16,53 @@ constexpr std::size_t kDevPathHeaderSize = 256;
 constexpr std::uint16_t kMaxSpriteDimension = 1024;
 constexpr std::uint8_t kMaxOpaqueIndex = 127;
 
+SpriteFrame MirrorHorizontally(const SpriteFrame& frame) {
+  SpriteFrame mirrored = frame;
+  mirrored.id = static_cast<std::uint16_t>(frame.id + kMirrorIdOffset);
+  const auto width = static_cast<std::size_t>(frame.width);
+  for (std::size_t y = 0; y < frame.height; ++y) {
+    const std::size_t row = y * width;
+    for (std::size_t x = 0; x < width; ++x) {
+      mirrored.pixels[row + x] = frame.pixels[row + (width - 1U - x)];
+    }
+  }
+
+  return mirrored;
+}
+
 }  // namespace
+
+SpriteSheet::SpriteSheet(std::vector<SpriteFrame> frames)
+    : frames_(std::move(frames)) {
+  id_index_.fill(kNoFrame);
+  for (std::size_t i = 0; i < frames_.size(); ++i) {
+    const std::uint16_t id = frames_[i].id;
+    if (id < kIdTableSize && id_index_[id] == kNoFrame) {
+      id_index_[id] = static_cast<std::int16_t>(i);
+    }
+  }
+}
+
+const SpriteFrame* SpriteSheet::Find(std::uint16_t sprite_id) const noexcept {
+  if (sprite_id >= kIdTableSize) {
+    return nullptr;
+  }
+
+  const std::int16_t index = id_index_[sprite_id];
+  if (index < 0) {
+    return nullptr;
+  }
+
+  return &frames_[static_cast<std::size_t>(index)];
+}
 
 SpriteSheet DecodeSrb(std::span<const std::uint8_t> data) {
   BinaryReader reader(data);
   reader.Skip(kDevPathHeaderSize);
   const std::uint16_t expected_total_frames = reader.ReadU16Le();
 
-  SpriteSheet sheet;
-  sheet.frames.reserve(expected_total_frames);
+  std::vector<SpriteFrame> frames;
+  frames.reserve(expected_total_frames);
 
   while (reader.Remaining() > 0) {
     const std::uint16_t id = reader.ReadU16Le();
@@ -42,6 +80,7 @@ SpriteSheet DecodeSrb(std::span<const std::uint8_t> data) {
     ) {
       throw std::runtime_error("Invalid SRB sprite frame dimensions");
     }
+
     if (mirror_flag > 1U || reserved != 0U) {
       throw std::runtime_error("Unexpected SRB frame flags");
     }
@@ -66,37 +105,25 @@ SpriteSheet DecodeSrb(std::span<const std::uint8_t> data) {
         if (value > kMaxOpaqueIndex) {
           throw std::runtime_error("SRB opaque pixel exceeds 0..127 range");
         }
+
         frame.pixels[i] = value;
       }
     }
 
     if (mirror_flag == 1U) {
-      SpriteFrame mirrored;
-      mirrored.id = static_cast<std::uint16_t>(id + kMirrorIdOffset);
-      mirrored.origin_x = origin_x;
-      mirrored.origin_y = origin_y;
-      mirrored.width = width;
-      mirrored.height = height;
-      mirrored.pixels.resize(pixel_count);
-      for (std::size_t y = 0; y < height; ++y) {
-        const std::size_t row = y * static_cast<std::size_t>(width);
-        for (std::size_t x = 0; x < width; ++x) {
-          mirrored.pixels[row + x] =
-            frame.pixels[row + (static_cast<std::size_t>(width) - 1U - x)];
-        }
-      }
-      sheet.frames.push_back(std::move(frame));
-      sheet.frames.push_back(std::move(mirrored));
+      SpriteFrame mirrored = MirrorHorizontally(frame);
+      frames.push_back(std::move(frame));
+      frames.push_back(std::move(mirrored));
     } else {
-      sheet.frames.push_back(std::move(frame));
+      frames.push_back(std::move(frame));
     }
   }
 
-  if (sheet.frames.size() != expected_total_frames) {
+  if (frames.size() != expected_total_frames) {
     throw std::runtime_error("SRB decoded frame count mismatch");
   }
 
-  return sheet;
+  return SpriteSheet(std::move(frames));
 }
 
 }  // namespace kellogg::assets

@@ -2,10 +2,12 @@
 #define KELLOGG_PLATFORM_APPLICATION_H_
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 
 #include "engine/tick_clock.h"
+#include "engine/viewport.h"
 
 namespace kellogg::platform {
 
@@ -17,6 +19,8 @@ struct ApplicationConfig {
   int window_width = kDefaultWindowWidth;
   int window_height = kDefaultWindowHeight;
   engine::TickClockConfig clock = {};
+  engine::ScaleMode scale_mode = engine::ScaleMode::kFit;
+  std::filesystem::path data_dir;
 };
 
 class Application {
@@ -33,6 +37,7 @@ class Application {
   bool Iterate();
 
   [[nodiscard]] std::uint64_t TickCount() const noexcept;
+  [[nodiscard]] bool HasArchive() const noexcept;
 
  private:
   struct State;

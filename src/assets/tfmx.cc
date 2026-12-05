@@ -42,10 +42,12 @@ TfmxBank DecodeTfmx(
   for (std::size_t i = 0; i < kTfmxSubsongSlots; ++i) {
     bank.subsong_start[i] = reader.ReadU16Be();
   }
+
   reader.Seek(kSubsongEndOffset);
   for (std::size_t i = 0; i < kTfmxSubsongSlots; ++i) {
     bank.subsong_end[i] = reader.ReadU16Be();
   }
+
   reader.Seek(kSubsongTempoOffset);
   for (std::size_t i = 0; i < kTfmxSubsongSlots; ++i) {
     bank.subsong_tempo[i] = reader.ReadU16Be();

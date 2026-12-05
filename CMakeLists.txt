@@ -4,7 +4,7 @@ project(kellogg LANGUAGES CXX)
 
 option(KELLOGG_BUILD_APP "Build the SDL3 platform layer and application" ON)
 option(KELLOGG_ENABLE_SANITIZERS "Enable ASan and UBSan on project targets" OFF)
-option(KELLOGG_ENABLE_DEBUG_UI "Compile debug-only asset inspector UI" OFF)
+option(KELLOGG_ENABLE_DEBUG_UI "Build standalone debug-only asset inspector app" OFF)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,22 +15,47 @@ include(cmake/ProjectOptions.cmake)
 include(cmake/Dependencies.cmake)
 
 add_library(kellogg_engine STATIC
+    src/engine/blitter.cc
+    src/engine/framebuffer.cc
+    src/engine/palette_fader.cc
     src/engine/tick_clock.cc
+    src/engine/viewport.cc
 )
 target_include_directories(kellogg_engine PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(kellogg_engine PUBLIC kellogg_project_options)
 
 add_library(kellogg_assets STATIC
+    src/assets/asset_catalog.cc
     src/assets/floppy_archive.cc
     src/assets/ico.cc
     src/assets/level.cc
     src/assets/pcc.cc
     src/assets/srb.cc
     src/assets/tfmx.cc
+    src/assets/tile_bank.cc
     src/assets/zip_implode.cc
 )
 target_include_directories(kellogg_assets PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(kellogg_assets PUBLIC kellogg_project_options)
+
+add_library(kellogg_presentation STATIC
+    src/presentation/font_renderer.cc
+    src/presentation/hud_renderer.cc
+    src/presentation/large_font_renderer.cc
+    src/presentation/palette.cc
+    src/presentation/small_font_renderer.cc
+    src/presentation/sprite_renderer.cc
+    src/presentation/text_encoding.cc
+    src/presentation/tile_map_renderer.cc
+)
+target_include_directories(kellogg_presentation PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(kellogg_presentation
+    PUBLIC
+        kellogg_assets
+        kellogg_engine
+        kellogg_project_options
+)
+
 
 if(KELLOGG_BUILD_APP)
     kellogg_fetch_sdl()
@@ -47,9 +72,6 @@ if(KELLOGG_BUILD_APP)
             kellogg_assets
             SDL3::SDL3-static
     )
-    if(KELLOGG_ENABLE_DEBUG_UI AND NOT CMAKE_BUILD_TYPE STREQUAL "Release")
-        target_compile_definitions(kellogg_platform PRIVATE KELLOGG_DEBUG_UI=1)
-    endif()
 
     add_executable(kellogg_app
         src/app/main.cc
@@ -61,6 +83,7 @@ if(KELLOGG_BUILD_APP)
             kellogg_project_options
             SDL3::SDL3-static
     )
+
 endif()
 
 if(BUILD_TESTING)
@@ -68,6 +91,7 @@ if(BUILD_TESTING)
     include(Catch)
 
     add_executable(kellogg_engine_tests
+        tests/engine/framebuffer_test.cc
         tests/engine/tick_clock_test.cc
     )
     target_link_libraries(kellogg_engine_tests
@@ -97,9 +121,30 @@ if(BUILD_TESTING)
         PROPERTIES LABELS "headless"
     )
 
+    add_executable(kellogg_presentation_tests
+        tests/presentation/presentation_test.cc
+    )
+    target_compile_definitions(kellogg_presentation_tests
+        PRIVATE
+            KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+    )
+    target_link_libraries(kellogg_presentation_tests
+        PRIVATE
+            kellogg_presentation
+            kellogg_project_options
+            Catch2::Catch2WithMain
+    )
+    catch_discover_tests(kellogg_presentation_tests
+        PROPERTIES LABELS "headless"
+    )
+
     if(KELLOGG_BUILD_APP)
         add_executable(kellogg_platform_tests
             tests/platform/application_test.cc
+        )
+        target_compile_definitions(kellogg_platform_tests
+            PRIVATE
+                KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
         )
         target_link_libraries(kellogg_platform_tests
             PRIVATE
@@ -125,6 +170,7 @@ if(BUILD_TESTING)
             LABELS "platform"
             TIMEOUT 15
         )
+
     endif()
 endif()
 

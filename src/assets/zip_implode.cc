@@ -63,8 +63,10 @@ constexpr std::array<std::uint32_t, kCrcTableSize> MakeCrcTable() {
         value >>= 1U;
       }
     }
+
     table[i] = value;
   }
+
   return table;
 }
 
@@ -77,10 +79,12 @@ class BitReader {
       if (byte_pos_ >= data_.size()) {
         throw std::runtime_error("Unexpected end of compressed bit stream");
       }
+
       bit_buffer_ |= static_cast<std::uint64_t>(data_[byte_pos_++])
                      << bit_count_;
       bit_count_ += kBitsPerByte;
     }
+
     const std::uint64_t mask = (std::uint64_t{1} << count) - 1U;
     const auto result = static_cast<std::uint32_t>(bit_buffer_ & mask);
     bit_buffer_ >>= count;
@@ -112,6 +116,7 @@ struct ShannonFanoTree {
         throw std::runtime_error("Invalid Shannon-Fano code in Implode stream");
       }
     }
+
     return nodes[static_cast<std::size_t>(node_idx)].symbol;
   }
 };
@@ -132,6 +137,7 @@ ShannonFanoTree ReadShannonFanoTree(
     if (bit_length > kMaxSfBits) {
       throw std::runtime_error("Invalid Shannon-Fano bit length");
     }
+
     for (std::size_t r = 0; r < repeat; ++r) {
       lengths.push_back(bit_length);
     }
@@ -153,6 +159,7 @@ ShannonFanoTree ReadShannonFanoTree(
   for (std::size_t i = 0; i < expected_symbols; ++i) {
     entries.push_back({static_cast<int>(i), lengths[i]});
   }
+
   std::sort(
     entries.begin(),
     entries.end(),
@@ -160,6 +167,7 @@ ShannonFanoTree ReadShannonFanoTree(
       if (lhs.length != rhs.length) {
         return lhs.length > rhs.length;
       }
+
       return lhs.symbol > rhs.symbol;
     }
   );
@@ -189,11 +197,14 @@ ShannonFanoTree ReadShannonFanoTree(
         tree.nodes[static_cast<std::size_t>(node_idx)].child[bit] = next_idx;
         tree.nodes.emplace_back();
       }
+
       node_idx = next_idx;
     }
+
     if (tree.nodes[static_cast<std::size_t>(node_idx)].symbol >= 0) {
       throw std::runtime_error("Duplicate Shannon-Fano leaf in Implode tree");
     }
+
     tree.nodes[static_cast<std::size_t>(node_idx)].symbol = entry.symbol;
   }
 
@@ -215,6 +226,7 @@ std::vector<std::uint8_t> DecompressImplode(
   if (has_literal_tree) {
     literal_tree = ReadShannonFanoTree(header_reader, kLiteralSymbols);
   }
+
   const ShannonFanoTree length_tree =
     ReadShannonFanoTree(header_reader, kLengthSymbols);
   const ShannonFanoTree distance_tree =
@@ -242,6 +254,7 @@ std::vector<std::uint8_t> DecompressImplode(
       if (length_code == kMaxShortLength) {
         length_code += bits.ReadBits(kExtraLengthBits);
       }
+
       const std::size_t length = static_cast<std::size_t>(length_code) +
                                  static_cast<std::size_t>(min_match);
 
@@ -266,6 +279,7 @@ std::size_t FindEndOfCentralDir(std::span<const std::uint8_t> zip_data) {
   if (zip_data.size() < kEocdMinSize) {
     throw std::runtime_error("ZIP archive is too small");
   }
+
   const std::size_t max_search =
     std::min(zip_data.size() - kEocdMinSize, kEocdMaxComment);
   const std::size_t min_offset = zip_data.size() - kEocdMinSize - max_search;
@@ -274,10 +288,12 @@ std::size_t FindEndOfCentralDir(std::span<const std::uint8_t> zip_data) {
     if (reader.ReadU32Le() == kEndOfCentralDirSig) {
       return offset;
     }
+
     if (offset == min_offset) {
       break;
     }
   }
+
   throw std::runtime_error("ZIP end-of-central-directory record not found");
 }
 
@@ -289,6 +305,7 @@ std::uint32_t ComputeCrc32(std::span<const std::uint8_t> data) {
   for (const std::uint8_t byte : data) {
     crc = kTable[(crc ^ byte) & kByteMask] ^ (crc >> kBitsPerByte);
   }
+
   return crc ^ kCrc32Init;
 }
 
@@ -313,6 +330,7 @@ std::vector<std::uint8_t> ExtractZipMember(
     if (cd.ReadU32Le() != kCentralDirSig) {
       throw std::runtime_error("Invalid ZIP central directory signature");
     }
+
     cd.Skip(kCdSkipVersionFields);
     const std::uint16_t flags = cd.ReadU16Le();
     const std::uint16_t method = cd.ReadU16Le();
@@ -341,6 +359,7 @@ std::vector<std::uint8_t> ExtractZipMember(
     if (local.ReadU32Le() != kLocalHeaderSig) {
       throw std::runtime_error("Invalid ZIP local file header signature");
     }
+
     local.Skip(kLocalSkipFixedFields);
     const std::uint16_t local_name_len = local.ReadU16Le();
     const std::uint16_t local_extra_len = local.ReadU16Le();
@@ -352,6 +371,7 @@ std::vector<std::uint8_t> ExtractZipMember(
       if (comp_size != uncomp_size) {
         throw std::runtime_error("Stored ZIP member size mismatch");
       }
+
       output.assign(payload.begin(), payload.end());
     } else if (method == kMethodImplode) {
       output = DecompressImplode(payload, uncomp_size, flags);
@@ -364,6 +384,7 @@ std::vector<std::uint8_t> ExtractZipMember(
     if (ComputeCrc32(output) != expected_crc) {
       throw std::runtime_error("ZIP member CRC-32 verification failed");
     }
+
     return output;
   }
 

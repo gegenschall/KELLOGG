@@ -2,36 +2,72 @@
 
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <string_view>
+#include <utility>
 
 #include "platform/application.h"
 
 namespace {
 
+constexpr std::string_view kDataPrefix = "--data=";
+
 void PrintUsage(std::ostream& out) {
-  out << "Usage: kellogg [--help]\n"
-      << "\n"
-      << "Options:\n"
-      << "  -h, --help  Show this help message and exit.\n";
+  out
+    << "Usage: kellogg [--data <dir>] [--help]\n"
+    << "\n"
+    << "Options:\n"
+    << "  --data <dir>  Directory containing original PCKELL.SET floppy file\n"
+    << "                (defaults to ./original if present).\n"
+    << "  -h, --help    Show this help message and exit.\n";
 }
 
 }  // namespace
 
 int main(int argc, char* argv[]) {
   try {
+    kellogg::platform::ApplicationConfig config;
+    bool explicit_data = false;
+
     for (int i = 1; i < argc; ++i) {
       const std::string_view arg(argv[i]);
       if (arg == "-h" || arg == "--help") {
         PrintUsage(std::cout);
         return EXIT_SUCCESS;
       }
+
+      if (arg == "--data") {
+        if (i + 1 >= argc) {
+          std::cerr << "Missing value for --data\n";
+          PrintUsage(std::cerr);
+          return EXIT_FAILURE;
+        }
+
+        config.data_dir = argv[++i];
+        explicit_data = true;
+        continue;
+      }
+
+      if (arg.starts_with(kDataPrefix)) {
+        config.data_dir = arg.substr(kDataPrefix.size());
+        explicit_data = true;
+        continue;
+      }
+
       std::cerr << "Unknown option: " << arg << "\n";
       PrintUsage(std::cerr);
       return EXIT_FAILURE;
     }
 
-    kellogg::platform::Application app;
+    if (!explicit_data) {
+      const std::filesystem::path default_dir("original");
+      if (std::filesystem::is_regular_file(default_dir / "PCKELL.SET")) {
+        config.data_dir = default_dir;
+      }
+    }
+
+    kellogg::platform::Application app(std::move(config));
     app.Run();
     return EXIT_SUCCESS;
   } catch (const std::exception& error) {

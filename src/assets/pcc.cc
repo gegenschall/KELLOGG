@@ -69,6 +69,7 @@ Palette Vga6PaletteToRgb8(const VgaPalette6& palette6) noexcept {
   for (std::size_t i = 0; i < kPaletteSize; ++i) {
     out[i] = Vga6ToRgb8(palette6[i]);
   }
+
   return out;
 }
 
@@ -93,6 +94,7 @@ PccImage DecodePcc(std::span<const std::uint8_t> data) {
   ) {
     throw std::runtime_error("Unsupported PCC/PCX header");
   }
+
   if (xmax < xmin || ymax < ymin) {
     throw std::runtime_error("Invalid PCC image bounds");
   }
@@ -135,16 +137,19 @@ PccImage DecodePcc(std::span<const std::uint8_t> data) {
       if (reader.Position() >= palette_marker_offset) {
         throw std::runtime_error("Truncated PCC RLE pixel stream");
       }
+
       const std::uint8_t byte = reader.ReadU8();
       if ((byte & kPcxRleFlag) == kPcxRleFlag) {
         const std::size_t count = byte & kPcxRleCountMask;
         if (reader.Position() >= palette_marker_offset) {
           throw std::runtime_error("Truncated PCC RLE run value");
         }
+
         const std::uint8_t value = reader.ReadU8();
         if (x + count > bytes_per_line) {
           throw std::runtime_error("PCC RLE run exceeds scanline width");
         }
+
         for (std::size_t i = 0; i < count; ++i) {
           scanline[x++] = value;
         }
@@ -152,6 +157,7 @@ PccImage DecodePcc(std::span<const std::uint8_t> data) {
         scanline[x++] = byte;
       }
     }
+
     const std::size_t row_dst =
       static_cast<std::size_t>(y) * static_cast<std::size_t>(width);
     std::copy_n(
@@ -168,6 +174,7 @@ PccImage DecodePcc(std::span<const std::uint8_t> data) {
     const std::uint8_t b = reader.ReadU8() >> kVga6Shift;
     image.palette6[i] = {r, g, b};
   }
+
   image.palette = Vga6PaletteToRgb8(image.palette6);
   return image;
 }

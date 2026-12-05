@@ -29,6 +29,7 @@ class BinaryReader {
     if (offset > data_.size()) {
       throw std::runtime_error("BinaryReader seek out of bounds");
     }
+
     position_ = offset;
   }
 

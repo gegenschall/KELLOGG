@@ -81,6 +81,7 @@ TileMap DecodeMap(std::span<const std::uint8_t> data) {
     } else if (tile_idx == kRawCollectibleTile2) {
       word = static_cast<std::uint16_t>(flags | kRemappedCollectibleTile2);
     }
+
     map.tiles[i] = word;
   }
 
@@ -179,6 +180,7 @@ AreaData DecodeArea(
       if (rel_offset == kAreaEmptyCell) {
         continue;
       }
+
       if (rel_offset < kAreaGridBytes) {
         throw std::runtime_error("ARE cell pointer overlaps grid table");
       }
@@ -189,6 +191,7 @@ AreaData DecodeArea(
         if (word0 == kAreaListEnd) {
           break;
         }
+
         const std::uint16_t off_x = reader.ReadU16Be();
         const std::uint16_t off_y = reader.ReadU16Be();
         const auto type_id = static_cast<std::uint8_t>(word0 & 0xFFU);
@@ -214,6 +217,7 @@ AreaData DecodeArea(
           ++counted_vitamins;
         }
       }
+
       const std::size_t rel_end = reader.Position() - kAreaGridOffset;
       if (rel_end > max_end) {
         max_end = rel_end;
@@ -224,6 +228,7 @@ AreaData DecodeArea(
   if (kAreaGridOffset + max_end != data.size()) {
     throw std::runtime_error("ARE contains trailing unparsed bytes");
   }
+
   if (
     counted_vitamins != vitamin_count ||
     counted_collectibles != collectible_count

@@ -1,6 +1,8 @@
 #ifndef KELLOGG_ASSETS_SRB_H_
 #define KELLOGG_ASSETS_SRB_H_
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -20,8 +22,25 @@ struct SpriteFrame {
   std::vector<std::uint8_t> pixels;
 };
 
-struct SpriteSheet {
-  std::vector<SpriteFrame> frames;
+// Immutable set of decoded sprite frames with O(1) lookup by sprite ID.
+class SpriteSheet {
+ public:
+  static constexpr std::size_t kIdTableSize = 1024;
+
+  SpriteSheet() = default;
+  explicit SpriteSheet(std::vector<SpriteFrame> frames);
+
+  [[nodiscard]] const std::vector<SpriteFrame>& Frames() const noexcept {
+    return frames_;
+  }
+
+  [[nodiscard]] const SpriteFrame* Find(std::uint16_t sprite_id) const noexcept;
+
+ private:
+  static constexpr std::int16_t kNoFrame = -1;
+
+  std::vector<SpriteFrame> frames_;
+  std::array<std::int16_t, kIdTableSize> id_index_{};
 };
 
 [[nodiscard]] SpriteSheet DecodeSrb(std::span<const std::uint8_t> data);
