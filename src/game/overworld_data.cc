@@ -6,7 +6,7 @@
 #include <optional>
 #include <span>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "audio/audio_catalog.h"
 
 namespace kellogg::game {
@@ -359,6 +359,20 @@ const OverworldNodeSpec& OverworldNode(int level_number) noexcept {
 
 std::span<const OverworldNodeSpec> AllOverworldNodes() noexcept {
   return kNodes;
+}
+
+assets::CharacterId CharacterForLevel(int level_number) noexcept {
+  const int clamped =
+    std::clamp(level_number, 1, static_cast<int>(kOverworldLevelCount));
+  for (int lvl = clamped; lvl >= 1; --lvl) {
+    if (
+      const auto& node = OverworldNode(lvl); node.forced_character.has_value()
+    ) {
+      return *node.forced_character;
+    }
+  }
+
+  return assets::CharacterId::kTony;
 }
 
 }  // namespace kellogg::game

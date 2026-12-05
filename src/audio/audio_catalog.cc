@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <string_view>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 
 namespace kellogg::audio {
 namespace {

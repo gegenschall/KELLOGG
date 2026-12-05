@@ -1,13 +1,20 @@
 #include <SDL3/SDL_main.h>
 
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <iostream>
+#include <span>
 #include <string_view>
 #include <utility>
 
+#include "assets/floppy_archive.h"
+#include "audio/tfmx_synthesizer.h"
+#include "game/game_session.h"
+#include "game/input_state.h"
 #include "platform/application.h"
+#include "platform/audio_output.h"
 
 namespace {
 
@@ -28,16 +35,40 @@ void PrintUsage(std::ostream& out) {
          "Menu.\n"
       << "  -R, -r            Skip the Rauser Advertainment intro logo.\n"
       << "  -T, -t            Skip the hi-res title screen illustration.\n"
-      << "  -S                Disable sound playback.\n"
+      << "  -S                Start with music and SFX muted.\n"
       << "  -h, --help        Show this help message and exit.\n";
+}
+
+kellogg::game::InputState ToGameInput(
+  const kellogg::platform::InputSnapshot& src
+) noexcept {
+  return {
+    .left = src.left,
+    .right = src.right,
+    .up = src.up,
+    .down = src.down,
+    .confirm = src.confirm,
+    .back = src.back,
+    .special = src.special,
+    .left_pressed = src.left_pressed,
+    .right_pressed = src.right_pressed,
+    .up_pressed = src.up_pressed,
+    .down_pressed = src.down_pressed,
+    .confirm_pressed = src.confirm_pressed,
+    .back_pressed = src.back_pressed,
+    .special_pressed = src.special_pressed,
+    .any_key_pressed = src.any_key_pressed,
+    .typed_char = src.typed_char,
+  };
 }
 
 }  // namespace
 
 int main(int argc, char* argv[]) {
   try {
-    kellogg::platform::ApplicationConfig config;
+    std::filesystem::path data_dir;
     bool explicit_data = false;
+    kellogg::game::GameSessionConfig game_cfg;
 
     for (int i = 1; i < argc; ++i) {
       const std::string_view arg(argv[i]);
@@ -53,13 +84,13 @@ int main(int argc, char* argv[]) {
           return EXIT_FAILURE;
         }
 
-        config.data_dir = argv[++i];
+        data_dir = argv[++i];
         explicit_data = true;
         continue;
       }
 
       if (arg.starts_with(kDataPrefix)) {
-        config.data_dir = arg.substr(kDataPrefix.size());
+        data_dir = arg.substr(kDataPrefix.size());
         explicit_data = true;
         continue;
       }
@@ -71,32 +102,32 @@ int main(int argc, char* argv[]) {
           return EXIT_FAILURE;
         }
 
-        config.hiscore_path = argv[++i];
+        game_cfg.hiscore_path = argv[++i];
         continue;
       }
 
       if (arg.starts_with(kHiscorePrefix)) {
-        config.hiscore_path = arg.substr(kHiscorePrefix.size());
+        game_cfg.hiscore_path = arg.substr(kHiscorePrefix.size());
         continue;
       }
 
       if (arg == "-I" || arg == "-i") {
-        config.boot.skip_intro = true;
+        game_cfg.boot.skip_intro = true;
         continue;
       }
 
       if (arg == "-R" || arg == "-r") {
-        config.boot.skip_rauser = true;
+        game_cfg.boot.skip_rauser = true;
         continue;
       }
 
       if (arg == "-T" || arg == "-t") {
-        config.boot.skip_title = true;
+        game_cfg.boot.skip_title = true;
         continue;
       }
 
       if (arg == "-S") {
-        config.boot.disable_sound = true;
+        game_cfg.boot.disable_sound = true;
         continue;
       }
 
@@ -109,13 +140,61 @@ int main(int argc, char* argv[]) {
       for (const char* candidate : {"original", "../original"}) {
         const std::filesystem::path default_dir(candidate);
         if (std::filesystem::is_regular_file(default_dir / "PCKELL.SET")) {
-          config.data_dir = default_dir;
+          data_dir = default_dir;
           break;
         }
       }
     }
 
-    kellogg::platform::Application app(std::move(config));
+    if (data_dir.empty()) {
+      std::cerr << "PCKELL.SET not found; pass --data <dir>\n";
+      return EXIT_FAILURE;
+    }
+
+    const auto archive = kellogg::assets::FloppyArchive::LoadFromFile(
+      kellogg::assets::FloppyArchive::ResolvePath(data_dir)
+    );
+    kellogg::audio::TfmxSynthesizer synthesizer(
+      kellogg::audio::kDefaultSampleRate
+    );
+    kellogg::game::GameSession session(
+      archive,
+      synthesizer,
+      std::move(game_cfg)
+    );
+
+    kellogg::platform::ApplicationConfig app_cfg;
+    kellogg::platform::HostCallbacks callbacks{
+      .tick = [&session](
+                const kellogg::platform::InputSnapshot& input
+              ) { session.Tick(ToGameInput(input)); },
+      .render_frame = [&session]() -> kellogg::platform::FrameView {
+        session.Render();
+        return {
+          .framebuffer = &session.Framebuffer(),
+          .palette = &session.Palette(),
+        };
+      },
+      .should_quit = [&session]() { return session.ShouldQuit(); },
+    };
+
+    // Declaration order guarantees AudioOutput is destroyed before Application
+    // (which calls SDL_Quit()) and before synthesizer/session.
+    kellogg::platform::Application app(
+      std::move(app_cfg),
+      std::move(callbacks)
+    );
+    const kellogg::platform::AudioOutput audio_output(
+      [&synthesizer](std::span<std::int16_t> pcm) {
+        synthesizer.RenderStereoS16(pcm);
+      },
+      synthesizer.SampleRate()
+    );
+    if (!audio_output.IsOpen()) {
+      std::cerr << "Warning: audio output unavailable ("
+                << audio_output.LastError() << ")\n";
+    }
+
     app.Run();
     return EXIT_SUCCESS;
   } catch (const std::exception& error) {

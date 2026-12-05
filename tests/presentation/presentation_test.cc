@@ -6,14 +6,17 @@
 #include <string_view>
 #include <vector>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_loaders.h"
+#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/ico.h"
 #include "assets/level.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
 #include "assets/tile_bank.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
+#include "engine/palette_fader.h"
 #include "presentation/font_renderer.h"
 #include "presentation/hud_renderer.h"
 #include "presentation/large_font_renderer.h"
@@ -54,6 +57,39 @@ TEST_CASE(
   assets::TileBank empty_bank;
   DrawTileMap(sub, map, empty_bank, {.x = 0, .y = 0}, std::nullopt);
   REQUIRE(fb.Pixels()[20U * 32U] == kBackgroundIndex);
+
+  // Synthetic TileBank without FloppyArchive renders above/below water split.
+  assets::TileSet world_tiles;
+  assets::Tile solid_tile{};
+  solid_tile.pixels.fill(
+    0x95U
+  );  // high bit set -> masked above water, kept below
+  world_tiles.tiles.push_back(solid_tile);
+
+  assets::TileBank synthetic_bank;
+  synthetic_bank.SetWorldTiles(world_tiles, assets::TileSet{});
+  REQUIRE(synthetic_bank.HasSlot(0U));
+
+  engine::Framebuffer water_fb(16, 16);
+  engine::Blitter water_blitter(water_fb);
+  assets::TileMap single_map;
+  single_map.width = 1;
+  single_map.height = 1;
+  single_map.tiles = {0U};
+  DrawTileMap(water_blitter, single_map, synthetic_bank, {.x = 0, .y = 0}, 8);
+  REQUIRE(water_fb.Pixels()[0U] == 0x15U);
+  REQUIRE(water_fb.Pixels()[8U * 16U] == 0x95U);
+
+  // GameplayPlayfieldFadeMask sets 0..63 and 128..191 and preserves HUD bands.
+  const engine::PaletteMask mask = GameplayPlayfieldFadeMask();
+  REQUIRE(mask.test(0U));
+  REQUIRE(mask.test(63U));
+  REQUIRE_FALSE(mask.test(64U));
+  REQUIRE_FALSE(mask.test(127U));
+  REQUIRE(mask.test(128U));
+  REQUIRE(mask.test(191U));
+  REQUIRE_FALSE(mask.test(192U));
+  REQUIRE_FALSE(mask.test(255U));
 }
 
 TEST_CASE("Text encoding normalizes UTF-8 and CP437 umlauts consistently") {
@@ -102,7 +138,7 @@ TEST_CASE(
   const auto map = assets::DecodeMap(archive.Require("W1L1.MAP"));
   const auto area =
     assets::DecodeArea(archive.Require("W1L1.ARE"), map.width, map.height);
-  auto bank = assets::TileBank::LoadForLevel(
+  auto bank = assets::LoadTileBankForLevel(
     archive,
     assets::WorldId::kWorld1,
     assets::CharacterId::kTony
@@ -113,7 +149,8 @@ TEST_CASE(
   REQUIRE_FALSE(bank.HasSlot(assets::TileBank::kSnakeBaseSlot));
 
   // Verify mid-level character collectible reload keeps world tiles intact.
-  bank.LoadCharacterCollectibles(
+  assets::LoadTileBankCharacterCollectibles(
+    bank,
     archive,
     assets::WorldId::kWorld1,
     assets::CharacterId::kSmacks

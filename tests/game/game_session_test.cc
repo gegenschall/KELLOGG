@@ -5,13 +5,14 @@
 #include <filesystem>
 #include <string_view>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
 #include "game/hiscore_table.h"
 #include "game/input_state.h"
 #include "game/overworld_data.h"
+#include "game/run_state.h"
 #include "game/screen_navigator.h"
 #include "support/original_data.h"
 
@@ -204,6 +205,31 @@ TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
   REQUIRE(OverworldNode(8).forced_character == assets::CharacterId::kCoco);
   REQUIRE(OverworldNode(15).forced_character == assets::CharacterId::kToucan);
   REQUIRE(OverworldNode(21).code == "W3L7");
+
+  // CharacterForLevel derives character from data, not navigation history.
+  REQUIRE(CharacterForLevel(1) == assets::CharacterId::kTony);
+  REQUIRE(CharacterForLevel(6) == assets::CharacterId::kTony);
+  REQUIRE(CharacterForLevel(7) == assets::CharacterId::kSmacks);
+  REQUIRE(CharacterForLevel(8) == assets::CharacterId::kCoco);
+  REQUIRE(CharacterForLevel(13) == assets::CharacterId::kCoco);
+  REQUIRE(CharacterForLevel(15) == assets::CharacterId::kToucan);
+  REQUIRE(CharacterForLevel(21) == assets::CharacterId::kToucan);
+
+  RunState run;
+  run.level = 12;
+  run.character = assets::CharacterId::kCoco;
+  run.starting_lives = kCheatStartingLives;
+  run.lives = 1;
+  run.score = 9999U;
+  run.flakes = 42U;
+  run.cheats = true;
+  run.ResetForNewGame();
+  REQUIRE(run.level == 1);
+  REQUIRE(run.character == assets::CharacterId::kTony);
+  REQUIRE(run.lives == kCheatStartingLives);
+  REQUIRE(run.score == 0U);
+  REQUIRE(run.flakes == 0U);
+  REQUIRE(run.cheats);
 }
 
 TEST_CASE(
@@ -216,6 +242,10 @@ TEST_CASE(
   GameSession session(archive, synth);
 
   REQUIRE(session.Screen() == GameScreen::kIntroRauser);
+  // Tick does not resize/render the framebuffer until Render() is invoked.
+  REQUIRE(session.Framebuffer().Width() == 320);
+  REQUIRE(session.Framebuffer().Height() == 200);
+  session.Render();
   REQUIRE(session.Framebuffer().Width() == 640);
   REQUIRE(session.Framebuffer().Height() == 480);
 
@@ -223,6 +253,7 @@ TEST_CASE(
   session.Tick(PressConfirm());
   session.Tick(PressConfirm());
   REQUIRE(session.Screen() == GameScreen::kIntroFactor5);
+  session.Render();
   REQUIRE(session.Framebuffer().Width() == 320);
   REQUIRE(session.Framebuffer().Height() == 200);
 
@@ -233,12 +264,14 @@ TEST_CASE(
   session.Tick(PressConfirm());
   session.Tick(PressConfirm());
   REQUIRE(session.Screen() == GameScreen::kIntroTitle);
+  session.Render();
   REQUIRE(session.Framebuffer().Width() == 360);
   REQUIRE(session.Framebuffer().Height() == assets::kTitleScreenHeight);
 
   session.Tick(PressConfirm());
   session.Tick(PressConfirm());
   REQUIRE(session.Screen() == GameScreen::kIntroNotice);
+  session.Render();
   REQUIRE(session.Framebuffer().Width() == 320);
   REQUIRE(session.Framebuffer().Height() == 200);
 
@@ -335,14 +368,11 @@ TEST_CASE(
     AdvanceTicks(session, 40);
     REQUIRE(session.Screen() == GameScreen::kManual);
 
-    // Advance from page 1 -> page 2 -> confirm starts tutorial W1L0.
+    // Advance from page 1 -> page 2 -> confirm exits back to Main Menu.
     session.Tick(PressRight());
     REQUIRE(session.Screen() == GameScreen::kManual);
     session.Tick(PressConfirm());
-    REQUIRE(AdvanceUntil(session, GameScreen::kLevelPreview, 100));
-
-    session.Tick(PressBack());
-    REQUIRE(AdvanceUntil(session, GameScreen::kMainMenu, 100));
+    REQUIRE(session.Screen() == GameScreen::kMainMenu);
     REQUIRE(session.SelectedMenuItem() == 3);
   }
 
@@ -377,20 +407,25 @@ TEST_CASE(
     REQUIRE(session.Screen() == GameScreen::kMainMenu);
     REQUIRE(session.SelectedMenuItem() == 3);
 
-    // START (index 3) -> Overworld -> Level 2 -> Preview -> Back -> QUIT.
+    // START (index 3) -> Overworld -> Level 8 -> 7 -> 6 verifies character
+    // derivation (Tony -> Coco -> Smacks -> Tony), then Back -> QUIT.
     session.Tick(PressConfirm());
     REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
     REQUIRE(session.CurrentOverworldLevel() == 1);
-    session.Tick(PressRight());
-    REQUIRE(session.CurrentOverworldLevel() == 2);
-    session.Tick(PressConfirm());
-    REQUIRE(AdvanceUntil(session, GameScreen::kLevelPreview, 100));
-    REQUIRE(
-      synth.CurrentSubsong() ==
-      audio::MusicSpec(audio::MusicTrack::kNatur1).subsong
-    );
-    session.Tick(PressBack());
-    REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
+    REQUIRE(session.Run().character == assets::CharacterId::kTony);
+    for (int step = 0; step < 7; ++step) {
+      session.Tick(PressRight());
+    }
+
+    REQUIRE(session.CurrentOverworldLevel() == 8);
+    REQUIRE(session.Run().character == assets::CharacterId::kCoco);
+    session.Tick(PressLeft());
+    REQUIRE(session.CurrentOverworldLevel() == 7);
+    REQUIRE(session.Run().character == assets::CharacterId::kSmacks);
+    session.Tick(PressLeft());
+    REQUIRE(session.CurrentOverworldLevel() == 6);
+    REQUIRE(session.Run().character == assets::CharacterId::kTony);
+    session.Render();
     session.Tick(PressBack());
     REQUIRE(AdvanceUntil(session, GameScreen::kMainMenu, 100));
     REQUIRE(session.SelectedMenuItem() == 3);

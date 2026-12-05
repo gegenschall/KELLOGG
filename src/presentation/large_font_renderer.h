@@ -3,7 +3,7 @@
 
 #include <string_view>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "assets/pcc.h"
 #include "engine/blitter.h"
 #include "presentation/font_renderer.h"

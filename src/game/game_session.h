@@ -11,6 +11,7 @@
 #include "game/game_strings.h"
 #include "game/hiscore_table.h"
 #include "game/input_state.h"
+#include "game/run_state.h"
 
 namespace kellogg::game {
 
@@ -26,7 +27,6 @@ enum class GameScreen : std::uint8_t {
   kOptions,
   kSoundTest,
   kOverworld,
-  kLevelPreview,
 };
 
 struct BootOptions {
@@ -43,8 +43,7 @@ struct GameSessionConfig {
 };
 
 // SDL-free 70 Hz game state machine covering the intro sequence, Main Menu,
-// High Scores, Manual, Options, hidden Sound Test, Overworld Map (KARTE),
-// and level preview.
+// High Scores, Manual, Options, hidden Sound Test, and Overworld Map (KARTE).
 class GameSession {
  public:
   GameSession(
@@ -59,7 +58,11 @@ class GameSession {
   GameSession(GameSession&&) = delete;
   GameSession& operator=(GameSession&&) = delete;
 
+  // Advances simulation state by one 70 Hz tick without rendering.
   void Tick(const InputState& input);
+
+  // Renders the active screen into Framebuffer(). Call once per present.
+  void Render();
 
   [[nodiscard]] const engine::Framebuffer& Framebuffer() const noexcept;
   [[nodiscard]] const engine::RgbaPalette& Palette() const noexcept;
@@ -67,6 +70,7 @@ class GameSession {
 
   [[nodiscard]] GameScreen Screen() const noexcept;
   [[nodiscard]] int SelectedMenuItem() const noexcept;
+  [[nodiscard]] const RunState& Run() const noexcept;
   [[nodiscard]] int CurrentOverworldLevel() const noexcept;
   [[nodiscard]] bool CheatModeEnabled() const noexcept;
   [[nodiscard]] int StartingLives() const noexcept;

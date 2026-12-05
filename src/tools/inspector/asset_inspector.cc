@@ -23,10 +23,12 @@
 #include <utility>
 #include <vector>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_loaders.h"
+#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "assets/level_loader.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
 #include "assets/tfmx.h"
@@ -106,7 +108,6 @@ constexpr int kMaxHalfHearts = 12;
 constexpr int kMaxLives = 9;
 constexpr int kMaxTimer = 599;
 constexpr std::size_t kExtensionLength = 4U;
-constexpr std::size_t kMinLevelStemLength = 2U;
 constexpr std::size_t kSearchBufSize = 64;
 constexpr std::size_t kTextBufSize = 64;
 constexpr std::size_t kPcmWindowDefault = 2048;
@@ -349,15 +350,10 @@ bool ContainsCaseInsensitive(
   return false;
 }
 
-int WorldFromLevelStem(std::string_view stem) noexcept {
-  if (stem.size() >= kMinLevelStemLength && stem[0] == 'W') {
-    const int world = stem[1] - '0';
-    if (world >= kMinWorld && world <= kMaxWorld) {
-      return world;
-    }
-  }
-
-  return kMinWorld;
+int WorldIndexFromStem(std::string_view stem) noexcept {
+  return static_cast<int>(
+    assets::TryWorldFromStem(stem).value_or(assets::WorldId::kWorld1)
+  );
 }
 
 struct PreviewTexture {
@@ -726,7 +722,7 @@ struct AssetInspector::State {
       const int idx = find_in(level_stems, stem);
       if (idx >= 0) {
         level_index = idx;
-        level_world = WorldFromLevelStem(stem);
+        level_world = WorldIndexFromStem(stem);
         level_data_dirty = true;
         level_render_dirty = true;
         requested_tab = InspectorTab::kLevel;
@@ -858,7 +854,7 @@ struct AssetInspector::State {
     std::vector<assets::Tile> tiles;
     std::vector<bool> present;
     if (ico_combined_bank) {
-      const auto bank = assets::TileBank::LoadForLevel(
+      const auto bank = assets::LoadTileBankForLevel(
         *archive,
         world,
         character,
@@ -940,23 +936,14 @@ struct AssetInspector::State {
 
     const std::string& stem =
       level_stems[static_cast<std::size_t>(level_index)];
-    level_map = assets::DecodeMap(archive->Require(stem + ".MAP"));
-    level_area = assets::DecodeArea(
-      archive->Require(stem + ".ARE"),
-      level_map.width,
-      level_map.height
-    );
     const auto world = static_cast<assets::WorldId>(level_world);
     const auto character = static_cast<assets::CharacterId>(level_char);
-    level_bank = assets::TileBank::LoadForLevel(
-      *archive,
-      world,
-      character,
-      stem == "W2L7"
-    );
-    level_pal = presentation::ToRgbaPalette(
-      assets::LoadWorldGameplayPalette(*archive, world, character)
-    );
+    assets::LevelAssets loaded =
+      assets::LoadLevel(*archive, stem, character, world);
+    level_map = std::move(loaded.map);
+    level_area = std::move(loaded.area);
+    level_bank = std::move(loaded.tiles);
+    level_pal = presentation::ToRgbaPalette(loaded.palette);
 
     const int max_cam_x =
       std::max(0, static_cast<int>(level_map.width) * kTilePx - level_view_w);
@@ -1521,7 +1508,7 @@ struct AssetInspector::State {
         ) {
           level_index = i;
           level_world =
-            WorldFromLevelStem(level_stems[static_cast<std::size_t>(i)]);
+            WorldIndexFromStem(level_stems[static_cast<std::size_t>(i)]);
           level_data_dirty = true;
         }
       }

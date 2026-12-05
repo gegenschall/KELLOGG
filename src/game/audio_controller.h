@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <optional>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/tfmx.h"
 #include "audio/audio_catalog.h"

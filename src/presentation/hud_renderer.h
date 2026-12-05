@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "assets/srb.h"
 #include "engine/blitter.h"
 #include "presentation/screen_layout.h"

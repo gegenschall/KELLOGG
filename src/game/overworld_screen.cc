@@ -4,13 +4,14 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "game/audio_controller.h"
 #include "game/input_state.h"
 #include "game/overworld_data.h"
+#include "game/run_state.h"
 #include "game/screen_helpers.h"
 #include "presentation/palette.h"
 #include "presentation/surface_views.h"
@@ -28,45 +29,38 @@ constexpr std::uint32_t kCharBlinkMask =
 OverworldScreen::OverworldScreen(
   const assets::OverworldAssets& assets,
   AudioController& audio,
-  engine::Framebuffer& framebuffer
+  RunState& run_state
 ) noexcept
     : assets_(assets),
       audio_(audio),
-      framebuffer_(framebuffer),
+      run_state_(run_state),
       palette_(presentation::ToRgbaPalette(assets.background.palette)) {}
-
-void OverworldScreen::ResetToStart() noexcept {
-  level_ = 1;
-  active_character_ = assets::CharacterId::kTony;
-}
 
 engine::RgbaPalette OverworldScreen::Enter(bool animate_walk) {
   tick_ = 0;
-  EnsureFramebufferSize(
-    framebuffer_,
-    engine::kLogicalWidth,
-    engine::kLogicalHeight
-  );
   audio_.PlayTrack(audio::MusicTrack::kOverworld, true);
 
-  const auto& node = OverworldNode(level_);
-  if (node.forced_character.has_value()) {
-    active_character_ = *node.forced_character;
-  }
+  run_state_.character = CharacterForLevel(run_state_.level);
+  const auto& node = OverworldNode(run_state_.level);
 
   walking_ = animate_walk && !node.trail_stones.empty();
   walk_step_ = 0;
   walk_timer_ = 0;
 
-  Render();
   return palette_;
 }
 
-void OverworldScreen::Render() {
-  engine::Blitter blitter(framebuffer_);
+void OverworldScreen::Render(engine::Framebuffer& framebuffer) const {
+  EnsureFramebufferSize(
+    framebuffer,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  engine::Blitter blitter(framebuffer);
   blitter.BlitOpaque(presentation::AsSurface(assets_.background), 0, 0);
 
-  if (level_ >= kWorld2UnlockLevel) {
+  const int level = run_state_.level;
+  if (level >= kWorld2UnlockLevel) {
     blitter.BlitOpaque(
       presentation::AsSurface(assets_.world2_overlay),
       kWorld2OverlayX,
@@ -74,7 +68,7 @@ void OverworldScreen::Render() {
     );
   }
 
-  if (level_ >= kWorld3UnlockLevel) {
+  if (level >= kWorld3UnlockLevel) {
     blitter.BlitOpaque(
       presentation::AsSurface(assets_.world3_overlay),
       kWorld3OverlayX,
@@ -83,7 +77,7 @@ void OverworldScreen::Render() {
   }
 
   const auto all_nodes = AllOverworldNodes();
-  for (int lvl = 1; lvl < level_; ++lvl) {
+  for (int lvl = 1; lvl < level; ++lvl) {
     const auto& node = all_nodes[static_cast<std::size_t>(lvl - 1)];
     for (const MapPoint& stone : node.trail_stones) {
       blitter.BlitTransparent(
@@ -102,7 +96,7 @@ void OverworldScreen::Render() {
     );
   }
 
-  const auto& current = OverworldNode(level_);
+  const auto& current = OverworldNode(level);
   const std::size_t visible_stones =
     walking_ ? std::min(
                  static_cast<std::size_t>(walk_step_ + 1),
@@ -129,7 +123,7 @@ void OverworldScreen::Render() {
     );
 
     if ((tick_ & kCharBlinkMask) == 0) {
-      const auto char_idx = static_cast<std::size_t>(active_character_);
+      const auto char_idx = static_cast<std::size_t>(run_state_.character);
       blitter.BlitTransparent(
         presentation::AsSurface(assets_.character_icons[char_idx]),
         current.char_icon_pos.x,
@@ -140,29 +134,23 @@ void OverworldScreen::Render() {
   }
 }
 
-OverworldAction OverworldScreen::Tick(
-  const InputState& input,
-  bool cheat_mode
-) {
+OverworldAction OverworldScreen::Tick(const InputState& input) {
   if (input.back_pressed) {
     return OverworldAction::kReturnToMenu;
   }
 
-  if (input.confirm_pressed) {
-    return OverworldAction::kEnterLevel;
-  }
-
-  if (cheat_mode) {
+  if (run_state_.cheats) {
     if (
-      input.right_pressed && level_ < static_cast<int>(kOverworldLevelCount)
+      input.right_pressed &&
+      run_state_.level < static_cast<int>(kOverworldLevelCount)
     ) {
-      ++level_;
+      ++run_state_.level;
       Enter(true);
       return OverworldAction::kNone;
     }
 
-    if (input.left_pressed && level_ > 1) {
-      --level_;
+    if (input.left_pressed && run_state_.level > 1) {
+      --run_state_.level;
       Enter(false);
       return OverworldAction::kNone;
     }
@@ -174,7 +162,7 @@ OverworldAction OverworldScreen::Tick(
     if (walk_timer_ >= kOverworldStepFrames) {
       walk_timer_ = 0;
       ++walk_step_;
-      const auto& current = OverworldNode(level_);
+      const auto& current = OverworldNode(run_state_.level);
       if (static_cast<std::size_t>(walk_step_) >= current.trail_stones.size()) {
         walking_ = false;
         tick_ = 0;
@@ -182,7 +170,6 @@ OverworldAction OverworldScreen::Tick(
     }
   }
 
-  Render();
   return OverworldAction::kNone;
 }
 

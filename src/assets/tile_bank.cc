@@ -1,66 +1,52 @@
 #include "assets/tile_bank.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 
-#include "assets/asset_catalog.h"
-#include "assets/floppy_archive.h"
 #include "assets/ico.h"
 
 namespace kellogg::assets {
 
-TileBank TileBank::LoadForLevel(
-  const FloppyArchive& archive,
-  WorldId world,
-  CharacterId character,
-  bool include_snake
+void TileBank::Clear() noexcept {
+  std::fill(present_.begin(), present_.end(), std::uint8_t{0});
+}
+
+void TileBank::SetWorldTiles(
+  const TileSet& world_tiles,
+  const TileSet& animated_tiles
 ) {
-  TileBank bank;
-  bank.LoadWorld(archive, world);
-  bank.LoadCharacterCollectibles(archive, world, character);
-  if (include_snake) {
-    bank.LoadBossSnake(archive);
+  Clear();
+  CopyRange(world_tiles, kWorldBaseSlot, kWorldSlotCount);
+  CopyRange(animated_tiles, kAnimatedBaseSlot, kAnimatedSlotCount);
+}
+
+void TileBank::SetCharacterCollectibles(const TileSet& cereal_tiles) {
+  SetRange(cereal_tiles, kCerealBaseSlot, kCerealSlotCount);
+}
+
+void TileBank::SetBossSnake(const TileSet& snake_tiles) {
+  SetRange(snake_tiles, kSnakeBaseSlot, kSnakeSlotCount);
+}
+
+void TileBank::SetRange(
+  const TileSet& tileset,
+  std::size_t base_slot,
+  std::size_t capacity
+) {
+  ClearRange(base_slot, capacity);
+  CopyRange(tileset, base_slot, capacity);
+}
+
+void TileBank::EnsureAllocated() {
+  if (tiles_.size() < kSlotCount) {
+    tiles_.resize(kSlotCount);
   }
 
-  return bank;
-}
-
-void TileBank::LoadWorld(const FloppyArchive& archive, WorldId world) {
-  present_.fill(false);
-  const auto& spec = WorldSpec(world);
-  CopyRange(
-    DecodeIco(archive.Require(spec.tileset_file)),
-    kWorldBaseSlot,
-    kWorldSlotCount
-  );
-  CopyRange(
-    DecodeIco(archive.Require(spec.animated_tileset_file)),
-    kAnimatedBaseSlot,
-    kAnimatedSlotCount
-  );
-}
-
-void TileBank::LoadCharacterCollectibles(
-  const FloppyArchive& archive,
-  WorldId world,
-  CharacterId character
-) {
-  ClearRange(kCerealBaseSlot, kCerealSlotCount);
-  const auto file = CharacterCerealTilesetFile(character, world);
-  CopyRange(
-    DecodeIco(archive.Require(file)),
-    kCerealBaseSlot,
-    kCerealSlotCount
-  );
-}
-
-void TileBank::LoadBossSnake(const FloppyArchive& archive) {
-  ClearRange(kSnakeBaseSlot, kSnakeSlotCount);
-  CopyRange(
-    DecodeIco(archive.Require("W2SNAKE.ICO")),
-    kSnakeBaseSlot,
-    kSnakeSlotCount
-  );
+  if (present_.size() < kSlotCount) {
+    present_.resize(kSlotCount, std::uint8_t{0});
+  }
 }
 
 void TileBank::CopyRange(
@@ -75,21 +61,26 @@ void TileBank::CopyRange(
     throw std::runtime_error("ICO tileset exceeds tile bank range capacity");
   }
 
+  if (tileset.tiles.empty()) {
+    return;
+  }
+
+  EnsureAllocated();
   for (std::size_t i = 0; i < tileset.tiles.size(); ++i) {
     const std::size_t slot = base_slot + i;
     tiles_[slot] = tileset.tiles[i];
-    present_[slot] = true;
+    present_[slot] = 1U;
   }
 }
 
 void TileBank::ClearRange(std::size_t base_slot, std::size_t count) noexcept {
   for (std::size_t i = 0; i < count; ++i) {
     const std::size_t slot = base_slot + i;
-    if (slot >= kSlotCount) {
+    if (slot >= present_.size()) {
       break;
     }
 
-    present_[slot] = false;
+    present_[slot] = 0U;
   }
 }
 

@@ -46,7 +46,12 @@ void ScreenNavigator::TransitionTo(
 
   if (spec_.fade_out_frames > 0) {
     fader_.SetImmediate(current_palette);
-    fader_.StartFadeOut(spec_.fade_out_frames, spec_.fade_all);
+    if (spec_.fade_mask.has_value()) {
+      fader_.StartFadeOut(spec_.fade_out_frames, *spec_.fade_mask);
+    } else {
+      fader_.StartFadeOut(spec_.fade_out_frames);
+    }
+
     stage_ = Stage::kFadingOut;
     return;
   }

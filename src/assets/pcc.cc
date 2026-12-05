@@ -53,6 +53,22 @@ constexpr int kWaterBlueBias = 40;
 constexpr int kWaterBlueMul = 2;
 constexpr int kWaterBlueDiv = 3;
 
+VgaPalette6 ReadPccPalette6At(
+  BinaryReader& reader,
+  std::size_t palette_marker_offset
+) {
+  reader.Seek(palette_marker_offset + 1U);
+  VgaPalette6 palette6{};
+  for (std::size_t i = 0; i < kPaletteSize; ++i) {
+    const std::uint8_t r = reader.ReadU8() >> kVga6Shift;
+    const std::uint8_t g = reader.ReadU8() >> kVga6Shift;
+    const std::uint8_t b = reader.ReadU8() >> kVga6Shift;
+    palette6[i] = {r, g, b};
+  }
+
+  return palette6;
+}
+
 }  // namespace
 
 RgbColor Vga6ToRgb8(VgaColor6 color) noexcept {
@@ -178,16 +194,35 @@ PccImage DecodePcc(std::span<const std::uint8_t> data) {
     );
   }
 
-  reader.Seek(palette_marker_offset + 1U);
-  for (std::size_t i = 0; i < kPaletteSize; ++i) {
-    const std::uint8_t r = reader.ReadU8() >> kVga6Shift;
-    const std::uint8_t g = reader.ReadU8() >> kVga6Shift;
-    const std::uint8_t b = reader.ReadU8() >> kVga6Shift;
-    image.palette6[i] = {r, g, b};
-  }
-
+  image.palette6 = ReadPccPalette6At(reader, palette_marker_offset);
   image.palette = Vga6PaletteToRgb8(image.palette6);
   return image;
+}
+
+VgaPalette6 DecodePccPalette6(std::span<const std::uint8_t> data) {
+  if (data.size() < kPcxHeaderSize + kPcxPaletteBlockSize) {
+    throw std::runtime_error("PCC data too small for PCX v5 header + palette");
+  }
+
+  BinaryReader reader(data);
+  const std::uint8_t manufacturer = reader.ReadU8();
+  const std::uint8_t version = reader.ReadU8();
+  const std::uint8_t encoding = reader.ReadU8();
+  const std::uint8_t bpp = reader.ReadU8();
+
+  if (
+    manufacturer != kPcxManufacturer || version != kPcxVersion5 ||
+    encoding != kPcxRleEncoding || bpp != kPcxBitsPerPixel
+  ) {
+    throw std::runtime_error("Unsupported PCC/PCX header");
+  }
+
+  const std::size_t palette_marker_offset = data.size() - kPcxPaletteBlockSize;
+  if (data[palette_marker_offset] != kPcxPaletteMarker) {
+    throw std::runtime_error("Missing 0x0C VGA palette marker in PCC");
+  }
+
+  return ReadPccPalette6At(reader, palette_marker_offset);
 }
 
 VgaPalette6 BuildGameplayPalette6(
@@ -251,6 +286,22 @@ VgaPalette6 BuildGameplayPalette6(
 
 Palette BuildGameplayPalette(const GameplayPaletteSources& sources) noexcept {
   return Vga6PaletteToRgb8(BuildGameplayPalette6(sources));
+}
+
+VgaPalette6 ReadPccPalette6At(
+  BinaryReader& reader,
+  std::size_t palette_marker_offset
+) {
+  reader.Seek(palette_marker_offset + 1U);
+  VgaPalette6 palette6{};
+  for (std::size_t i = 0; i < kPaletteSize; ++i) {
+    const std::uint8_t r = reader.ReadU8() >> kVga6Shift;
+    const std::uint8_t g = reader.ReadU8() >> kVga6Shift;
+    const std::uint8_t b = reader.ReadU8() >> kVga6Shift;
+    palette6[i] = {r, g, b};
+  }
+
+  return palette6;
 }
 
 }  // namespace kellogg::assets

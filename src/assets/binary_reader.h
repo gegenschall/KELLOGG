@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -27,7 +28,13 @@ class BinaryReader {
 
   void Seek(std::size_t offset) {
     if (offset > data_.size()) {
-      throw std::runtime_error("BinaryReader seek out of bounds");
+      throw std::runtime_error(
+        std::format(
+          "BinaryReader seek out of bounds (offset {}, size {})",
+          offset,
+          data_.size()
+        )
+      );
     }
 
     position_ = offset;
@@ -99,7 +106,15 @@ class BinaryReader {
  private:
   void EnsureAvailable(std::size_t count) const {
     if (count > Remaining()) {
-      throw std::runtime_error("Unexpected end of binary data");
+      throw std::runtime_error(
+        std::format(
+          "Unexpected end of binary data at offset {} (needed {}, remaining "
+          "{})",
+          position_,
+          count,
+          Remaining()
+        )
+      );
     }
   }
 

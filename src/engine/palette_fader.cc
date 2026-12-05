@@ -8,10 +8,6 @@
 namespace kellogg::engine {
 namespace {
 
-constexpr std::size_t kPlayfieldBandEnd = 64;
-constexpr std::size_t kUnderwaterBandStart = 128;
-constexpr std::size_t kUnderwaterBandEnd = 192;
-
 std::uint8_t
 LerpChannel(std::uint8_t from, std::uint8_t to, int step, int total) noexcept {
   const int start = static_cast<int>(from);
@@ -44,13 +40,19 @@ void PaletteFader::StartFadeTo(
   remaining_frames_ = duration_frames;
 }
 
-void PaletteFader::StartFadeOut(int duration_frames, bool fade_all) noexcept {
+void PaletteFader::StartFadeOut(int duration_frames) noexcept {
+  PaletteMask all;
+  all.set();
+  StartFadeOut(duration_frames, all);
+}
+
+void PaletteFader::StartFadeOut(
+  int duration_frames,
+  const PaletteMask& fade_mask
+) noexcept {
   RgbaPalette target = current_;
   for (std::size_t i = 0; i < kIndexedPaletteSize; ++i) {
-    const bool in_playfield =
-      (i < kPlayfieldBandEnd) ||
-      (i >= kUnderwaterBandStart && i < kUnderwaterBandEnd);
-    if (fade_all || in_playfield) {
+    if (fade_mask.test(i)) {
       target[i] = {0, 0, 0, kOpaqueAlpha};
     }
   }

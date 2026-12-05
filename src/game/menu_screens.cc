@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -15,6 +15,7 @@
 #include "game/game_strings.h"
 #include "game/hiscore_table.h"
 #include "game/input_state.h"
+#include "game/run_state.h"
 #include "game/screen_helpers.h"
 #include "presentation/large_font_renderer.h"
 #include "presentation/palette.h"
@@ -73,7 +74,7 @@ MenuScreens::MenuScreens(
   const GameStrings& strings,
   const HiscoreTable& hiscores,
   AudioController& audio,
-  engine::Framebuffer& framebuffer
+  RunState& run_state
 ) noexcept
     : menu_assets_(menu_assets),
       small_font_(small_font),
@@ -81,7 +82,7 @@ MenuScreens::MenuScreens(
       strings_(strings),
       hiscores_(hiscores),
       audio_(audio),
-      framebuffer_(framebuffer),
+      run_state_(run_state),
       palette_(presentation::ToRgbaPalette(menu_assets.background.palette)),
       selected_menu_(kMenuIdxStart) {}
 
@@ -92,65 +93,62 @@ engine::RgbaPalette MenuScreens::EnterMainMenu(bool reset_cursor) {
   }
 
   blink_tick_ = kBlinkHiddenFrames;
-  EnsureFramebufferSize(
-    framebuffer_,
-    engine::kLogicalWidth,
-    engine::kLogicalHeight
-  );
   audio_.PlayTrack(audio::MusicTrack::kTitleMenu, true);
-  RenderMainMenu();
   return palette_;
 }
 
 void MenuScreens::EnterHighScores() {
   screen_ = GameScreen::kHighScores;
-  EnsureFramebufferSize(
-    framebuffer_,
-    engine::kLogicalWidth,
-    engine::kLogicalHeight
-  );
-  RenderHighScores();
 }
 
 void MenuScreens::EnterManual() {
   screen_ = GameScreen::kManual;
   manual_page_ = 0;
-  EnsureFramebufferSize(
-    framebuffer_,
-    engine::kLogicalWidth,
-    engine::kLogicalHeight
-  );
-  RenderManual();
 }
 
 void MenuScreens::EnterOptions() {
   screen_ = GameScreen::kOptions;
   selected_option_ = kOptionsDefaultCursor;
   blink_tick_ = kBlinkHiddenFrames;
-  EnsureFramebufferSize(
-    framebuffer_,
-    engine::kLogicalWidth,
-    engine::kLogicalHeight
-  );
-  RenderOptions();
 }
 
 void MenuScreens::EnterSoundTest() {
   screen_ = GameScreen::kSoundTest;
   sound_test_cursor_ = kSoundTestDefaultCursor;
   blink_tick_ = kBlinkHiddenFrames;
+  audio_.EnsureBankLoaded(assets::AudioBankId::kOngame2);
+  audio_.StopMusic();
+}
+
+void MenuScreens::Render(engine::Framebuffer& framebuffer) const {
   EnsureFramebufferSize(
-    framebuffer_,
+    framebuffer,
     engine::kLogicalWidth,
     engine::kLogicalHeight
   );
-  audio_.EnsureBankLoaded(assets::AudioBankId::kOngame2);
-  audio_.StopMusic();
-  RenderSoundTest();
+  switch (screen_) {
+    case GameScreen::kMainMenu:
+      RenderMainMenu(framebuffer);
+      break;
+    case GameScreen::kHighScores:
+      RenderHighScores(framebuffer);
+      break;
+    case GameScreen::kManual:
+      RenderManual(framebuffer);
+      break;
+    case GameScreen::kOptions:
+      RenderOptions(framebuffer);
+      break;
+    case GameScreen::kSoundTest:
+      RenderSoundTest(framebuffer);
+      break;
+    default:
+      break;
+  }
 }
 
-void MenuScreens::RenderMainMenu() {
-  engine::Blitter blitter(framebuffer_);
+void MenuScreens::RenderMainMenu(engine::Framebuffer& framebuffer) const {
+  engine::Blitter blitter(framebuffer);
   DrawMenuBackdrop(blitter, menu_assets_, true);
   DrawBlinkingMenu(
     blitter,
@@ -168,8 +166,8 @@ void MenuScreens::RenderMainMenu() {
   DrawRollingCredits(blitter, small_font_, strings_, credit_tick_);
 }
 
-void MenuScreens::RenderHighScores() {
-  engine::Blitter blitter(framebuffer_);
+void MenuScreens::RenderHighScores(engine::Framebuffer& framebuffer) const {
+  engine::Blitter blitter(framebuffer);
   DrawMenuBackdrop(blitter, menu_assets_, false);
 
   small_font_
@@ -197,14 +195,14 @@ void MenuScreens::RenderHighScores() {
   DrawRollingCredits(blitter, small_font_, strings_, credit_tick_);
 }
 
-void MenuScreens::RenderManual() {
-  engine::Blitter blitter(framebuffer_);
+void MenuScreens::RenderManual(engine::Framebuffer& framebuffer) const {
+  engine::Blitter blitter(framebuffer);
   DrawMenuBackdrop(blitter, menu_assets_, false);
   DrawCompactLines(blitter, small_font_, strings_.manual_pages[manual_page_]);
 }
 
-void MenuScreens::RenderOptions() {
-  engine::Blitter blitter(framebuffer_);
+void MenuScreens::RenderOptions(engine::Framebuffer& framebuffer) const {
+  engine::Blitter blitter(framebuffer);
   DrawMenuBackdrop(blitter, menu_assets_, true);
 
   const std::array<std::string_view, kOptionsItemCount> labels = {
@@ -224,8 +222,8 @@ void MenuScreens::RenderOptions() {
   DrawRollingCredits(blitter, small_font_, strings_, credit_tick_);
 }
 
-void MenuScreens::RenderSoundTest() {
-  engine::Blitter blitter(framebuffer_);
+void MenuScreens::RenderSoundTest(engine::Framebuffer& framebuffer) const {
+  engine::Blitter blitter(framebuffer);
   DrawMenuBackdrop(blitter, menu_assets_, true);
 
   const std::string_view track_label =
@@ -265,12 +263,13 @@ void MenuScreens::HandleCheatChar(char ch) {
     EnterSoundTest();
   } else if (cheat_buffer_.ends_with(kCheatMode)) {
     cheat_buffer_.clear();
-    cheat_mode_ = true;
+    run_state_.cheats = true;
     banner_text_ = strings_.cheat_enabled_banner;
     banner_ticks_remaining_ = kBannerFrames;
   } else if (cheat_buffer_.ends_with(kCheatExtraLives)) {
     cheat_buffer_.clear();
-    starting_lives_ = kCheatStartingLives;
+    run_state_.starting_lives = kCheatStartingLives;
+    run_state_.lives = kCheatStartingLives;
     banner_text_ = strings_.extra_lives_banner;
     banner_ticks_remaining_ = kBannerFrames;
   }
@@ -327,7 +326,6 @@ MenuAction MenuScreens::TickMainMenu(const InputState& input) {
     }
   }
 
-  RenderMainMenu();
   return MenuAction::kNone;
 }
 
@@ -341,7 +339,6 @@ MenuAction MenuScreens::TickHighScores(const InputState& input) {
     return MenuAction::kNone;
   }
 
-  RenderHighScores();
   return MenuAction::kNone;
 }
 
@@ -354,7 +351,6 @@ MenuAction MenuScreens::TickManual(const InputState& input) {
   if (input.left_pressed) {
     if (manual_page_ > 0U) {
       --manual_page_;
-      RenderManual();
     }
 
     return MenuAction::kNone;
@@ -363,9 +359,8 @@ MenuAction MenuScreens::TickManual(const InputState& input) {
   if (input.confirm_pressed || input.right_pressed || input.any_key_pressed) {
     if (manual_page_ + 1U < strings_.manual_pages.size()) {
       ++manual_page_;
-      RenderManual();
     } else {
-      return MenuAction::kStartTutorial;
+      EnterMainMenu(true);
     }
   }
 
@@ -401,7 +396,6 @@ MenuAction MenuScreens::TickOptions(const InputState& input) {
     }
   }
 
-  RenderOptions();
   return MenuAction::kNone;
 }
 
@@ -459,7 +453,6 @@ MenuAction MenuScreens::TickSoundTest(const InputState& input) {
     return MenuAction::kNone;
   }
 
-  RenderSoundTest();
   return MenuAction::kNone;
 }
 

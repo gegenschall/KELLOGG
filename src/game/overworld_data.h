@@ -6,7 +6,7 @@
 #include <span>
 #include <string_view>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "audio/audio_catalog.h"
 
 namespace kellogg::game {
@@ -38,6 +38,11 @@ struct OverworldNodeSpec {
 
 [[nodiscard]] const OverworldNodeSpec& OverworldNode(int level_number) noexcept;
 [[nodiscard]] std::span<const OverworldNodeSpec> AllOverworldNodes() noexcept;
+
+// Derives the playable character for `level_number` from overworld node data
+// (most recent forced_character at or before `level_number`, defaulting to
+// Tony).
+[[nodiscard]] assets::CharacterId CharacterForLevel(int level_number) noexcept;
 
 }  // namespace kellogg::game
 

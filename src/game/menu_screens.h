@@ -6,13 +6,14 @@
 #include <string>
 #include <string_view>
 
-#include "assets/asset_catalog.h"
+#include "assets/asset_types.h"
 #include "engine/framebuffer.h"
 #include "game/audio_controller.h"
 #include "game/game_session.h"
 #include "game/game_strings.h"
 #include "game/hiscore_table.h"
 #include "game/input_state.h"
+#include "game/run_state.h"
 #include "presentation/large_font_renderer.h"
 #include "presentation/small_font_renderer.h"
 
@@ -21,7 +22,6 @@ namespace kellogg::game {
 enum class MenuAction : std::uint8_t {
   kNone,
   kStartGame,
-  kStartTutorial,
   kQuit,
 };
 
@@ -29,9 +29,6 @@ enum class MenuAction : std::uint8_t {
 // Sound Test screens.
 class MenuScreens {
  public:
-  static constexpr int kDefaultStartingLives = 3;
-  static constexpr int kCheatStartingLives = 6;
-
   MenuScreens(
     const assets::MenuAssets& menu_assets,
     const presentation::SmallFontRenderer& small_font,
@@ -39,11 +36,12 @@ class MenuScreens {
     const GameStrings& strings,
     const HiscoreTable& hiscores,
     AudioController& audio,
-    engine::Framebuffer& framebuffer
+    RunState& run_state
   ) noexcept;
 
   engine::RgbaPalette EnterMainMenu(bool reset_cursor = true);
   MenuAction Tick(const InputState& input);
+  void Render(engine::Framebuffer& framebuffer) const;
 
   [[nodiscard]] GameScreen CurrentScreen() const noexcept {
     return screen_;
@@ -57,25 +55,17 @@ class MenuScreens {
     return selected_menu_;
   }
 
-  [[nodiscard]] bool CheatModeEnabled() const noexcept {
-    return cheat_mode_;
-  }
-
-  [[nodiscard]] int StartingLives() const noexcept {
-    return starting_lives_;
-  }
-
  private:
   void EnterHighScores();
   void EnterManual();
   void EnterOptions();
   void EnterSoundTest();
 
-  void RenderMainMenu();
-  void RenderHighScores();
-  void RenderManual();
-  void RenderOptions();
-  void RenderSoundTest();
+  void RenderMainMenu(engine::Framebuffer& framebuffer) const;
+  void RenderHighScores(engine::Framebuffer& framebuffer) const;
+  void RenderManual(engine::Framebuffer& framebuffer) const;
+  void RenderOptions(engine::Framebuffer& framebuffer) const;
+  void RenderSoundTest(engine::Framebuffer& framebuffer) const;
 
   void HandleCheatChar(char ch);
   MenuAction TickMainMenu(const InputState& input);
@@ -92,7 +82,7 @@ class MenuScreens {
   const GameStrings& strings_;
   const HiscoreTable& hiscores_;
   AudioController& audio_;
-  engine::Framebuffer& framebuffer_;
+  RunState& run_state_;
 
   engine::RgbaPalette palette_{};
   GameScreen screen_ = GameScreen::kMainMenu;
@@ -100,8 +90,6 @@ class MenuScreens {
   int blink_tick_ = 0;
   int credit_tick_ = 0;
   std::string cheat_buffer_;
-  bool cheat_mode_ = false;
-  int starting_lives_ = kDefaultStartingLives;
   std::string_view banner_text_;
   int banner_ticks_remaining_ = 0;
 
