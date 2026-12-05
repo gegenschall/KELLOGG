@@ -21,7 +21,7 @@ void PrintUsage(std::ostream& out) {
     << "\n"
     << "Options:\n"
     << "  --data <dir>  Directory containing original PCKELL.SET floppy file\n"
-    << "                (defaults to ./original if present).\n"
+    << "                (defaults to ./original or ../original if present).\n"
     << "  -h, --help    Show this help message and exit.\n";
 }
 
@@ -63,9 +63,12 @@ int main(int argc, char* argv[]) {
     }
 
     if (!explicit_data) {
-      const std::filesystem::path default_dir("original");
-      if (std::filesystem::is_regular_file(default_dir / "PCKELL.SET")) {
-        config.data_dir = default_dir;
+      for (const char* candidate : {"original", "../original"}) {
+        const std::filesystem::path default_dir(candidate);
+        if (std::filesystem::is_regular_file(default_dir / "PCKELL.SET")) {
+          config.data_dir = default_dir;
+          break;
+        }
       }
     }
 

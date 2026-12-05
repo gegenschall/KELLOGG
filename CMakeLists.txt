@@ -6,6 +6,12 @@ option(KELLOGG_BUILD_APP "Build the SDL3 platform layer and application" ON)
 option(KELLOGG_ENABLE_SANITIZERS "Enable ASan and UBSan on project targets" OFF)
 option(KELLOGG_ENABLE_DEBUG_UI "Build standalone debug-only asset inspector app" OFF)
 
+set(_kellogg_default_original_dir "${PROJECT_SOURCE_DIR}/original")
+if(NOT EXISTS "${_kellogg_default_original_dir}/PCKELL.SET" AND EXISTS "${PROJECT_SOURCE_DIR}/../original/PCKELL.SET")
+    get_filename_component(_kellogg_default_original_dir "${PROJECT_SOURCE_DIR}/../original" ABSOLUTE)
+endif()
+set(KELLOGG_ORIGINAL_DIR "${_kellogg_default_original_dir}" CACHE PATH "Directory containing original PCKELL.SET floppy file")
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -184,7 +190,7 @@ if(BUILD_TESTING)
     )
     target_compile_definitions(kellogg_assets_tests
         PRIVATE
-            KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+            KELLOGG_ORIGINAL_DIR="${KELLOGG_ORIGINAL_DIR}"
     )
     target_link_libraries(kellogg_assets_tests
         PRIVATE
@@ -201,7 +207,7 @@ if(BUILD_TESTING)
     )
     target_compile_definitions(kellogg_audio_tests
         PRIVATE
-            KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+            KELLOGG_ORIGINAL_DIR="${KELLOGG_ORIGINAL_DIR}"
     )
     target_link_libraries(kellogg_audio_tests
         PRIVATE
@@ -218,7 +224,7 @@ if(BUILD_TESTING)
     )
     target_compile_definitions(kellogg_presentation_tests
         PRIVATE
-            KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+            KELLOGG_ORIGINAL_DIR="${KELLOGG_ORIGINAL_DIR}"
     )
     target_link_libraries(kellogg_presentation_tests
         PRIVATE
@@ -235,7 +241,7 @@ if(BUILD_TESTING)
     )
     target_compile_definitions(kellogg_game_tests
         PRIVATE
-            KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+            KELLOGG_ORIGINAL_DIR="${KELLOGG_ORIGINAL_DIR}"
     )
     target_link_libraries(kellogg_game_tests
         PRIVATE
@@ -253,7 +259,7 @@ if(BUILD_TESTING)
         )
         target_compile_definitions(kellogg_platform_tests
             PRIVATE
-                KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+                KELLOGG_ORIGINAL_DIR="${KELLOGG_ORIGINAL_DIR}"
         )
         target_link_libraries(kellogg_platform_tests
             PRIVATE
@@ -286,7 +292,7 @@ if(BUILD_TESTING)
             )
             target_compile_definitions(kellogg_inspector_tests
                 PRIVATE
-                    KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+                    KELLOGG_ORIGINAL_DIR="${KELLOGG_ORIGINAL_DIR}"
             )
             target_link_libraries(kellogg_inspector_tests
                 PRIVATE

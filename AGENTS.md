@@ -3,8 +3,8 @@
 Guidance for agents working on this repository — a clean C++23 / SDL3 reimplementation of *Tony & Friends in Kellogg's Land* (1994 German MS-DOS).
 
 ## Ground Truth & Original Data
-- Always load game data directly from the four original floppy files in `original/` (`PCKELL.SET`, `SETUP.EXE`, `READ.ME`, `KELLOGG.INI`). Never pre-extract, convert, or commit derived assets.
-- Consult the reverse-engineering specifications in `docs/` (`01`–`08`) before implementing formats, palettes, rendering, audio, menus, or gameplay physics.
+- Always load game data directly from the four original floppy files (`PCKELL.SET`, `SETUP.EXE`, `READ.ME`, `KELLOGG.INI`) kept **outside** this repository (e.g. `../original/`, passed via `--data` or `-DKELLOGG_ORIGINAL_DIR=...`). Never pre-extract, convert, or commit original or derived assets into git.
+- Reverse-engineering specifications (`01`–`08`) live in the GitHub Wiki (and optionally locally at `../docs/`, outside git). Consult them before implementing formats, palettes, rendering, audio, menus, or gameplay physics.
 
 ## Architecture & Strict Layer Boundaries
 Keep library dependencies strictly layered with zero cross-layer leakage:

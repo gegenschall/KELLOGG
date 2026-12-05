@@ -16,6 +16,10 @@ venv/
 *.swo
 *~
 
+# Original floppy data & external docs (kept outside the git repo)
+original/
+docs/
+
 # Extracted / runtime game leftovers
 PCKELL.DAT
 HISCORE.DAT
