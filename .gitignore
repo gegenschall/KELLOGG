@@ -30,3 +30,4 @@ HISCORE.DAT
 build/
 dist/
 tmp/
+CMakeUserPresets.json

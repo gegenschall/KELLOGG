@@ -14,10 +14,10 @@
 #include "assets/pcc.h"
 #include "assets/srb.h"
 #include "assets/tile_bank.h"
+#include "assets/zip_implode.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "engine/palette_fader.h"
-#include "presentation/font_renderer.h"
 #include "presentation/hud_renderer.h"
 #include "presentation/large_font_renderer.h"
 #include "presentation/palette.h"
@@ -80,6 +80,9 @@ TEST_CASE(
   REQUIRE(water_fb.Pixels()[0U] == 0x15U);
   REQUIRE(water_fb.Pixels()[8U * 16U] == 0x95U);
 
+  REQUIRE(TileIndexMask(false) == kAboveWaterIndexMask);
+  REQUIRE(TileIndexMask(true) == kKeepAllIndexBits);
+
   // GameplayPlayfieldFadeMask sets 0..63 and 128..191 and preserves HUD bands.
   const engine::PaletteMask mask = GameplayPlayfieldFadeMask();
   REQUIRE(mask.test(0U));
@@ -123,6 +126,7 @@ TEST_CASE(
       return px != 0;
     });
   REQUIRE(nonzero > 50000);
+  REQUIRE(assets::ComputeCrc32(fb.Pixels()) == 0x23539199U);
 
   std::vector<std::uint32_t> rgba(fb.Pixels().size());
   fb.ResolveAbgr8888(ToRgbaPalette(title.palette), rgba);
@@ -226,6 +230,7 @@ TEST_CASE(
     [](std::uint8_t px) { return px != 0; }
   );
   REQUIRE(hud_nonzero > 2000);
+  REQUIRE(assets::ComputeCrc32(fb.Pixels()) == 0x6040A3D2U);
 
   std::vector<std::uint32_t> rgba(pixels.size());
   fb.ResolveAbgr8888(palette, rgba);
@@ -233,16 +238,13 @@ TEST_CASE(
 }
 
 TEST_CASE(
-  "SmallFontRenderer and LargeFontRenderer implement FontRenderer",
+  "SmallFontRenderer and LargeFontRenderer measure and render text",
   "[original_data]"
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const SmallFontRenderer small_impl(assets::LoadSmallFontAssets(archive));
-  const LargeFontRenderer large_impl(assets::LoadLargeFontAssets(archive));
-
-  const FontRenderer& small_font = small_impl;
-  const FontRenderer& large_font = large_impl;
+  const SmallFontRenderer small_font(assets::LoadSmallFontAssets(archive));
+  const LargeFontRenderer large_font(assets::LoadLargeFontAssets(archive));
 
   REQUIRE(small_font.GlyphHeight() == SmallFontRenderer::kGlyphHeight);
   REQUIRE(large_font.GlyphHeight() == LargeFontRenderer::kGlyphHeight);
@@ -258,15 +260,17 @@ TEST_CASE(
       return px != 0;
     });
   REQUIRE(small_drawn > 100);
+  REQUIRE(assets::ComputeCrc32(fb.Pixels()) == 0x57C4D79FU);
 
   // Explicit advance overload renders without copying the font.
   fb.Clear(0);
-  small_impl.Draw(blitter, 10, 8, "HALLO", 8);
+  small_font.Draw(blitter, 10, 8, "HALLO", 8);
   const auto compact_drawn =
     std::count_if(fb.Pixels().begin(), fb.Pixels().end(), [](std::uint8_t px) {
       return px != 0;
     });
   REQUIRE(compact_drawn > 20);
+  REQUIRE(assets::ComputeCrc32(fb.Pixels()) == 0x7C97A29DU);
 
   fb.Clear(0);
   REQUIRE(large_font.MeasureWidth("START") == 5 * 16);
@@ -276,6 +280,7 @@ TEST_CASE(
       return px != 0;
     });
   REQUIRE(large_drawn > 400);
+  REQUIRE(assets::ComputeCrc32(fb.Pixels()) == 0xCBDFD233U);
 }
 
 }  // namespace

@@ -18,7 +18,6 @@ namespace kellogg::presentation {
 namespace {
 
 constexpr int kTileSize = static_cast<int>(assets::kTileWidth);
-constexpr std::uint8_t kKeepAllBits = 0xFFU;
 
 constexpr int FloorDiv(int value, int divisor) noexcept {
   const int q = value / divisor;
@@ -87,8 +86,8 @@ void DrawTileMap(
       const int sx = origin_x + tx * kTileSize;
       const int sy = origin_y + ty * kTileSize;
       above
-        .BlitOpaqueMasked(src, src.Bounds(), sx, sy, kAboveWaterIndexMask, 0);
-      below.BlitOpaqueMasked(src, src.Bounds(), sx, sy, kKeepAllBits, 0);
+        .BlitOpaqueMasked(src, src.Bounds(), sx, sy, TileIndexMask(false), 0);
+      below.BlitOpaqueMasked(src, src.Bounds(), sx, sy, TileIndexMask(true), 0);
     }
   }
 }

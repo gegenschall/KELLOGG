@@ -1,9 +1,12 @@
 #include "game/game_session.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string_view>
+#include <system_error>
 
 #include "assets/asset_types.h"
 #include "audio/audio_catalog.h"
@@ -96,7 +99,7 @@ void AdvanceTicks(GameSession& session, int ticks) {
 void TypeCode(GameSession& session, std::string_view code) {
   for (const char ch : code) {
     InputState in;
-    in.typed_char = ch;
+    in.PushTypedChar(ch);
     in.any_key_pressed = true;
     session.Tick(in);
   }
@@ -194,6 +197,24 @@ TEST_CASE("HiscoreTable round-trips HISCORE.DAT XOR encryption and checksum") {
     std::filesystem::path("/definitely/nonexistent/hiscore.dat")
   );
   REQUIRE(fallback.Entries()[0].name == "MATTHIAS");
+
+  // SaveToFile writes atomically via a temporary file and leaves no .tmp file.
+  const std::filesystem::path save_path =
+    std::filesystem::temp_directory_path() / "kellogg_hiscore_atomic_test.dat";
+  std::filesystem::path tmp_path = save_path;
+  tmp_path += ".tmp";
+  std::error_code cleanup_ec;
+  std::filesystem::remove(save_path, cleanup_ec);
+  std::filesystem::remove(tmp_path, cleanup_ec);
+
+  REQUIRE(table.SaveToFile(save_path));
+  REQUIRE(std::filesystem::exists(save_path));
+  REQUIRE_FALSE(std::filesystem::exists(tmp_path));
+  const HiscoreTable reloaded = HiscoreTable::LoadOrDefault(save_path);
+  REQUIRE(reloaded.Entries()[1].name == "TIE");
+  REQUIRE(reloaded.Entries()[7].name == "LAST");
+
+  std::filesystem::remove(save_path, cleanup_ec);
 }
 
 TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
@@ -214,6 +235,26 @@ TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
   REQUIRE(CharacterForLevel(13) == assets::CharacterId::kCoco);
   REQUIRE(CharacterForLevel(15) == assets::CharacterId::kToucan);
   REQUIRE(CharacterForLevel(21) == assets::CharacterId::kToucan);
+
+  // Verify overworld trail stone spacing and endpoints match START.EXE data
+  // (including the verified Data6:0x6e52 quirk on trail 19's last stone).
+  for (const auto& node : nodes) {
+    for (std::size_t i = 1; i < node.trail_stones.size(); ++i) {
+      const int dx = node.trail_stones[i].x - node.trail_stones[i - 1U].x;
+      const int dy = node.trail_stones[i].y - node.trail_stones[i - 1U].y;
+      REQUIRE(std::abs(dx) <= 8);
+      REQUIRE(std::abs(dy) <= 8);
+    }
+
+    if (!node.trail_stones.empty()) {
+      const auto& last = node.trail_stones.back();
+      const int end_dx = std::abs(node.node_pos.x - last.x);
+      const int end_dy = std::abs(node.node_pos.y - last.y);
+      const int max_end_gap = node.level_number == 19 ? 15 : 12;
+      REQUIRE(end_dx <= max_end_gap);
+      REQUIRE(end_dy <= 12);
+    }
+  }
 
   RunState run;
   run.level = 12;
@@ -296,13 +337,15 @@ TEST_CASE(
   session.Tick(PressConfirm());
   REQUIRE(session.Screen() == GameScreen::kIntroKelloggs);
 
-  // After the 105-frame white hold + 70-frame reveal fade, we must still be on
-  // the Kellogg's logo (not prematurely bounced to Notice during phase 0).
-  AdvanceTicks(session, 130);
+  // After the 105-frame white hold + 70-frame reveal fade + 55 frames of the
+  // 100-frame post-fade hold (matching FUN_1008_17a6), we must still be on the
+  // Kellogg's logo.
+  AdvanceTicks(session, 230);
   REQUIRE(session.Screen() == GameScreen::kIntroKelloggs);
 
-  // Once phase 1 finishes, -T transitions straight to Notice (skipping Title).
-  REQUIRE(AdvanceUntil(session, GameScreen::kIntroNotice, 200));
+  // Once the 100-frame post-fade hold finishes, -T transitions straight to
+  // Notice (skipping Title).
+  REQUIRE(AdvanceUntil(session, GameScreen::kIntroNotice, 150));
 }
 
 TEST_CASE(
@@ -389,7 +432,18 @@ TEST_CASE(
   SECTION(
     "Cheat codes enable Sound Test, extra lives, overworld skip, and quit"
   ) {
-    TypeCode(session, "PCENGINEBYNEON");
+    // Also exercise multiple typed characters queued in a single tick.
+    const std::string_view cheat_code = "PCENGINEBYNEON";
+    for (std::size_t pos = 0; pos < cheat_code.size(); pos += 4U) {
+      InputState burst;
+      burst.any_key_pressed = true;
+      for (std::size_t k = 0; k < 4U && pos + k < cheat_code.size(); ++k) {
+        burst.PushTypedChar(cheat_code[pos + k]);
+      }
+
+      session.Tick(burst);
+    }
+
     REQUIRE(session.CheatModeEnabled());
     TypeCode(session, "SMACKSAREGREAT");
     REQUIRE(session.StartingLives() == 6);

@@ -1,6 +1,8 @@
 #ifndef KELLOGG_PLATFORM_APPLICATION_H_
 #define KELLOGG_PLATFORM_APPLICATION_H_
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -8,12 +10,12 @@
 
 #include "engine/framebuffer.h"
 #include "engine/tick_clock.h"
-#include "engine/viewport.h"
 
 namespace kellogg::platform {
 
 inline constexpr int kDefaultWindowWidth = 960;
 inline constexpr int kDefaultWindowHeight = 720;
+inline constexpr std::size_t kMaxTypedCharsPerTick = 8;
 
 // Platform-neutral per-tick input snapshot produced by the SDL3 shell.
 struct InputSnapshot {
@@ -34,7 +36,15 @@ struct InputSnapshot {
   bool special_pressed = false;
   bool any_key_pressed = false;
 
-  char typed_char = '\0';
+  std::array<char, kMaxTypedCharsPerTick> typed_chars{};
+  std::uint8_t typed_count = 0;
+
+  void PushTypedChar(char ch) noexcept {
+    if (typed_count < typed_chars.size()) {
+      typed_chars[typed_count] = ch;
+      ++typed_count;
+    }
+  }
 
   void ClearEdges() noexcept {
     left_pressed = false;
@@ -45,7 +55,7 @@ struct InputSnapshot {
     back_pressed = false;
     special_pressed = false;
     any_key_pressed = false;
-    typed_char = '\0';
+    typed_count = 0;
   }
 };
 
@@ -55,13 +65,16 @@ struct FrameView {
 };
 
 struct HostCallbacks {
-  // Called once per fixed 70 Hz tick with the latest input snapshot.
+  // Called once per simulation tick with the latest input snapshot.
   std::function<void(const InputSnapshot&)> tick;
   // Called once per video present (after catch-up ticks) to render and return
   // the indexed framebuffer and RGBA palette to upload. Required.
   std::function<FrameView()> render_frame;
   // Checked after each tick; returning true ends the application loop.
   std::function<bool()> should_quit;
+  // Optional notification invoked on startup and whenever the window pauses or
+  // resumes due to focus loss, minimization, or occlusion.
+  std::function<void(bool paused)> on_pause_changed;
 };
 
 struct ApplicationConfig {
@@ -69,8 +82,9 @@ struct ApplicationConfig {
   int window_width = kDefaultWindowWidth;
   int window_height = kDefaultWindowHeight;
   engine::TickClockConfig clock = {};
-  engine::ScaleMode scale_mode = engine::ScaleMode::kFit;
-  bool preserve_crt_aspect = true;
+  // When true, advances one simulation tick per display present (vsync-paced)
+  // instead of fixed 70 Hz accumulation, eliminating 70-on-60 Hz scroll judder.
+  bool lock_to_display_refresh = false;
 };
 
 class Application {

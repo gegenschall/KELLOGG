@@ -87,7 +87,11 @@ std::int32_t TickClock::WaitMilliseconds() const {
   const std::int64_t remaining_units = step_units_ - accumulator_;
   const std::int64_t remaining_ns =
     (remaining_units + rate_numerator_ - 1) / rate_numerator_;
-  const std::int64_t wait_ms = remaining_ns / kNanosecondsPerMillisecond;
+  constexpr std::int64_t kMaxWaitNs =
+    std::numeric_limits<std::int64_t>::max() - (kNanosecondsPerMillisecond - 1);
+  const std::int64_t clamped_ns = std::min(remaining_ns, kMaxWaitNs);
+  const std::int64_t wait_ms =
+    (clamped_ns + kNanosecondsPerMillisecond - 1) / kNanosecondsPerMillisecond;
   return static_cast<std::int32_t>(std::clamp<std::int64_t>(
     wait_ms,
     0,

@@ -2,11 +2,15 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <ios>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -736,6 +740,37 @@ TEST_CASE(
 
   const std::array<std::string_view, 2> sample_stems = {"W1L0", "W2L7"};
   REQUIRE_NOTHROW(ValidateLevelAssets(archive, sample_stems));
+}
+
+TEST_CASE(
+  "FloppyArchive path helpers handle UTF-8 and case-insensitive discovery"
+) {
+  const std::string utf8_name = "J\xC3\xBCrgen/Spiele/PCKELL.SET";
+  const std::filesystem::path parsed = PathFromUtf8(utf8_name);
+  REQUIRE(PathToUtf8(parsed) == utf8_name);
+
+  const std::filesystem::path temp_dir =
+    std::filesystem::temp_directory_path() / "kellogg_case_discovery_test";
+  std::error_code ec;
+  std::filesystem::remove_all(temp_dir, ec);
+  REQUIRE(std::filesystem::create_directories(temp_dir, ec));
+
+  const std::filesystem::path lower_file = temp_dir / "pckell.set";
+  {
+    std::ofstream out(lower_file, std::ios::binary);
+    out << "stub";
+  }
+
+  const std::filesystem::path resolved = FloppyArchive::ResolvePath(temp_dir);
+  REQUIRE(std::filesystem::equivalent(resolved, lower_file));
+
+  const std::array<std::filesystem::path, 2> candidates = {
+    temp_dir / "missing",
+    temp_dir,
+  };
+  REQUIRE(FloppyArchive::FindDefaultDataDir(candidates) == temp_dir);
+
+  std::filesystem::remove_all(temp_dir, ec);
 }
 
 }  // namespace

@@ -74,20 +74,14 @@ TEST_CASE(
   REQUIRE(rgba[1] == 0xFFCCBBAAU);
 }
 
-TEST_CASE("FitViewport preserves aspect ratio for fit and integer scaling") {
-  const auto fit_wide = FitViewport(320, 200, 1920, 1080, ScaleMode::kFit);
+TEST_CASE("FitViewport preserves aspect ratio") {
+  const auto fit_wide = FitViewport(320, 200, 1920, 1080);
   REQUIRE(fit_wide.height == 1080);
   REQUIRE(fit_wide.width == 1728);
   REQUIRE(fit_wide.x == 96);
   REQUIRE(fit_wide.y == 0);
 
-  const auto int_wide = FitViewport(320, 200, 1920, 1080, ScaleMode::kInteger);
-  REQUIRE(int_wide.width == 1600);
-  REQUIRE(int_wide.height == 1000);
-  REQUIRE(int_wide.x == 160);
-  REQUIRE(int_wide.y == 40);
-
-  const auto fit_tall = FitViewport(320, 480, 960, 600, ScaleMode::kFit);
+  const auto fit_tall = FitViewport(320, 480, 960, 600);
   REQUIRE(fit_tall.height == 600);
   REQUIRE(fit_tall.width == 400);
   REQUIRE(fit_tall.x == 280);

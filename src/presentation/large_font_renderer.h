@@ -6,12 +6,11 @@
 #include "assets/asset_types.h"
 #include "assets/pcc.h"
 #include "engine/blitter.h"
-#include "presentation/font_renderer.h"
 
 namespace kellogg::presentation {
 
 // Renders FON_2.PCC (16x15 glyphs in a 20x3 grid, opaque blit).
-class LargeFontRenderer final : public FontRenderer {
+class LargeFontRenderer {
  public:
   static constexpr int kGlyphWidth = 16;
   static constexpr int kGlyphHeight = 15;
@@ -24,18 +23,25 @@ class LargeFontRenderer final : public FontRenderer {
     return assets_.sheet.palette;
   }
 
-  [[nodiscard]] int GlyphHeight() const noexcept override {
+  [[nodiscard]] int GlyphHeight() const noexcept {
     return kGlyphHeight;
   }
 
-  [[nodiscard]] int MeasureWidth(std::string_view text) const noexcept override;
+  [[nodiscard]] int MeasureWidth(std::string_view text) const noexcept;
 
   void Draw(
     engine::Blitter& blitter,
     int x,
     int y,
     std::string_view text
-  ) const noexcept override;
+  ) const noexcept;
+
+  void DrawCentered(
+    engine::Blitter& blitter,
+    int center_x,
+    int y,
+    std::string_view text
+  ) const noexcept;
 
  private:
   assets::LargeFontAssets assets_;

@@ -21,7 +21,8 @@ class AudioOutput {
  public:
   explicit AudioOutput(
     AudioRenderCallback callback,
-    int sample_rate = kDefaultAudioSampleRate
+    int sample_rate = kDefaultAudioSampleRate,
+    bool start_paused = false
   );
   ~AudioOutput();
 
@@ -29,6 +30,8 @@ class AudioOutput {
   AudioOutput& operator=(const AudioOutput&) = delete;
   AudioOutput(AudioOutput&&) = delete;
   AudioOutput& operator=(AudioOutput&&) = delete;
+
+  void SetPaused(bool paused) noexcept;
 
   [[nodiscard]] bool IsOpen() const noexcept;
   [[nodiscard]] int SampleRate() const noexcept;

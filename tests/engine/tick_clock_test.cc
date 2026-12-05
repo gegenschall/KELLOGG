@@ -23,7 +23,7 @@ TEST_CASE("TickClock accumulates exact 70 Hz rational steps without drift") {
     total_steps += clock.Advance(1'000'000);
   }
   REQUIRE(total_steps == 70);
-  REQUIRE(clock.WaitMilliseconds() == 14);
+  REQUIRE(clock.WaitMilliseconds() == 15);
 }
 
 TEST_CASE("TickClock carries fractional remainder across Advance calls") {
@@ -36,16 +36,17 @@ TEST_CASE("TickClock carries fractional remainder across Advance calls") {
     }
   );
 
-  // 10 ms < 14.2857 ms -> 0 ticks, ~4.29 ms remaining.
+  // 10 ms < 14.2857 ms -> 0 ticks, ~4.29 ms remaining (rounds up to 5 ms).
   REQUIRE(clock.Advance(10'000'000) == 0);
-  REQUIRE(clock.WaitMilliseconds() == 4);
+  REQUIRE(clock.WaitMilliseconds() == 5);
 
-  // Another 5 ms brings total to 15 ms -> 1 tick with ~0.714 ms carried over.
+  // Another 5 ms brings total to 15 ms -> 1 tick with ~0.714 ms carried over
+  // (~13.57 ms remaining -> rounds up to 14 ms).
   REQUIRE(clock.Advance(5'000'000) == 1);
-  REQUIRE(clock.WaitMilliseconds() == 13);
+  REQUIRE(clock.WaitMilliseconds() == 14);
 
   clock.Reset();
-  REQUIRE(clock.WaitMilliseconds() == 14);
+  REQUIRE(clock.WaitMilliseconds() == 15);
 }
 
 TEST_CASE("TickClock distinguishes exact maximum_steps from overflow clamp") {
@@ -59,14 +60,14 @@ TEST_CASE("TickClock distinguishes exact maximum_steps from overflow clamp") {
   );
 
   // Exactly 5 ticks + 5 ms remainder (5 * 14.2857 ms + 5 ms = ~76.43 ms):
-  // raw_steps == maximum_steps, so remainder is preserved.
+  // raw_steps == maximum_steps, so remainder is preserved (~9.29 ms -> 10 ms).
   REQUIRE(clock.Advance(76'428'572) == 5);
-  REQUIRE(clock.WaitMilliseconds() == 9);
+  REQUIRE(clock.WaitMilliseconds() == 10);
 
   // 6 ticks' worth (~90 ms) exceeds maximum_steps -> clamped to 5 and phase
-  // cleared (accumulator reset to 0).
+  // cleared (accumulator reset to 0, ~14.29 ms -> 15 ms).
   REQUIRE(clock.Advance(90'000'000) == 5);
-  REQUIRE(clock.WaitMilliseconds() == 14);
+  REQUIRE(clock.WaitMilliseconds() == 15);
 }
 
 TEST_CASE("TickClock caps catch-up steps and resets phase on stall") {
@@ -80,10 +81,10 @@ TEST_CASE("TickClock caps catch-up steps and resets phase on stall") {
   );
 
   REQUIRE(clock.Advance(100'000'000) == 3);
-  REQUIRE(clock.WaitMilliseconds() == 14);
+  REQUIRE(clock.WaitMilliseconds() == 15);
 
   REQUIRE(clock.Advance(250'000'000) == 1);
-  REQUIRE(clock.WaitMilliseconds() == 14);
+  REQUIRE(clock.WaitMilliseconds() == 15);
 }
 
 TEST_CASE("TickClock ignores non-positive elapsed time and validates config") {

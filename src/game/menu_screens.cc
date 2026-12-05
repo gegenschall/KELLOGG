@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <string>
 #include <string_view>
@@ -86,12 +87,9 @@ MenuScreens::MenuScreens(
       palette_(presentation::ToRgbaPalette(menu_assets.background.palette)),
       selected_menu_(kMenuIdxStart) {}
 
-engine::RgbaPalette MenuScreens::EnterMainMenu(bool reset_cursor) {
+engine::RgbaPalette MenuScreens::EnterMainMenu() {
   screen_ = GameScreen::kMainMenu;
-  if (reset_cursor) {
-    selected_menu_ = kMenuIdxStart;
-  }
-
+  selected_menu_ = kMenuIdxStart;
   blink_tick_ = kBlinkHiddenFrames;
   audio_.PlayTrack(audio::MusicTrack::kTitleMenu, true);
   return palette_;
@@ -289,8 +287,8 @@ MenuAction MenuScreens::TickMainMenu(const InputState& input) {
     --banner_ticks_remaining_;
   }
 
-  if (input.typed_char != '\0') {
-    HandleCheatChar(input.typed_char);
+  for (std::uint8_t i = 0; i < input.typed_count; ++i) {
+    HandleCheatChar(input.typed_chars[i]);
     if (screen_ != GameScreen::kMainMenu) {
       return MenuAction::kNone;
     }
@@ -335,7 +333,7 @@ MenuAction MenuScreens::TickHighScores(const InputState& input) {
   credit_tick_ = (credit_tick_ + 1) % credit_period;
 
   if (input.back_pressed || input.confirm_pressed || input.any_key_pressed) {
-    EnterMainMenu(true);
+    EnterMainMenu();
     return MenuAction::kNone;
   }
 
@@ -344,7 +342,7 @@ MenuAction MenuScreens::TickHighScores(const InputState& input) {
 
 MenuAction MenuScreens::TickManual(const InputState& input) {
   if (input.back_pressed) {
-    EnterMainMenu(true);
+    EnterMainMenu();
     return MenuAction::kNone;
   }
 
@@ -360,7 +358,7 @@ MenuAction MenuScreens::TickManual(const InputState& input) {
     if (manual_page_ + 1U < strings_.manual_pages.size()) {
       ++manual_page_;
     } else {
-      EnterMainMenu(true);
+      EnterMainMenu();
     }
   }
 
@@ -371,7 +369,7 @@ MenuAction MenuScreens::TickOptions(const InputState& input) {
   AdvanceMenuTicks();
 
   if (input.back_pressed) {
-    EnterMainMenu(true);
+    EnterMainMenu();
     return MenuAction::kNone;
   }
 
@@ -391,7 +389,7 @@ MenuAction MenuScreens::TickOptions(const InputState& input) {
       audio_.SetSfxEnabled(!audio_.SfxEnabled());
       blink_tick_ = kBlinkHiddenFrames;
     } else if (input.confirm_pressed) {
-      EnterMainMenu(true);
+      EnterMainMenu();
       return MenuAction::kNone;
     }
   }
@@ -403,7 +401,7 @@ MenuAction MenuScreens::TickSoundTest(const InputState& input) {
   AdvanceMenuTicks();
 
   if (input.back_pressed) {
-    EnterMainMenu(true);
+    EnterMainMenu();
     return MenuAction::kNone;
   }
 
@@ -449,7 +447,7 @@ MenuAction MenuScreens::TickSoundTest(const InputState& input) {
       blink_tick_ = kBlinkHiddenFrames;
     }
   } else if (sound_test_cursor_ == 3 && input.confirm_pressed) {
-    EnterMainMenu(true);
+    EnterMainMenu();
     return MenuAction::kNone;
   }
 

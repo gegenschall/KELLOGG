@@ -39,7 +39,7 @@ class MenuScreens {
     RunState& run_state
   ) noexcept;
 
-  engine::RgbaPalette EnterMainMenu(bool reset_cursor = true);
+  engine::RgbaPalette EnterMainMenu();
   MenuAction Tick(const InputState& input);
   void Render(engine::Framebuffer& framebuffer) const;
 

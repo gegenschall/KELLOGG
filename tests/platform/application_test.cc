@@ -42,6 +42,7 @@ TEST_CASE(
       return {.framebuffer = &fb, .palette = &pal};
     },
     .should_quit = []() { return false; },
+    .on_pause_changed = {},
   };
 
   Application app(config, callbacks);
@@ -75,6 +76,7 @@ TEST_CASE("Application routes keyboard input and honors should_quit") {
       return {.framebuffer = &fb, .palette = &pal};
     },
     .should_quit = [&]() { return saw_back; },
+    .on_pause_changed = {},
   };
 
   Application app(config, callbacks);
@@ -95,17 +97,83 @@ TEST_CASE("Application routes keyboard input and honors should_quit") {
 }
 
 TEST_CASE(
+  "Application handles focus pause/resume, display lock, and device reset"
+) {
+  engine::Framebuffer fb(engine::kLogicalWidth, engine::kLogicalHeight);
+  engine::RgbaPalette pal{};
+  int render_calls = 0;
+  bool last_paused = true;
+  int pause_notifications = 0;
+
+  ApplicationConfig config;
+  config.title = "Kellogg Lifecycle Test";
+  config.window_width = 320;
+  config.window_height = 200;
+  config.lock_to_display_refresh = true;
+
+  HostCallbacks callbacks{
+    .tick = [](const InputSnapshot&) {},
+    .render_frame = [&]() -> FrameView {
+      ++render_calls;
+      return {.framebuffer = &fb, .palette = &pal};
+    },
+    .should_quit = []() { return false; },
+    .on_pause_changed =
+      [&](bool paused) {
+        last_paused = paused;
+        ++pause_notifications;
+      },
+  };
+
+  Application app(config, callbacks);
+  REQUIRE(app.Iterate());
+  REQUIRE(app.TickCount() == 1U);
+  REQUIRE_FALSE(last_paused);
+  REQUIRE(pause_notifications == 1);
+
+  // Focus loss pauses simulation and fires on_pause_changed(true).
+  SDL_Event focus_lost{};
+  focus_lost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+  REQUIRE(SDL_PushEvent(&focus_lost));
+  REQUIRE(app.Iterate());
+  REQUIRE(last_paused);
+  REQUIRE(app.TickCount() == 1U);
+
+  // Focus regained resumes ticks and fires on_pause_changed(false).
+  SDL_Event focus_gained{};
+  focus_gained.type = SDL_EVENT_WINDOW_FOCUS_GAINED;
+  REQUIRE(SDL_PushEvent(&focus_gained));
+  REQUIRE(app.Iterate());
+  REQUIRE_FALSE(last_paused);
+  REQUIRE(app.TickCount() == 2U);
+
+  // Render device reset recreates the streaming texture cleanly on next frame.
+  const int renders_before_reset = render_calls;
+  SDL_Event reset_event{};
+  reset_event.type = SDL_EVENT_RENDER_DEVICE_RESET;
+  REQUIRE(SDL_PushEvent(&reset_event));
+  REQUIRE(app.Iterate());
+  REQUIRE(render_calls > renders_before_reset);
+}
+
+TEST_CASE(
   "AudioOutput opens dummy playback stream and reports errors cleanly"
 ) {
   SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
   {
-    AudioOutput output([](std::span<std::int16_t> pcm) {
-      std::fill(pcm.begin(), pcm.end(), std::int16_t{0});
-    });
+    AudioOutput output(
+      [](std::span<std::int16_t> pcm) {
+        std::fill(pcm.begin(), pcm.end(), std::int16_t{0});
+      },
+      kDefaultAudioSampleRate,
+      /*start_paused=*/true
+    );
 
     REQUIRE(output.IsOpen());
     REQUIRE(output.LastError().empty());
     REQUIRE(output.SampleRate() == kDefaultAudioSampleRate);
+    output.SetPaused(false);
+    output.SetPaused(true);
     const char* driver = SDL_GetCurrentAudioDriver();
     REQUIRE(driver != nullptr);
     REQUIRE(std::string_view(driver) == "dummy");

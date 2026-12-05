@@ -18,10 +18,6 @@ struct TransitionSpec {
   std::optional<engine::PaletteMask> fade_mask;  // empty = fade all entries
   bool allow_skip = false;  // confirm input completes the active fade
 
-  [[nodiscard]] static constexpr TransitionSpec Cut() noexcept {
-    return {};
-  }
-
   [[nodiscard]] static constexpr TransitionSpec Fade(
     int out_frames,
     int in_frames,
@@ -84,10 +80,6 @@ class ScreenNavigator {
 
   [[nodiscard]] bool IsTransitioning() const noexcept {
     return stage_ != Stage::kIdle;
-  }
-
-  [[nodiscard]] bool AllowsSkip() const noexcept {
-    return spec_.allow_skip;
   }
 
   [[nodiscard]] const engine::RgbaPalette& CurrentPalette() const noexcept {

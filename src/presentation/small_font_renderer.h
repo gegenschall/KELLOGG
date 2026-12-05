@@ -6,12 +6,11 @@
 #include "assets/asset_types.h"
 #include "assets/pcc.h"
 #include "engine/blitter.h"
-#include "presentation/font_renderer.h"
 
 namespace kellogg::presentation {
 
 // Renders FON_1.PCC + FON_1B.PCC (8x7 glyphs, 9 px sheet stride, index 0 key).
-class SmallFontRenderer final : public FontRenderer {
+class SmallFontRenderer {
  public:
   static constexpr int kGlyphWidth = 8;
   static constexpr int kGlyphHeight = 7;
@@ -36,18 +35,18 @@ class SmallFontRenderer final : public FontRenderer {
     advance_ = advance;
   }
 
-  [[nodiscard]] int GlyphHeight() const noexcept override {
+  [[nodiscard]] int GlyphHeight() const noexcept {
     return kGlyphHeight;
   }
 
-  [[nodiscard]] int MeasureWidth(std::string_view text) const noexcept override;
+  [[nodiscard]] int MeasureWidth(std::string_view text) const noexcept;
 
   void Draw(
     engine::Blitter& blitter,
     int x,
     int y,
     std::string_view text
-  ) const noexcept override;
+  ) const noexcept;
 
   void Draw(
     engine::Blitter& blitter,
@@ -55,6 +54,13 @@ class SmallFontRenderer final : public FontRenderer {
     int y,
     std::string_view text,
     int advance
+  ) const noexcept;
+
+  void DrawCentered(
+    engine::Blitter& blitter,
+    int center_x,
+    int y,
+    std::string_view text
   ) const noexcept;
 
  private:

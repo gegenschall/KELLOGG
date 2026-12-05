@@ -17,6 +17,7 @@
 #include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/tfmx.h"
+#include "assets/zip_implode.h"
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_module_builder.h"
 #include "support/original_data.h"
@@ -424,6 +425,42 @@ TEST_CASE(
 
   REQUIRE_FALSE(synth.IsMusicPlaying());
   REQUIRE(last_peak == 0);
+}
+
+TEST_CASE(
+  "TfmxSynthesizer matches golden PCM CRC-32 across TITEL, TITEL2, and ONGAME2",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  auto render_crc = [&](assets::AudioBankId bank_id, int subsong) {
+    const auto bank = assets::LoadAudioBank(archive, bank_id);
+    TfmxSynthesizer synth(kDefaultSampleRate);
+    synth.LoadBank(bank);
+    REQUIRE(synth.PlaySubsong(subsong, true));
+
+    // Render 0.5 s of stereo S16 PCM and serialize little-endian for a
+    // host-endian-independent CRC-32.
+    constexpr std::size_t kFrames = 24000;
+    std::vector<std::int16_t> pcm(
+      kFrames * static_cast<std::size_t>(kAudioChannels)
+    );
+    synth.RenderStereoS16(pcm);
+
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(pcm.size() * 2U);
+    for (const std::int16_t sample : pcm) {
+      const auto u = static_cast<std::uint16_t>(sample);
+      bytes.push_back(static_cast<std::uint8_t>(u & 0xFFU));
+      bytes.push_back(static_cast<std::uint8_t>((u >> 8U) & 0xFFU));
+    }
+
+    return assets::ComputeCrc32(bytes);
+  };
+
+  REQUIRE(render_crc(assets::AudioBankId::kTitel, 0) == 0x571990EFU);
+  REQUIRE(render_crc(assets::AudioBankId::kTitel2, 1) == 0x77CDDE49U);
+  REQUIRE(render_crc(assets::AudioBankId::kOngame2, 0) == 0xBA3F6F18U);
 }
 
 }  // namespace

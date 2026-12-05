@@ -36,6 +36,8 @@ struct SurfaceView {
 
 // Clipped 8-bit indexed blitting onto a Framebuffer. All operations are
 // clipped against ClipRect(), which is always contained in the target.
+// Holds a non-owning pointer to `target`; do not store across
+// `Framebuffer::Resize()`.
 class Blitter {
  public:
   explicit Blitter(Framebuffer& target) noexcept;

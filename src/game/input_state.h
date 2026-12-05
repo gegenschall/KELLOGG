@@ -1,7 +1,13 @@
 #ifndef KELLOGG_GAME_INPUT_STATE_H_
 #define KELLOGG_GAME_INPUT_STATE_H_
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
 namespace kellogg::game {
+
+inline constexpr std::size_t kMaxTypedCharsPerTick = 8;
 
 // Platform-agnostic per-tick input snapshot passed into GameSession::Tick().
 struct InputState {
@@ -24,8 +30,16 @@ struct InputState {
   // confirm, and back. Check specific keys (e.g. left_pressed) before this.
   bool any_key_pressed = false;
 
-  // Uppercase ASCII letter ('A'..'Z') pressed this tick, or '\0' if none.
-  char typed_char = '\0';
+  // Uppercase ASCII letters ('A'..'Z') pressed this tick, in press order.
+  std::array<char, kMaxTypedCharsPerTick> typed_chars{};
+  std::uint8_t typed_count = 0;
+
+  void PushTypedChar(char ch) noexcept {
+    if (typed_count < typed_chars.size()) {
+      typed_chars[typed_count] = ch;
+      ++typed_count;
+    }
+  }
 
   void ClearEdges() noexcept {
     left_pressed = false;
@@ -36,7 +50,7 @@ struct InputState {
     back_pressed = false;
     special_pressed = false;
     any_key_pressed = false;
-    typed_char = '\0';
+    typed_count = 0;
   }
 };
 
