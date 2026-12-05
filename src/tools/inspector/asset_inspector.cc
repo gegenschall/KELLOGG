@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -30,8 +31,11 @@
 #include "assets/srb.h"
 #include "assets/tfmx.h"
 #include "assets/tile_bank.h"
+#include "audio/audio_catalog.h"
+#include "audio/tfmx_synthesizer.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
+#include "platform/audio_output.h"
 #include "presentation/hud_renderer.h"
 #include "presentation/large_font_renderer.h"
 #include "presentation/palette.h"
@@ -92,8 +96,8 @@ constexpr int kSnakeWorld = 2;
 constexpr int kCharacterCount = 4;
 constexpr int kHalfDivisor = 2;
 constexpr int kArchiveTableCols = 3;
-constexpr int kSubsongTableCols = 4;
-constexpr int kSfxTableCols = 8;
+constexpr int kSubsongTableCols = 6;
+constexpr int kSfxTableCols = 10;
 constexpr int kDefaultHudFlakes = 25;
 constexpr int kDefaultHudScore = 1250;
 constexpr int kMaxFlakes = 999;
@@ -111,6 +115,11 @@ constexpr std::size_t kPcmWindowMax = 8192;
 constexpr float kPcmPlotHeight = 160.0F;
 constexpr float kPcmMinVal = -128.0F;
 constexpr float kPcmMaxVal = 127.0F;
+constexpr std::size_t kScopeSamples = 1024;
+constexpr float kScopePlotHeight = 72.0F;
+constexpr float kScopeScale = 1.0F / 32768.0F;
+constexpr float kScopeMinVal = -1.0F;
+constexpr float kScopeMaxVal = 1.0F;
 constexpr float kCrosshairThickness = 1.5F;
 constexpr float kOverlayThickness = 1.5F;
 constexpr float kEntityMarkerRadius = 4.0F;
@@ -165,10 +174,37 @@ constexpr std::array<const char*, kMaxWorld> kWorldLabels = {
   "World 3 (Castle)",
 };
 
-constexpr std::array<const char*, 3> kTfmxBanks = {
-  "TITEL",
-  "TITEL2",
-  "ONGAME2",
+struct AudioScope {
+  mutable std::mutex mutex;
+  std::array<float, kScopeSamples> left{};
+  std::array<float, kScopeSamples> right{};
+  std::size_t write_pos = 0;
+
+  void PushStereoS16(std::span<const std::int16_t> pcm) noexcept {
+    std::scoped_lock lock(mutex);
+    const std::size_t frames =
+      pcm.size() / static_cast<std::size_t>(audio::kAudioChannels);
+
+    for (std::size_t i = 0; i < frames; ++i) {
+      const std::size_t base =
+        i * static_cast<std::size_t>(audio::kAudioChannels);
+      left[write_pos] = static_cast<float>(pcm[base]) * kScopeScale;
+      right[write_pos] = static_cast<float>(pcm[base + 1U]) * kScopeScale;
+      write_pos = (write_pos + 1U) % kScopeSamples;
+    }
+  }
+
+  void CopyLatest(
+    std::array<float, kScopeSamples>& out_left,
+    std::array<float, kScopeSamples>& out_right
+  ) const noexcept {
+    std::scoped_lock lock(mutex);
+    for (std::size_t i = 0; i < kScopeSamples; ++i) {
+      const std::size_t idx = (write_pos + i) % kScopeSamples;
+      out_left[i] = left[idx];
+      out_right[i] = right[idx];
+    }
+  }
 };
 
 enum class InspectorTab {
@@ -526,14 +562,31 @@ struct AssetInspector::State {
   // Audio tab.
   int audio_index = 0;
   bool audio_dirty = true;
+  bool audio_loop = true;
+  bool audio_music_enabled = true;
+  bool audio_sfx_enabled = true;
   assets::TfmxBank audio_bank;
+  audio::TfmxSynthesizer audio_synth;
+  AudioScope audio_scope;
+  std::array<float, kScopeSamples> scope_left{};
+  std::array<float, kScopeSamples> scope_right{};
+  std::unique_ptr<platform::AudioOutput> audio_output;
   int pcm_offset = 0;
   int pcm_window = static_cast<int>(kPcmWindowDefault);
   std::vector<float> pcm_plot;
 
   explicit State(InspectorConfig config)
       : window(nullptr, &SDL_DestroyWindow),
-        renderer(nullptr, &SDL_DestroyRenderer) {
+        renderer(nullptr, &SDL_DestroyRenderer),
+        audio_synth(audio::kDefaultSampleRate) {
+    audio_output = std::make_unique<platform::AudioOutput>(
+      [this](std::span<std::int16_t> pcm) {
+        audio_synth.RenderStereoS16(pcm);
+        audio_scope.PushStereoS16(pcm);
+      },
+      audio::kDefaultSampleRate
+    );
+
     if (!config.data_dir.empty()) {
       archive.emplace(
         assets::FloppyArchive::LoadFromFile(ResolveArchivePath(config.data_dir))
@@ -582,6 +635,7 @@ struct AssetInspector::State {
   }
 
   ~State() {
+    audio_output.reset();
     pcc_tex.handle.reset();
     srb_tex.handle.reset();
     ico_tex.handle.reset();
@@ -676,8 +730,9 @@ struct AssetInspector::State {
       }
     } else if (EndsWith(name, ".TFX") || EndsWith(name, ".SAM")) {
       const std::string stem = name.substr(0, name.size() - kExtensionLength);
-      for (std::size_t i = 0; i < kTfmxBanks.size(); ++i) {
-        if (stem == kTfmxBanks[i]) {
+      for (std::size_t i = 0; i < assets::kAudioBankCount; ++i) {
+        const auto bank_id = static_cast<assets::AudioBankId>(i);
+        if (stem == assets::AudioSpec(bank_id).stem) {
           audio_index = static_cast<int>(i);
           audio_dirty = true;
           requested_tab = InspectorTab::kAudio;
@@ -1047,11 +1102,9 @@ struct AssetInspector::State {
       return;
     }
 
-    const std::string stem(kTfmxBanks[static_cast<std::size_t>(audio_index)]);
-    audio_bank = assets::DecodeTfmx(
-      archive->Require(stem + ".TFX"),
-      archive->Require(stem + ".SAM")
-    );
+    const auto bank_id = static_cast<assets::AudioBankId>(audio_index);
+    audio_bank = assets::LoadAudioBank(*archive, bank_id);
+    audio_synth.LoadBank(audio_bank);
     pcm_offset = 0;
     audio_dirty = false;
   }
@@ -1857,12 +1910,18 @@ struct AssetInspector::State {
   }
 
   void DrawAudioTab() {
+    std::array<const char*, assets::kAudioBankCount> bank_labels{};
+    for (std::size_t i = 0; i < assets::kAudioBankCount; ++i) {
+      bank_labels[i] =
+        assets::AudioSpec(static_cast<assets::AudioBankId>(i)).stem.data();
+    }
+
     if (
       ImGui::Combo(
         "TFMX Bank",
         &audio_index,
-        kTfmxBanks.data(),
-        static_cast<int>(kTfmxBanks.size())
+        bank_labels.data(),
+        static_cast<int>(bank_labels.size())
       )
     ) {
       audio_dirty = true;
@@ -1872,12 +1931,24 @@ struct AssetInspector::State {
       RebuildAudioBank();
     }
 
-    ImGui::Text(
-      "Song bytes: %zu | Sample bytes: %zu | SFX entries: %zu",
-      audio_bank.song_data.size(),
-      audio_bank.sample_data.size(),
-      audio_bank.sfx_entries.size()
-    );
+    const auto bank_id = static_cast<assets::AudioBankId>(audio_index);
+    if (audio_output && audio_output->IsOpen()) {
+      ImGui::Text(
+        "Audio: %d Hz stereo | Song bytes: %zu | Sample bytes: %zu | SFX: %zu",
+        audio_output->SampleRate(),
+        audio_bank.song_data.size(),
+        audio_bank.sample_data.size(),
+        audio_bank.sfx_entries.size()
+      );
+    } else {
+      ImGui::Text(
+        "Audio: unavailable | Song bytes: %zu | Sample bytes: %zu | SFX: %zu",
+        audio_bank.song_data.size(),
+        audio_bank.sample_data.size(),
+        audio_bank.sfx_entries.size()
+      );
+    }
+
     ImGui::Text(
       "Offsets: tracksteps=0x%X, patterns=0x%X, macros=0x%X",
       audio_bank.trackstep_offset,
@@ -1885,32 +1956,112 @@ struct AssetInspector::State {
       audio_bank.macro_table_offset
     );
 
+    if (ImGui::Button("Stop Music")) {
+      audio_synth.StopMusic();
+    }
+
+    ImGui::SameLine();
+    if (ImGui::Button("Stop SFX")) {
+      audio_synth.StopSfx();
+    }
+
+    ImGui::SameLine();
+    if (ImGui::Checkbox("Loop", &audio_loop)) {
+      audio_synth.SetMusicLoop(audio_loop);
+    }
+
+    ImGui::SameLine();
+    if (ImGui::Checkbox("Music", &audio_music_enabled)) {
+      audio_synth.SetMusicEnabled(audio_music_enabled);
+    }
+
+    ImGui::SameLine();
+    if (ImGui::Checkbox("SFX", &audio_sfx_enabled)) {
+      audio_synth.SetSfxEnabled(audio_sfx_enabled);
+    }
+
+    if (
+      ImGui::CollapsingHeader(
+        "Live Output Waveform",
+        ImGuiTreeNodeFlags_DefaultOpen
+      )
+    ) {
+      audio_scope.CopyLatest(scope_left, scope_right);
+      ImGui::PlotLines(
+        "##scope_l",
+        scope_left.data(),
+        static_cast<int>(scope_left.size()),
+        0,
+        "L",
+        kScopeMinVal,
+        kScopeMaxVal,
+        ImVec2(-1.0F, kScopePlotHeight)
+      );
+      ImGui::PlotLines(
+        "##scope_r",
+        scope_right.data(),
+        static_cast<int>(scope_right.size()),
+        0,
+        "R",
+        kScopeMinVal,
+        kScopeMaxVal,
+        ImVec2(-1.0F, kScopePlotHeight)
+      );
+    }
+
     if (ImGui::CollapsingHeader("Subsongs", ImGuiTreeNodeFlags_DefaultOpen)) {
       constexpr ImGuiTableFlags kTableFlags =
         ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg;
+      const int playing_subsong = audio_synth.CurrentSubsong();
+      const bool music_playing = audio_synth.IsMusicPlaying();
+      const auto subsong_count =
+        static_cast<std::size_t>(std::max(0, audio_synth.SubsongCount()));
+
       if (ImGui::BeginTable("tfmx_subsongs", kSubsongTableCols, kTableFlags)) {
-        ImGui::TableSetupColumn("Slot");
-        ImGui::TableSetupColumn("Start");
-        ImGui::TableSetupColumn("End");
-        ImGui::TableSetupColumn("Tempo");
+        ImGui::TableSetupColumn("Slot", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Name");
+        ImGui::TableSetupColumn("Start", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("End", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Tempo", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Playback", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableHeadersRow();
-        for (std::size_t i = 0; i < assets::kTfmxSubsongSlots; ++i) {
+
+        for (std::size_t i = 0; i < subsong_count; ++i) {
           const auto start = audio_bank.subsong_start[i];
           const auto end = audio_bank.subsong_end[i];
           const auto tempo = audio_bank.subsong_tempo[i];
-          if (start == 0 && end == 0 && tempo == 0 && i > 0) {
-            continue;
-          }
+          const bool is_active =
+            music_playing && playing_subsong == static_cast<int>(i);
+          const std::string_view label = audio::SubsongLabel(bank_id, i);
 
           ImGui::TableNextRow();
+          ImGui::PushID(static_cast<int>(i));
+
           ImGui::TableNextColumn();
           ImGui::Text("%zu", i);
+
+          ImGui::TableNextColumn();
+          ImGui::TextUnformatted(label.data(), label.data() + label.size());
+
           ImGui::TableNextColumn();
           ImGui::Text("%u", static_cast<unsigned>(start));
+
           ImGui::TableNextColumn();
           ImGui::Text("%u", static_cast<unsigned>(end));
+
           ImGui::TableNextColumn();
           ImGui::Text("%u", static_cast<unsigned>(tempo));
+
+          ImGui::TableNextColumn();
+          if (ImGui::SmallButton(is_active ? "Stop" : "Play")) {
+            if (is_active) {
+              audio_synth.StopMusic();
+            } else {
+              audio_synth.PlaySubsong(static_cast<int>(i), audio_loop);
+            }
+          }
+
+          ImGui::PopID();
         }
 
         ImGui::EndTable();
@@ -1918,40 +2069,65 @@ struct AssetInspector::State {
     }
 
     if (
-      !audio_bank.sfx_entries.empty() &&
-      ImGui::CollapsingHeader("Embedded SFX Descriptors")
+      !audio_bank.sfx_entries.empty() && ImGui::CollapsingHeader(
+                                           "Embedded SFX Descriptors",
+                                           ImGuiTreeNodeFlags_DefaultOpen
+                                         )
     ) {
       constexpr ImGuiTableFlags kTableFlags =
         ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg;
       if (ImGui::BeginTable("tfmx_sfx", kSfxTableCols, kTableFlags)) {
-        ImGui::TableSetupColumn("#");
-        ImGui::TableSetupColumn("Note");
-        ImGui::TableSetupColumn("Macro");
-        ImGui::TableSetupColumn("Vol");
-        ImGui::TableSetupColumn("Ch");
-        ImGui::TableSetupColumn("Detune");
-        ImGui::TableSetupColumn("Prio");
-        ImGui::TableSetupColumn("Dur");
+        ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Event");
+        ImGui::TableSetupColumn("Note", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Macro", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Vol", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Ch", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Detune", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Prio", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Dur", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Playback", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableHeadersRow();
+
         for (std::size_t i = 0; i < audio_bank.sfx_entries.size(); ++i) {
           const auto& sfx = audio_bank.sfx_entries[i];
+          const std::string_view label = audio::SfxLabel(bank_id, i);
           ImGui::TableNextRow();
+          ImGui::PushID(static_cast<int>(i));
+
           ImGui::TableNextColumn();
           ImGui::Text("%zu", i);
+
+          ImGui::TableNextColumn();
+          ImGui::TextUnformatted(label.data(), label.data() + label.size());
+
           ImGui::TableNextColumn();
           ImGui::Text("%u", static_cast<unsigned>(sfx.note));
+
           ImGui::TableNextColumn();
           ImGui::Text("%u", static_cast<unsigned>(sfx.macro));
+
           ImGui::TableNextColumn();
           ImGui::Text("%u", static_cast<unsigned>(sfx.volume));
+
           ImGui::TableNextColumn();
           ImGui::Text("%u", static_cast<unsigned>(sfx.channel));
+
           ImGui::TableNextColumn();
           ImGui::Text("%d", static_cast<int>(sfx.detune));
+
           ImGui::TableNextColumn();
           ImGui::Text("%u", static_cast<unsigned>(sfx.priority));
+
           ImGui::TableNextColumn();
           ImGui::Text("%u", static_cast<unsigned>(sfx.duration));
+
+          ImGui::TableNextColumn();
+          if (ImGui::SmallButton("Play")) {
+            audio_synth.TriggerSfx(i);
+          }
+
+          ImGui::PopID();
         }
 
         ImGui::EndTable();
@@ -1959,10 +2135,8 @@ struct AssetInspector::State {
     }
 
     if (
-      !audio_bank.sample_data.empty() && ImGui::CollapsingHeader(
-                                           "PCM Sample Waveform",
-                                           ImGuiTreeNodeFlags_DefaultOpen
-                                         )
+      !audio_bank.sample_data.empty() &&
+      ImGui::CollapsingHeader("Raw .SAM Sample Bank")
     ) {
       const int total = static_cast<int>(audio_bank.sample_data.size());
       ImGui::SliderInt(

@@ -29,6 +29,53 @@ function(kellogg_fetch_catch)
     set(CMAKE_MODULE_PATH "${CMAKE_MODULE_PATH}" PARENT_SCOPE)
 endfunction()
 
+function(kellogg_fetch_tfmx)
+    FetchContent_Declare(kellogg_tfmx_src
+        URL https://codeload.github.com/mschwendt/libtfmxaudiodecoder/tar.gz/f85eae026dfa3db0efa29a235f3a2582b5f1befe
+        URL_HASH SHA256=7f6df93ea8f525241ce1ef4ecfd795054cc13610780410aa7aa34ccb48de596e
+        DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+        SYSTEM
+    )
+    FetchContent_MakeAvailable(kellogg_tfmx_src)
+
+    if(NOT TARGET kellogg_tfmx)
+        set(tfmx_gen_dir "${CMAKE_BINARY_DIR}/generated/kellogg_tfmx")
+        file(MAKE_DIRECTORY "${tfmx_gen_dir}")
+        file(WRITE "${tfmx_gen_dir}/Config.h"
+            "#define HAVE_STDINT_H 1\n"
+            "#define HAVE_INTTYPES_H 1\n"
+            "#define HAVE_STRING_H 1\n"
+            "#define HAVE_STDLIB_H 1\n"
+        )
+
+        file(GLOB tfmx_sources
+            "${kellogg_tfmx_src_SOURCE_DIR}/src/*.cpp"
+            "${kellogg_tfmx_src_SOURCE_DIR}/src/Chris/*.cpp"
+            "${kellogg_tfmx_src_SOURCE_DIR}/src/Chris/DNS/*.cpp"
+            "${kellogg_tfmx_src_SOURCE_DIR}/src/Jochen/*.cpp"
+        )
+
+        add_library(kellogg_tfmx STATIC ${tfmx_sources})
+        target_include_directories(kellogg_tfmx SYSTEM
+            PUBLIC
+                "${kellogg_tfmx_src_SOURCE_DIR}/src"
+            PRIVATE
+                "${tfmx_gen_dir}"
+                "${kellogg_tfmx_src_SOURCE_DIR}/src/Chris"
+                "${kellogg_tfmx_src_SOURCE_DIR}/src/Chris/DNS"
+                "${kellogg_tfmx_src_SOURCE_DIR}/src/Jochen"
+        )
+        set_target_properties(kellogg_tfmx PROPERTIES
+            CXX_STANDARD 17
+            CXX_STANDARD_REQUIRED ON
+            CXX_EXTENSIONS OFF
+        )
+        if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+            target_compile_options(kellogg_tfmx PRIVATE -w)
+        endif()
+    endif()
+endfunction()
+
 function(kellogg_fetch_imgui)
     FetchContent_Declare(kellogg_imgui_src
         URL https://codeload.github.com/ocornut/imgui/tar.gz/refs/tags/v1.93.1

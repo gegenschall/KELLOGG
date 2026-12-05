@@ -38,6 +38,22 @@ add_library(kellogg_assets STATIC
 target_include_directories(kellogg_assets PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(kellogg_assets PUBLIC kellogg_project_options)
 
+kellogg_fetch_tfmx()
+
+add_library(kellogg_audio STATIC
+    src/audio/audio_catalog.cc
+    src/audio/tfmx_module_builder.cc
+    src/audio/tfmx_synthesizer.cc
+)
+target_include_directories(kellogg_audio PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(kellogg_audio
+    PUBLIC
+        kellogg_assets
+        kellogg_project_options
+    PRIVATE
+        kellogg_tfmx
+)
+
 add_library(kellogg_presentation STATIC
     src/presentation/font_renderer.cc
     src/presentation/hud_renderer.cc
@@ -66,6 +82,7 @@ if(KELLOGG_BUILD_APP)
 
     add_library(kellogg_platform STATIC
         src/platform/application.cc
+        src/platform/audio_output.cc
     )
     target_include_directories(kellogg_platform PUBLIC "${PROJECT_SOURCE_DIR}/src")
     target_link_libraries(kellogg_platform
@@ -100,7 +117,9 @@ if(KELLOGG_BUILD_APP)
                 kellogg_project_options
             PRIVATE
                 kellogg_assets
+                kellogg_audio
                 kellogg_engine
+                kellogg_platform
                 kellogg_presentation
                 kellogg_imgui
                 SDL3::SDL3-static
@@ -153,6 +172,23 @@ if(BUILD_TESTING)
         PROPERTIES LABELS "headless"
     )
 
+    add_executable(kellogg_audio_tests
+        tests/audio/tfmx_synthesizer_test.cc
+    )
+    target_compile_definitions(kellogg_audio_tests
+        PRIVATE
+            KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+    )
+    target_link_libraries(kellogg_audio_tests
+        PRIVATE
+            kellogg_audio
+            kellogg_project_options
+            Catch2::Catch2WithMain
+    )
+    catch_discover_tests(kellogg_audio_tests
+        PROPERTIES LABELS "headless"
+    )
+
     add_executable(kellogg_presentation_tests
         tests/presentation/presentation_test.cc
     )
@@ -189,7 +225,7 @@ if(BUILD_TESTING)
             PROPERTIES
                 LABELS "platform"
                 TIMEOUT 15
-                ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software"
+                ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy"
         )
 
         add_test(
@@ -222,7 +258,7 @@ if(BUILD_TESTING)
                 PROPERTIES
                     LABELS "platform"
                     TIMEOUT 15
-                    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software"
+                    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy"
             )
 
             add_test(

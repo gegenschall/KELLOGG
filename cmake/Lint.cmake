@@ -27,6 +27,7 @@ set(lint_sources)
 foreach(target IN ITEMS
     kellogg_engine
     kellogg_assets
+    kellogg_audio
     kellogg_presentation
     kellogg_platform
     kellogg_app
@@ -34,6 +35,7 @@ foreach(target IN ITEMS
     kellogg_inspector
     kellogg_engine_tests
     kellogg_assets_tests
+    kellogg_audio_tests
     kellogg_presentation_tests
     kellogg_platform_tests
     kellogg_inspector_tests

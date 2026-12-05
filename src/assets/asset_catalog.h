@@ -9,11 +9,13 @@
 #include "assets/floppy_archive.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
+#include "assets/tfmx.h"
 
 namespace kellogg::assets {
 
 inline constexpr std::size_t kCharacterCount = 4;
 inline constexpr std::size_t kWorldCount = 3;
+inline constexpr std::size_t kAudioBankCount = 3;
 inline constexpr int kTitleScreenWidth = 320;
 inline constexpr int kTitleScreenHeight = 480;
 
@@ -28,6 +30,12 @@ enum class WorldId : std::uint8_t {
   kWorld1 = 1,
   kWorld2 = 2,
   kWorld3 = 3,
+};
+
+enum class AudioBankId : std::uint8_t {
+  kTitel = 0,
+  kTitel2 = 1,
+  kOngame2 = 2,
 };
 
 struct CharacterAssetSpec {
@@ -46,6 +54,13 @@ struct WorldAssetSpec {
   std::string_view animated_tileset_file;
 };
 
+struct AudioBankSpec {
+  AudioBankId id = AudioBankId::kTitel;
+  std::string_view stem;
+  std::string_view tfx_file;
+  std::string_view sam_file;
+};
+
 struct SmallFontAssets {
   PccImage letters;
   PccImage symbols;
@@ -62,6 +77,7 @@ struct HudAssets {
 
 [[nodiscard]] const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept;
 [[nodiscard]] const WorldAssetSpec& WorldSpec(WorldId id) noexcept;
+[[nodiscard]] const AudioBankSpec& AudioSpec(AudioBankId id) noexcept;
 [[nodiscard]] std::string CharacterCerealTilesetFile(
   CharacterId character,
   WorldId world
@@ -89,6 +105,10 @@ struct HudAssets {
 [[nodiscard]] SpriteSheet LoadCharacterSprites(
   const FloppyArchive& archive,
   CharacterId character
+);
+[[nodiscard]] TfmxBank LoadAudioBank(
+  const FloppyArchive& archive,
+  AudioBankId bank
 );
 
 }  // namespace kellogg::assets

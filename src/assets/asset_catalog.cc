@@ -10,6 +10,7 @@
 #include "assets/floppy_archive.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
+#include "assets/tfmx.h"
 
 namespace kellogg::assets {
 namespace {
@@ -76,6 +77,27 @@ constexpr std::array<WorldAssetSpec, kWorldCount> kWorldSpecs = {{
   },
 }};
 
+constexpr std::array<AudioBankSpec, kAudioBankCount> kAudioBankSpecs = {{
+  {
+    .id = AudioBankId::kTitel,
+    .stem = "TITEL",
+    .tfx_file = "TITEL.TFX",
+    .sam_file = "TITEL.SAM",
+  },
+  {
+    .id = AudioBankId::kTitel2,
+    .stem = "TITEL2",
+    .tfx_file = "TITEL2.TFX",
+    .sam_file = "TITEL2.SAM",
+  },
+  {
+    .id = AudioBankId::kOngame2,
+    .stem = "ONGAME2",
+    .tfx_file = "ONGAME2.TFX",
+    .sam_file = "ONGAME2.SAM",
+  },
+}};
+
 struct TitleQuadrant {
   std::string_view file;
   int dst_x = 0;
@@ -133,6 +155,15 @@ const WorldAssetSpec& WorldSpec(WorldId id) noexcept {
   }
 
   return kWorldSpecs[0];
+}
+
+const AudioBankSpec& AudioSpec(AudioBankId id) noexcept {
+  const auto index = static_cast<std::size_t>(id);
+  if (index < kAudioBankSpecs.size()) {
+    return kAudioBankSpecs[index];
+  }
+
+  return kAudioBankSpecs[0];
 }
 
 std::string CharacterCerealTilesetFile(CharacterId character, WorldId world) {
@@ -241,6 +272,14 @@ SpriteSheet LoadCharacterSprites(
   CharacterId character
 ) {
   return DecodeSrb(archive.Require(CharacterSpec(character).srb_file));
+}
+
+TfmxBank LoadAudioBank(const FloppyArchive& archive, AudioBankId bank) {
+  const auto& spec = AudioSpec(bank);
+  return DecodeTfmx(
+    archive.Require(spec.tfx_file),
+    archive.Require(spec.sam_file)
+  );
 }
 
 }  // namespace kellogg::assets

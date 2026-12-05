@@ -2,8 +2,13 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <filesystem>
+#include <span>
+
+#include "platform/audio_output.h"
 
 namespace kellogg::platform {
 namespace {
@@ -53,6 +58,15 @@ TEST_CASE("Application loads floppy archive and iterates cleanly") {
   quit_event.type = SDL_EVENT_QUIT;
   REQUIRE(SDL_PushEvent(&quit_event));
   REQUIRE_FALSE(app.Iterate());
+}
+
+TEST_CASE("AudioOutput opens dummy playback stream and closes cleanly") {
+  AudioOutput output([](std::span<std::int16_t> pcm) {
+    std::fill(pcm.begin(), pcm.end(), std::int16_t{0});
+  });
+
+  REQUIRE(output.IsOpen());
+  REQUIRE(output.SampleRate() == kDefaultAudioSampleRate);
 }
 
 }  // namespace
