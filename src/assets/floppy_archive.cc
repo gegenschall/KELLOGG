@@ -35,6 +35,16 @@ FloppyArchive::FloppyArchive(
 )
     : files_(std::move(files)) {}
 
+std::filesystem::path FloppyArchive::ResolvePath(
+  const std::filesystem::path& data_dir_or_file
+) {
+  if (std::filesystem::is_regular_file(data_dir_or_file)) {
+    return data_dir_or_file;
+  }
+
+  return data_dir_or_file / "PCKELL.SET";
+}
+
 FloppyArchive FloppyArchive::LoadFromFile(
   const std::filesystem::path& pckell_set
 ) {

@@ -1,53 +1,106 @@
 #include "game/game_strings.h"
 
 #include <array>
-#include <string_view>
 
 namespace kellogg::game {
 namespace {
 
-constexpr std::array<std::string_view, 12> kManualPage1De = {
-  "STEUERUNG JOYSTICK:",
-  "MIT DEM JOYSTICK STEUERST DU",
-  "DIE FIGUR NACH LINKS UND RECHTS.",
-  "MIT DEM ERSTEN KNOPF KANN DIE",
-  "FIGUR SPRINGEN, MIT JOYSTICK",
-  "UNTEN KANN SICH DIE FIGUR DUCKEN.",
-  "MIT DEM ZWEITEN KNOPF AKTIVIERST",
-  "DU DIE FÄHIGKEITEN DER FIGUREN...",
-  "TONY:    RENNEN",
-  "SMACKS:  WASSERBLASEN",
-  "COCO:    HANGELN UND KLETTERN",
-  "TOUCAN:  FLIEGEN",
-};
+// Exact 1994 verbatim Manual pages & Y coordinates from START.EXE
+// FUN_1008_2ab5.
+constexpr std::array<PositionedLine, 12> kManualPage1De = {{
+  {40, "STEUERUNG JOYSTICK:"},
+  {48, "MIT DEM JOYSTICK STEUERST DU DIE"},
+  {56, "FIGUR NACH LINKS UND RECHTS. MIT"},
+  {64, "DEM ERSTEN KNOPF KANN DIE FIGUR"},
+  {72, "SPRINGEN, MIT JOYSTICK UNTEN"},
+  {80, "KANN SICH DIE FIGUR DUCKEN."},
+  {88, "MIT DEM ZWEITEN KNOPF AKTIVIERST"},
+  {96, "DU DIE FÄHIGKEITEN DER FIGUREN..."},
+  {106, "TONY:    RENNEN"},
+  {114, "SMACKS:  WASSERBLASEN"},
+  {122, "COCO:    HANGELN UND KLETTERN"},
+  {130, "TOUCAN:  FLIEGEN"},
+}};
 
-constexpr std::array<std::string_view, 11> kManualPage2De = {
-  "STEUERUNG TASTATUR:",
-  "MIT DEN PFEILTASTEN LINKS-RECHTS",
-  "BEWEGST DU DIE SPIELFIGUR IN DIE",
-  "JEWEILIGE RICHTUNG. MIT PFEIL-",
-  "TASTE OBEN ODER LEERTASTE KANN",
-  "DIE FIGUR SPRINGEN, MIT PFEIL-",
-  "TASTE NACH UNTEN KANN SICH DIE",
-  "FIGUR DUCKEN.",
-  "MIT DER ALT-TASTE WERDEN DIE",
-  "SPEZIELLEN FÄHIGKEITEN DER",
-  "FIGUREN WIE VORHER ERKLÄRT AKTIVIERT.",
-};
+constexpr std::array<PositionedLine, 12> kManualPage2De = {{
+  {41, "STEUERUNG TASTATUR:"},
+  {49, "MIT DEN PFEILTASTEN LINKS-RECHTS"},
+  {57, "BEWEGST DU DIE SPIELFIGUR IN DIE"},
+  {65, "JEWEILIGE RICHTUNG. MIT PFEIL-"},
+  {73, "TASTE OBEN ODER LEERTASTE KANN"},
+  {81, "DIE FIGUR SPRINGEN, MIT PFEIL-"},
+  {89, "TASTE NACH UNTEN KANN SICH DIE"},
+  {97, "FIGUR DUCKEN."},
+  {106, "MIT DER ALT-TASTE WERDEN DIE"},
+  {114, "SPEZIELLEN FÄHIGKEITEN DER"},
+  {122, "FIGUREN WIE VORHER ERKLÄRT"},
+  {130, "AKTIVIERT."},
+}};
 
-constexpr std::array<std::string_view, 11> kManualPage3De = {
-  "SPEZIELLE FÄHIGKEITEN WERDEN",
-  "MEISTENS AKTIVIERT, INDEM MAN",
-  "DEN JOYSTICK IN EINE RICHTUNG",
-  "DRÜCKT, ZUM BEISPIEL:",
-  "RENNEN:   LINKS/RECHTS UND KNOPF",
-  "KLETTERN: OBEN/UNTEN UND KNOPF",
-  "FLIEGEN:  SPRINGEN UND KNOPF",
-  "IM FOLGENDEN ABSCHNITT WERDEN",
-  "SPIELELEMENTE ERKLÄRT, INDEM",
-  "MAN DIE FRAGEZEICHEN BERÜHRT.",
-  "NUN VIEL SPAß BEIM SPIELEN!",
-};
+constexpr std::array<PositionedLine, 11> kManualPage3De = {{
+  {43, "SPEZIELLE FÄHIGKEITEN WERDEN"},
+  {51, "MEISTENS AKTIVIERT, INDEM MAN"},
+  {59, "DEN JOYSTICK IN EINE RICHTUNG"},
+  {67, "DRÜCKT, ZUM BEISPIEL:"},
+  {75, "RENNEN:   LINKS/RECHTS UND KNOPF"},
+  {83, "KLETTERN: OBEN/UNTEN UND KNOPF"},
+  {91, "FLIEGEN:  SPRINGEN UND KNOPF"},
+  {102, "IM FOLGENDEN ABSCHNITT WERDEN"},
+  {110, "SPIELELEMENTE ERKLÄRT, INDEM"},
+  {118, "MAN DIE FRAGEZEICHEN BERÜHRT."},
+  {126, "NUN VIEL SPAß BEIM SPIELEN!"},
+}};
+
+// Exact 1994 2-column rolling credits from START.EXE FUN_1008_1e67.
+constexpr std::array<PositionedLine, 1> kCredit1De = {{
+  {175, "           FREEGAMES #3           "},
+}};
+constexpr std::array<PositionedLine, 2> kCredit2De = {{
+  {170, "         AGENTUR  MICHAEL CONRAD  "},
+  {180, "                  UND LEO BURNETT "},
+}};
+constexpr std::array<PositionedLine, 3> kCredit3De = {{
+  {165, "    REALISATION   RAUSER          "},
+  {175, "                  ADVERTAINMENT   "},
+  {185, "                  GMBH  REUTLINGEN"},
+}};
+constexpr std::array<PositionedLine, 1> kCredit4De = {{
+  {175, "  PRODUZIERT VON  FACTOR 5        "},
+}};
+constexpr std::array<PositionedLine, 2> kCredit5De = {{
+  {170, "     PC-PROGRAMM  M. WIEDERWACH   "},
+  {180, "                  MARC KAMRADT    "},
+}};
+constexpr std::array<PositionedLine, 3> kCredit6De = {{
+  {165, " ANIMATIONEN UND                  "},
+  {175, "  ILLUSTRATIONEN  HARTWIG         "},
+  {185, "                  NIEDERGASSEL    "},
+}};
+constexpr std::array<PositionedLine, 2> kCredit7De = {{
+  {170, "          GRAFIK  S. STEINBERG    "},
+  {180, "                  DETLEV HASTIK   "},
+}};
+constexpr std::array<PositionedLine, 2> kCredit8De = {{
+  {170, "SOUNDEFFEKTE UND                  "},
+  {180, "           MUSIK  RUDI STEMBER    "},
+}};
+constexpr std::array<PositionedLine, 3> kCredit9De = {{
+  {165, "     LEVELDESIGN  A. LIEBESKIND   "},
+  {175, "                  T. POTTKÄMPER   "},
+  {185, "                  S. KARL         "},
+}};
+constexpr std::array<PositionedLine, 2> kCredit10De = {{
+  {170, "  PROJEKTLEITUNG                  "},
+  {180, "      UND DESIGN  TEUT WEIDEMANN  "},
+}};
+constexpr std::array<PositionedLine, 2> kCredit11De = {{
+  {170, "PROJEKTÜBERWACHUNG                "},
+  {180, "                 JULIAN EGGEBRECHT"},
+}};
+constexpr std::array<PositionedLine, 2> kCredit12De = {{
+  {170, "  VERANTWORTLICH                  "},
+  {180, "     BEI KELLOGG  UWE DITTMAR     "},
+}};
 
 constexpr GameStrings kGermanStrings{
   .main_menu_items =
@@ -64,10 +117,8 @@ constexpr GameStrings kGermanStrings{
   .options_sfx_off = "EFFEKTE AUS",
   .options_exit = "EXIT",
 
-  .highscores_title = "HIGHSCORES",
-  .highscores_header = "  NAME      SCORE  ITEMS LEV",
+  .highscores_header = "   NAME      SCORE  ITEMS LEV",
 
-  .sound_test_title = "SOUND TEST",
   .sound_test_stop_music = "STOP MUSIK",
   .sound_test_fx_prefix = "FX ",
   .sound_test_exit = "EXIT",
@@ -89,34 +140,33 @@ constexpr GameStrings kGermanStrings{
       "COCO",
     },
 
-  .freeware_notice =
-    {
-      "DIESES SPIEL IST INNERHALB",
-      "DEUTSCHLANDS FREI KOPIERBAR.",
-      "GIB ES DEINEN FREUNDEN!",
-      "KOMMERZIELLE VERWERTUNG NUR MIT",
-      "GENEHMIGUNG DER KELLOGG",
-      "(DEUTSCHLAND) GMBH, BREMEN.",
-      "TONY, SMACKS, COCO UND",
-      "TOUCAN SAM SIND EINGETRAGENE",
-      "WARENZEICHEN DER",
-      "KELLOGG COMPANY, USA",
-      "FÜR FRAGEN: HOTLINE 07121-930983",
-    },
+  .freeware_notice = {{
+    {40, "DIESES SPIEL IST INNERHALB"},
+    {48, "DEUTSCHLANDS FREI KOPIERBAR."},
+    {56, "GIB ES DEINEN FREUNDEN!"},
+    {68, "KOMMERZIELLE VERWERTUNG NUR MIT"},
+    {76, "GENEHMIGUNG DER KELLOGG"},
+    {84, "(DEUTSCHLAND) GMBH, BREMEN."},
+    {96, "TONY, SMACKS, COCO UND"},
+    {104, "TOUCAN SAM SIND EINGETRAGENE"},
+    {112, "WARENZEICHEN DER"},
+    {120, "KELLOGG COMPANY, USA"},
+    {128, "FÜR FRAGEN: HOTLINE 07121-930983"},
+  }},
 
   .rolling_credits = {{
-    {"", "FREEGAMES #3", ""},
-    {"AGENTUR", "MICHAEL CONRAD", "UND LEO BURNETT"},
-    {"REALISATION", "RAUSER ADVERTAINMENT", "GMBH REUTLINGEN"},
-    {"PRODUZIERT VON", "FACTOR 5", ""},
-    {"PC-PROGRAMM", "M. WIEDERWACH", "MARC KAMRADT"},
-    {"ANIMATIONEN UND", "ILLUSTRATIONEN", "HARTWIG NIEDERGASSEL"},
-    {"GRAFIK", "S. STEINBERG", "DETLEV HASTIK"},
-    {"SOUNDEFFEKTE UND", "MUSIK", "RUDI STEMBER"},
-    {"LEVELDESIGN", "A. LIEBESKIND", "T. POTTKÄMPER / S. KARL"},
-    {"PROJEKTLEITUNG", "UND DESIGN", "TEUT WEIDEMANN"},
-    {"PROJEKTÜBERWACHUNG", "JULIAN EGGEBRECHT", ""},
-    {"VERANTWORTLICH", "BEI KELLOGG", "UWE DITTMAR"},
+    {kCredit1De},
+    {kCredit2De},
+    {kCredit3De},
+    {kCredit4De},
+    {kCredit5De},
+    {kCredit6De},
+    {kCredit7De},
+    {kCredit8De},
+    {kCredit9De},
+    {kCredit10De},
+    {kCredit11De},
+    {kCredit12De},
   }},
 
   .manual_pages =
@@ -128,9 +178,7 @@ constexpr GameStrings kGermanStrings{
 
   .cheat_enabled_banner = "CHEAT-MODE AKTIV",
   .extra_lives_banner = "6 LEBEN AKTIV",
-  .press_key_hint = "- TASTE DRÜCKEN -",
-  .overworld_hint = "LINKS/RECHTS: LEVEL   SPACE: START",
-  .level_preview_hint = "PFEILE: KAMERA   ESC: ZURÜCK",
+  .tutorial_title = "TUTORIAL (W1L0)",
 };
 
 }  // namespace

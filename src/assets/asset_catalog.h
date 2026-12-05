@@ -1,6 +1,7 @@
 #ifndef KELLOGG_ASSETS_ASSET_CATALOG_H_
 #define KELLOGG_ASSETS_ASSET_CATALOG_H_
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -75,6 +76,32 @@ struct HudAssets {
   SpriteSheet sprites;  // GAMEBAR.SRB (digits, hearts, keys, sparkles)
 };
 
+struct IntroAssets {
+  PccImage rauser1;
+  PccImage rauser2;
+  PccImage rauser3;
+  PccImage factor5;
+  PccImage kelloggs;
+  PccImage title_screen;
+};
+
+struct MenuAssets {
+  PccImage background;
+  PccImage party1;
+  PccImage party2;
+};
+
+struct OverworldAssets {
+  PccImage background;
+  PccImage node_active;
+  PccImage stone_active;
+  PccImage node_done;
+  PccImage stone_done;
+  std::array<PccImage, kCharacterCount> character_icons;
+  PccImage world2_overlay;
+  PccImage world3_overlay;
+};
+
 [[nodiscard]] const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept;
 [[nodiscard]] const WorldAssetSpec& WorldSpec(WorldId id) noexcept;
 [[nodiscard]] const AudioBankSpec& AudioSpec(AudioBankId id) noexcept;
@@ -102,6 +129,9 @@ struct HudAssets {
 [[nodiscard]] SmallFontAssets LoadSmallFontAssets(const FloppyArchive& archive);
 [[nodiscard]] LargeFontAssets LoadLargeFontAssets(const FloppyArchive& archive);
 [[nodiscard]] HudAssets LoadHudAssets(const FloppyArchive& archive);
+[[nodiscard]] IntroAssets LoadIntroAssets(const FloppyArchive& archive);
+[[nodiscard]] MenuAssets LoadMenuAssets(const FloppyArchive& archive);
+[[nodiscard]] OverworldAssets LoadOverworldAssets(const FloppyArchive& archive);
 [[nodiscard]] SpriteSheet LoadCharacterSprites(
   const FloppyArchive& archive,
   CharacterId character

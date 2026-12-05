@@ -1,0 +1,471 @@
+#include "game/menu_screens.h"
+
+#include <array>
+#include <cstddef>
+#include <format>
+#include <string>
+#include <string_view>
+
+#include "assets/asset_catalog.h"
+#include "audio/audio_catalog.h"
+#include "engine/blitter.h"
+#include "engine/framebuffer.h"
+#include "game/audio_controller.h"
+#include "game/game_session.h"
+#include "game/game_strings.h"
+#include "game/hiscore_table.h"
+#include "game/input_state.h"
+#include "game/screen_helpers.h"
+#include "presentation/large_font_renderer.h"
+#include "presentation/palette.h"
+#include "presentation/small_font_renderer.h"
+
+namespace kellogg::game {
+namespace {
+
+// Exact Y positions from START.EXE FUN_1008_204e, FUN_1008_3567, FUN_1008_314c.
+constexpr std::array<int, kMainMenuItemCount> kMenuItemYs = {
+  45,
+  60,
+  75,
+  90,
+  110,
+};
+constexpr int kMenuIdxHighscores = 0;
+constexpr int kMenuIdxManual = 1;
+constexpr int kMenuIdxOptions = 2;
+constexpr int kMenuIdxStart = 3;
+constexpr int kMenuIdxQuit = 4;
+
+constexpr int kOptionsItemCount = 3;
+constexpr int kOptionsDefaultCursor = 2;  // EXIT
+constexpr std::array<int, kOptionsItemCount> kOptionsItemYs = {60, 75, 110};
+
+constexpr int kSoundTestItemCount = 4;
+constexpr int kSoundTestDefaultCursor = 2;  // FX 0
+constexpr std::array<int, kSoundTestItemCount> kSoundTestItemYs = {
+  50,
+  65,
+  80,
+  110,
+};
+constexpr int kSoundTestMaxSfx = 15;  // FX 0..14 in original Sound Test
+
+constexpr int kHighscoreX = 29;          // 0x1d in FUN_1008_25bd
+constexpr int kHighscoreHeaderY = 44;    // 0x2c
+constexpr int kHighscoreRowStartY = 58;  // 0x3a
+constexpr int kHighscoreRowStepY = 10;
+
+constexpr int kBannerFrames = 140;
+constexpr int kBannerY = 34;
+
+constexpr std::size_t kCheatBufferLen = 15;
+constexpr std::string_view kCheatSoundTest = "ILOVEKELLOGGS";
+constexpr std::string_view kCheatMode = "PCENGINEBYNEON";
+constexpr std::string_view kCheatExtraLives = "SMACKSAREGREAT";
+
+}  // namespace
+
+MenuScreens::MenuScreens(
+  const assets::MenuAssets& menu_assets,
+  const presentation::SmallFontRenderer& small_font,
+  const presentation::LargeFontRenderer& large_font,
+  const GameStrings& strings,
+  const HiscoreTable& hiscores,
+  AudioController& audio,
+  engine::Framebuffer& framebuffer
+) noexcept
+    : menu_assets_(menu_assets),
+      small_font_(small_font),
+      large_font_(large_font),
+      strings_(strings),
+      hiscores_(hiscores),
+      audio_(audio),
+      framebuffer_(framebuffer),
+      palette_(presentation::ToRgbaPalette(menu_assets.background.palette)),
+      selected_menu_(kMenuIdxStart) {}
+
+engine::RgbaPalette MenuScreens::EnterMainMenu(bool reset_cursor) {
+  screen_ = GameScreen::kMainMenu;
+  if (reset_cursor) {
+    selected_menu_ = kMenuIdxStart;
+  }
+
+  blink_tick_ = kBlinkHiddenFrames;
+  EnsureFramebufferSize(
+    framebuffer_,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  audio_.PlayTrack(audio::MusicTrack::kTitleMenu, true);
+  RenderMainMenu();
+  return palette_;
+}
+
+void MenuScreens::EnterHighScores() {
+  screen_ = GameScreen::kHighScores;
+  EnsureFramebufferSize(
+    framebuffer_,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  RenderHighScores();
+}
+
+void MenuScreens::EnterManual() {
+  screen_ = GameScreen::kManual;
+  manual_page_ = 0;
+  EnsureFramebufferSize(
+    framebuffer_,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  RenderManual();
+}
+
+void MenuScreens::EnterOptions() {
+  screen_ = GameScreen::kOptions;
+  selected_option_ = kOptionsDefaultCursor;
+  blink_tick_ = kBlinkHiddenFrames;
+  EnsureFramebufferSize(
+    framebuffer_,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  RenderOptions();
+}
+
+void MenuScreens::EnterSoundTest() {
+  screen_ = GameScreen::kSoundTest;
+  sound_test_cursor_ = kSoundTestDefaultCursor;
+  blink_tick_ = kBlinkHiddenFrames;
+  EnsureFramebufferSize(
+    framebuffer_,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  audio_.EnsureBankLoaded(assets::AudioBankId::kOngame2);
+  audio_.StopMusic();
+  RenderSoundTest();
+}
+
+void MenuScreens::RenderMainMenu() {
+  engine::Blitter blitter(framebuffer_);
+  DrawMenuBackdrop(blitter, menu_assets_, true);
+  DrawBlinkingMenu(
+    blitter,
+    large_font_,
+    strings_.main_menu_items,
+    kMenuItemYs,
+    selected_menu_,
+    blink_tick_
+  );
+
+  if (banner_ticks_remaining_ > 0 && !banner_text_.empty()) {
+    small_font_.DrawCentered(blitter, kScreenCenterX, kBannerY, banner_text_);
+  }
+
+  DrawRollingCredits(blitter, small_font_, strings_, credit_tick_);
+}
+
+void MenuScreens::RenderHighScores() {
+  engine::Blitter blitter(framebuffer_);
+  DrawMenuBackdrop(blitter, menu_assets_, false);
+
+  small_font_
+    .Draw(blitter, kHighscoreX, kHighscoreHeaderY, strings_.highscores_header);
+
+  const auto& entries = hiscores_.Entries();
+  for (std::size_t i = 0; i < entries.size(); ++i) {
+    const HiscoreEntry& e = entries[i];
+    const std::string line = std::format(
+      "{}. {:<8}{:7}{:7}{:4}",
+      i + 1U,
+      e.name,
+      e.score,
+      e.total_items,
+      e.level_reached
+    );
+    small_font_.Draw(
+      blitter,
+      kHighscoreX,
+      kHighscoreRowStartY + static_cast<int>(i) * kHighscoreRowStepY,
+      line
+    );
+  }
+
+  DrawRollingCredits(blitter, small_font_, strings_, credit_tick_);
+}
+
+void MenuScreens::RenderManual() {
+  engine::Blitter blitter(framebuffer_);
+  DrawMenuBackdrop(blitter, menu_assets_, false);
+  DrawCompactLines(blitter, small_font_, strings_.manual_pages[manual_page_]);
+}
+
+void MenuScreens::RenderOptions() {
+  engine::Blitter blitter(framebuffer_);
+  DrawMenuBackdrop(blitter, menu_assets_, true);
+
+  const std::array<std::string_view, kOptionsItemCount> labels = {
+    audio_.MusicEnabled() ? strings_.options_music_on
+                          : strings_.options_music_off,
+    audio_.SfxEnabled() ? strings_.options_sfx_on : strings_.options_sfx_off,
+    strings_.options_exit,
+  };
+  DrawBlinkingMenu(
+    blitter,
+    large_font_,
+    labels,
+    kOptionsItemYs,
+    selected_option_,
+    blink_tick_
+  );
+  DrawRollingCredits(blitter, small_font_, strings_, credit_tick_);
+}
+
+void MenuScreens::RenderSoundTest() {
+  engine::Blitter blitter(framebuffer_);
+  DrawMenuBackdrop(blitter, menu_assets_, true);
+
+  const std::string_view track_label =
+    strings_.sound_test_tracks[static_cast<std::size_t>(sound_test_track_)];
+  const std::string sfx_line =
+    std::format("{}{}", strings_.sound_test_fx_prefix, sound_test_sfx_);
+
+  const std::array<std::string_view, kSoundTestItemCount> labels = {
+    track_label,
+    strings_.sound_test_stop_music,
+    sfx_line,
+    strings_.sound_test_exit,
+  };
+  DrawBlinkingMenu(
+    blitter,
+    large_font_,
+    labels,
+    kSoundTestItemYs,
+    sound_test_cursor_,
+    blink_tick_
+  );
+  DrawRollingCredits(blitter, small_font_, strings_, credit_tick_);
+}
+
+void MenuScreens::HandleCheatChar(char ch) {
+  if (ch < 'A' || ch > 'Z') {
+    return;
+  }
+
+  cheat_buffer_.push_back(ch);
+  if (cheat_buffer_.size() > kCheatBufferLen) {
+    cheat_buffer_.erase(0, cheat_buffer_.size() - kCheatBufferLen);
+  }
+
+  if (cheat_buffer_.ends_with(kCheatSoundTest)) {
+    cheat_buffer_.clear();
+    EnterSoundTest();
+  } else if (cheat_buffer_.ends_with(kCheatMode)) {
+    cheat_buffer_.clear();
+    cheat_mode_ = true;
+    banner_text_ = strings_.cheat_enabled_banner;
+    banner_ticks_remaining_ = kBannerFrames;
+  } else if (cheat_buffer_.ends_with(kCheatExtraLives)) {
+    cheat_buffer_.clear();
+    starting_lives_ = kCheatStartingLives;
+    banner_text_ = strings_.extra_lives_banner;
+    banner_ticks_remaining_ = kBannerFrames;
+  }
+}
+
+MenuAction MenuScreens::TickMainMenu(const InputState& input) {
+  ++credit_tick_;
+  ++blink_tick_;
+
+  if (banner_ticks_remaining_ > 0) {
+    --banner_ticks_remaining_;
+  }
+
+  if (input.typed_char != '\0') {
+    HandleCheatChar(input.typed_char);
+    if (screen_ != GameScreen::kMainMenu) {
+      return MenuAction::kNone;
+    }
+  }
+
+  if (input.up_pressed) {
+    selected_menu_ =
+      WrapIndex(selected_menu_, -1, static_cast<int>(kMainMenuItemCount));
+    blink_tick_ = kBlinkHiddenFrames;
+  } else if (input.down_pressed) {
+    selected_menu_ =
+      WrapIndex(selected_menu_, 1, static_cast<int>(kMainMenuItemCount));
+    blink_tick_ = kBlinkHiddenFrames;
+  }
+
+  if (input.confirm_pressed) {
+    switch (selected_menu_) {
+      case kMenuIdxHighscores:
+        EnterHighScores();
+        return MenuAction::kNone;
+      case kMenuIdxManual:
+        EnterManual();
+        return MenuAction::kNone;
+      case kMenuIdxOptions:
+        EnterOptions();
+        return MenuAction::kNone;
+      case kMenuIdxStart:
+        return MenuAction::kStartGame;
+      case kMenuIdxQuit:
+        return MenuAction::kQuit;
+      default:
+        break;
+    }
+  }
+
+  RenderMainMenu();
+  return MenuAction::kNone;
+}
+
+MenuAction MenuScreens::TickHighScores(const InputState& input) {
+  ++credit_tick_;
+
+  if (input.back_pressed || input.confirm_pressed || input.any_key_pressed) {
+    EnterMainMenu(true);
+    return MenuAction::kNone;
+  }
+
+  RenderHighScores();
+  return MenuAction::kNone;
+}
+
+MenuAction MenuScreens::TickManual(const InputState& input) {
+  if (input.back_pressed) {
+    EnterMainMenu(true);
+    return MenuAction::kNone;
+  }
+
+  if (input.confirm_pressed || input.right_pressed || input.any_key_pressed) {
+    if (manual_page_ + 1U < strings_.manual_pages.size()) {
+      ++manual_page_;
+      RenderManual();
+    } else {
+      return MenuAction::kStartTutorial;
+    }
+  } else if (input.left_pressed && manual_page_ > 0U) {
+    --manual_page_;
+    RenderManual();
+  }
+
+  return MenuAction::kNone;
+}
+
+MenuAction MenuScreens::TickOptions(const InputState& input) {
+  ++credit_tick_;
+  ++blink_tick_;
+
+  if (input.back_pressed) {
+    EnterMainMenu(true);
+    return MenuAction::kNone;
+  }
+
+  if (input.up_pressed) {
+    selected_option_ = WrapIndex(selected_option_, -1, kOptionsItemCount);
+    blink_tick_ = kBlinkHiddenFrames;
+  } else if (input.down_pressed) {
+    selected_option_ = WrapIndex(selected_option_, 1, kOptionsItemCount);
+    blink_tick_ = kBlinkHiddenFrames;
+  }
+
+  if (input.confirm_pressed || input.left_pressed || input.right_pressed) {
+    if (selected_option_ == 0) {
+      audio_.SetMusicEnabled(!audio_.MusicEnabled());
+      blink_tick_ = kBlinkHiddenFrames;
+    } else if (selected_option_ == 1) {
+      audio_.SetSfxEnabled(!audio_.SfxEnabled());
+      blink_tick_ = kBlinkHiddenFrames;
+    } else if (input.confirm_pressed) {
+      EnterMainMenu(true);
+      return MenuAction::kNone;
+    }
+  }
+
+  RenderOptions();
+  return MenuAction::kNone;
+}
+
+MenuAction MenuScreens::TickSoundTest(const InputState& input) {
+  ++credit_tick_;
+  ++blink_tick_;
+
+  if (input.back_pressed) {
+    EnterMainMenu(true);
+    return MenuAction::kNone;
+  }
+
+  if (input.up_pressed) {
+    sound_test_cursor_ = WrapIndex(sound_test_cursor_, -1, kSoundTestItemCount);
+    blink_tick_ = kBlinkHiddenFrames;
+  } else if (input.down_pressed) {
+    sound_test_cursor_ = WrapIndex(sound_test_cursor_, 1, kSoundTestItemCount);
+    blink_tick_ = kBlinkHiddenFrames;
+  }
+
+  if (sound_test_cursor_ == 0) {
+    if (input.left_pressed) {
+      sound_test_track_ = WrapIndex(
+        sound_test_track_,
+        -1,
+        static_cast<int>(kSoundTestMusicCount)
+      );
+      blink_tick_ = kBlinkHiddenFrames;
+    } else if (input.right_pressed) {
+      sound_test_track_ =
+        WrapIndex(sound_test_track_, 1, static_cast<int>(kSoundTestMusicCount));
+      blink_tick_ = kBlinkHiddenFrames;
+    } else if (input.confirm_pressed) {
+      audio_.PlayBankSubsong(
+        assets::AudioBankId::kOngame2,
+        sound_test_track_,
+        true
+      );
+      blink_tick_ = kBlinkHiddenFrames;
+    }
+  } else if (sound_test_cursor_ == 1 && input.confirm_pressed) {
+    audio_.StopMusic();
+  } else if (sound_test_cursor_ == 2) {
+    if (input.left_pressed) {
+      sound_test_sfx_ = WrapIndex(sound_test_sfx_, -1, kSoundTestMaxSfx);
+      blink_tick_ = kBlinkHiddenFrames;
+    } else if (input.right_pressed) {
+      sound_test_sfx_ = WrapIndex(sound_test_sfx_, 1, kSoundTestMaxSfx);
+      blink_tick_ = kBlinkHiddenFrames;
+    } else if (input.confirm_pressed) {
+      audio_.TriggerSfx(static_cast<std::size_t>(sound_test_sfx_));
+      blink_tick_ = kBlinkHiddenFrames;
+    }
+  } else if (sound_test_cursor_ == 3 && input.confirm_pressed) {
+    EnterMainMenu(true);
+    return MenuAction::kNone;
+  }
+
+  RenderSoundTest();
+  return MenuAction::kNone;
+}
+
+MenuAction MenuScreens::Tick(const InputState& input) {
+  switch (screen_) {
+    case GameScreen::kMainMenu:
+      return TickMainMenu(input);
+    case GameScreen::kHighScores:
+      return TickHighScores(input);
+    case GameScreen::kManual:
+      return TickManual(input);
+    case GameScreen::kOptions:
+      return TickOptions(input);
+    case GameScreen::kSoundTest:
+      return TickSoundTest(input);
+    default:
+      return MenuAction::kNone;
+  }
+}
+
+}  // namespace kellogg::game

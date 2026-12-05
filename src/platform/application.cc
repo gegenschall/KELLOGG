@@ -7,15 +7,20 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "assets/floppy_archive.h"
+#include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
 #include "engine/tick_clock.h"
 #include "engine/viewport.h"
+#include "game/game_session.h"
+#include "game/input_state.h"
+#include "platform/audio_output.h"
 
 namespace kellogg::platform {
 namespace {
@@ -34,14 +39,88 @@ std::string SdlErrorMessage(const char* action) {
   return message;
 }
 
-std::filesystem::path ResolveArchivePath(
-  const std::filesystem::path& data_dir
-) {
-  if (std::filesystem::is_regular_file(data_dir)) {
-    return data_dir;
+bool IsModifierKey(SDL_Scancode scancode) noexcept {
+  return scancode == SDL_SCANCODE_LSHIFT || scancode == SDL_SCANCODE_RSHIFT ||
+         scancode == SDL_SCANCODE_LCTRL || scancode == SDL_SCANCODE_RCTRL ||
+         scancode == SDL_SCANCODE_LALT || scancode == SDL_SCANCODE_RALT ||
+         scancode == SDL_SCANCODE_LGUI || scancode == SDL_SCANCODE_RGUI;
+}
+
+void ApplyKeyEvent(
+  game::InputState& input,
+  const SDL_KeyboardEvent& key_event,
+  bool down
+) noexcept {
+  const bool edge = down && !key_event.repeat;
+
+  switch (key_event.scancode) {
+    case SDL_SCANCODE_LEFT:
+      input.left = down;
+      if (edge) {
+        input.left_pressed = true;
+      }
+
+      break;
+    case SDL_SCANCODE_RIGHT:
+      input.right = down;
+      if (edge) {
+        input.right_pressed = true;
+      }
+
+      break;
+    case SDL_SCANCODE_UP:
+      input.up = down;
+      if (edge) {
+        input.up_pressed = true;
+      }
+
+      break;
+    case SDL_SCANCODE_DOWN:
+      input.down = down;
+      if (edge) {
+        input.down_pressed = true;
+      }
+
+      break;
+    case SDL_SCANCODE_SPACE:
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER:
+      input.confirm = down;
+      if (edge) {
+        input.confirm_pressed = true;
+      }
+
+      break;
+    case SDL_SCANCODE_ESCAPE:
+      input.back = down;
+      if (edge) {
+        input.back_pressed = true;
+      }
+
+      break;
+    case SDL_SCANCODE_LALT:
+    case SDL_SCANCODE_RALT:
+    case SDL_SCANCODE_LCTRL:
+    case SDL_SCANCODE_RCTRL:
+      input.special = down;
+      if (edge) {
+        input.special_pressed = true;
+      }
+
+      break;
+    default:
+      break;
   }
 
-  return data_dir / "PCKELL.SET";
+  if (edge) {
+    if (!IsModifierKey(key_event.scancode)) {
+      input.any_key_pressed = true;
+    }
+
+    if (key_event.key >= SDLK_A && key_event.key <= SDLK_Z) {
+      input.typed_char = static_cast<char>('A' + (key_event.key - SDLK_A));
+    }
+  }
 }
 
 class SdlSession {
@@ -76,9 +155,18 @@ struct Application::State {
   WindowHandle window;
   RendererHandle renderer;
   TextureHandle screen_texture;
-  engine::Framebuffer framebuffer;
-  engine::RgbaPalette palette{};
+  int texture_width = 0;
+  int texture_height = 0;
+
+  engine::Framebuffer fallback_framebuffer;
+  engine::RgbaPalette fallback_palette{};
   std::vector<std::uint32_t> rgba_scratch;
+
+  audio::TfmxSynthesizer synthesizer;
+  std::optional<game::GameSession> game_session;
+  std::unique_ptr<AudioOutput> audio_output;
+
+  game::InputState input;
   engine::TickClock clock;
   engine::ScaleMode scale_mode = engine::ScaleMode::kFit;
   std::uint64_t last_time_ns = 0;
@@ -90,18 +178,36 @@ struct Application::State {
       : window(nullptr, &SDL_DestroyWindow),
         renderer(nullptr, &SDL_DestroyRenderer),
         screen_texture(nullptr, &SDL_DestroyTexture),
-        framebuffer(engine::kLogicalWidth, engine::kLogicalHeight),
-        rgba_scratch(
-          static_cast<std::size_t>(engine::kLogicalWidth) *
-          static_cast<std::size_t>(engine::kLogicalHeight)
-        ),
+        fallback_framebuffer(engine::kLogicalWidth, engine::kLogicalHeight),
+        synthesizer(audio::kDefaultSampleRate),
         clock(config.clock),
         scale_mode(config.scale_mode),
         last_time_ns(SDL_GetTicksNS()) {
     if (!config.data_dir.empty()) {
       archive.emplace(
-        assets::FloppyArchive::LoadFromFile(ResolveArchivePath(config.data_dir))
+        assets::FloppyArchive::LoadFromFile(
+          assets::FloppyArchive::ResolvePath(config.data_dir)
+        )
       );
+
+      game::GameSessionConfig game_cfg;
+      game_cfg.boot = {
+        .skip_intro = config.boot.skip_intro,
+        .skip_rauser = config.boot.skip_rauser,
+        .skip_title = config.boot.skip_title,
+        .disable_sound = config.boot.disable_sound,
+      };
+      game_cfg.hiscore_path = std::move(config.hiscore_path);
+      game_session.emplace(*archive, synthesizer, std::move(game_cfg));
+
+      if (!config.boot.disable_sound) {
+        audio_output = std::make_unique<AudioOutput>(
+          [this](std::span<std::int16_t> pcm) {
+            synthesizer.RenderStereoS16(pcm);
+          },
+          audio::kDefaultSampleRate
+        );
+      }
     }
 
     window.reset(SDL_CreateWindow(
@@ -122,13 +228,31 @@ struct Application::State {
     }
 
     (void)SDL_SetRenderVSync(renderer.get(), 1);
+    EnsureTextureSize(engine::kLogicalWidth, engine::kLogicalHeight);
+  }
+
+  ~State() {
+    // Destroy audio stream before synthesizer and SDL_Quit().
+    audio_output.reset();
+    screen_texture.reset();
+  }
+
+  State(const State&) = delete;
+  State& operator=(const State&) = delete;
+  State(State&&) = delete;
+  State& operator=(State&&) = delete;
+
+  void EnsureTextureSize(int width, int height) {
+    if (screen_texture && texture_width == width && texture_height == height) {
+      return;
+    }
 
     screen_texture.reset(SDL_CreateTexture(
       renderer.get(),
       SDL_PIXELFORMAT_ABGR8888,
       SDL_TEXTUREACCESS_STREAMING,
-      framebuffer.Width(),
-      framebuffer.Height()
+      width,
+      height
     ));
     if (!screen_texture) {
       throw std::runtime_error(
@@ -138,6 +262,11 @@ struct Application::State {
 
     SDL_SetTextureScaleMode(screen_texture.get(), SDL_SCALEMODE_NEAREST);
     SDL_SetTextureBlendMode(screen_texture.get(), SDL_BLENDMODE_NONE);
+    texture_width = width;
+    texture_height = height;
+    rgba_scratch.resize(
+      static_cast<std::size_t>(width) * static_cast<std::size_t>(height)
+    );
   }
 };
 
@@ -162,11 +291,21 @@ bool Application::Iterate() {
       return;
     }
 
-    if (
-      event.type == SDL_EVENT_KEY_DOWN &&
-      event.key.scancode == SDL_SCANCODE_ESCAPE
-    ) {
-      state_->running = false;
+    if (event.type == SDL_EVENT_KEY_DOWN) {
+      if (!state_->game_session.has_value()) {
+        if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
+          state_->running = false;
+        }
+
+        return;
+      }
+
+      ApplyKeyEvent(state_->input, event.key, true);
+      return;
+    }
+
+    if (event.type == SDL_EVENT_KEY_UP && state_->game_session.has_value()) {
+      ApplyKeyEvent(state_->input, event.key, false);
       return;
     }
 
@@ -202,11 +341,35 @@ bool Application::Iterate() {
 
   const int steps = state_->clock.Advance(static_cast<std::int64_t>(delta_ns));
   if (steps > 0) {
-    state_->tick_count += static_cast<std::uint64_t>(steps);
+    for (int i = 0; i < steps; ++i) {
+      ++state_->tick_count;
+      if (state_->game_session.has_value()) {
+        state_->game_session->Tick(state_->input);
+        state_->input.ClearEdges();
+        if (state_->game_session->ShouldQuit()) {
+          state_->running = false;
+          break;
+        }
+      }
+    }
+
     state_->needs_present = true;
   }
 
+  if (!state_->running) {
+    return false;
+  }
+
   if (state_->needs_present) {
+    const engine::Framebuffer& fb = state_->game_session.has_value()
+                                      ? state_->game_session->Framebuffer()
+                                      : state_->fallback_framebuffer;
+    const engine::RgbaPalette& pal = state_->game_session.has_value()
+                                       ? state_->game_session->Palette()
+                                       : state_->fallback_palette;
+
+    state_->EnsureTextureSize(fb.Width(), fb.Height());
+
     SDL_SetRenderDrawColor(
       state_->renderer.get(),
       kClearColor,
@@ -220,9 +383,8 @@ bool Application::Iterate() {
     int out_h = 0;
     SDL_GetCurrentRenderOutputSize(state_->renderer.get(), &out_w, &out_h);
 
-    state_->framebuffer.ResolveAbgr8888(state_->palette, state_->rgba_scratch);
-    const int pitch =
-      state_->framebuffer.Width() * static_cast<int>(sizeof(std::uint32_t));
+    fb.ResolveAbgr8888(pal, state_->rgba_scratch);
+    const int pitch = fb.Width() * static_cast<int>(sizeof(std::uint32_t));
     SDL_UpdateTexture(
       state_->screen_texture.get(),
       nullptr,
@@ -231,8 +393,8 @@ bool Application::Iterate() {
     );
 
     const engine::ViewportRect rect = engine::FitViewport(
-      state_->framebuffer.Width(),
-      state_->framebuffer.Height(),
+      fb.Width(),
+      fb.Height(),
       out_w,
       out_h,
       state_->scale_mode

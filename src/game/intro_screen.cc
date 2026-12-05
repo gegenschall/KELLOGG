@@ -1,0 +1,433 @@
+#include "game/intro_screen.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+
+#include "assets/asset_catalog.h"
+#include "audio/audio_catalog.h"
+#include "engine/blitter.h"
+#include "engine/framebuffer.h"
+#include "game/audio_controller.h"
+#include "game/game_session.h"
+#include "game/game_strings.h"
+#include "game/input_state.h"
+#include "game/screen_helpers.h"
+#include "game/screen_navigator.h"
+#include "presentation/palette.h"
+#include "presentation/small_font_renderer.h"
+#include "presentation/surface_views.h"
+
+namespace kellogg::game {
+namespace {
+
+// Mode 12h (640x480) geometry for Rauser Advertainment intro (FUN_1008_157d).
+constexpr int kRauserWidth = 640;
+constexpr int kRauserHeight = 480;
+constexpr int kRauser1TargetY = 186;
+constexpr int kRauser2TargetY = 248;
+constexpr int kRauser3TargetY = 178;
+constexpr int kRauser3GapX = 8;
+constexpr int kRauserSlideOffsetY = 160;
+constexpr int kRauser3StartFrame = 14;
+constexpr int kRauserRevealFrames = 54;
+constexpr int kRauserMusicFrame = 45;
+constexpr int kRauserFlashFrames = 4;
+constexpr int kRauserFadeBackFrames = 20;
+constexpr int kRauserHoldFrames = 100;
+
+// Exact 70 Hz timings from FUN_1008_1305, FUN_1008_17a6, FUN_1008_0bdb.
+constexpr int kLogoFadeFrames = 20;
+constexpr int kBlackHoldFrames = 70;
+constexpr int kFactor5HoldFrames = 280;
+constexpr int kKelloggsWhiteHoldFrames = 105;  // 70 + 35 frames before reveal
+constexpr int kKelloggsFadeFrames = 70;
+constexpr int kKelloggsHoldFrames = 100;
+constexpr int kNoticeFadeFrames = 35;
+
+constexpr int kKelloggsWhiteStart = 0x20;
+constexpr int kKelloggsWhiteEnd = 0x2F;
+constexpr std::uint8_t kChannelMax = 255;
+
+constexpr int kTitleHalfHeight = 240;
+constexpr int kTitleWipeStride = 2;
+
+constexpr engine::RgbaColor kWhiteRgba{
+  kChannelMax,
+  kChannelMax,
+  kChannelMax,
+  kChannelMax,
+};
+
+}  // namespace
+
+IntroSequence::IntroSequence(
+  const assets::IntroAssets& intro_assets,
+  const assets::MenuAssets& menu_assets,
+  const presentation::SmallFontRenderer& small_font,
+  const GameStrings& strings,
+  const BootOptions& boot,
+  AudioController& audio,
+  ScreenNavigator& navigator,
+  engine::Framebuffer& framebuffer
+) noexcept
+    : intro_assets_(intro_assets),
+      menu_assets_(menu_assets),
+      small_font_(small_font),
+      strings_(strings),
+      boot_(boot),
+      audio_(audio),
+      navigator_(navigator),
+      framebuffer_(framebuffer) {}
+
+void IntroSequence::Start() {
+  if (boot_.skip_rauser) {
+    navigator_.TransitionTo(
+      engine::RgbaPalette{},
+      TransitionSpec::FadeThroughBlack(
+        0,
+        kBlackHoldFrames,
+        kLogoFadeFrames,
+        true
+      ),
+      [this]() { return EnterFactor5(); }
+    );
+  } else {
+    navigator_.SetImmediatePalette(EnterRauser());
+  }
+}
+
+engine::RgbaPalette IntroSequence::EnterRauser() {
+  screen_ = GameScreen::kIntroRauser;
+  tick_ = 0;
+  phase_ = 0;
+  EnsureFramebufferSize(framebuffer_, kRauserWidth, kRauserHeight);
+  const engine::RgbaPalette pal =
+    presentation::ToRgbaPalette(intro_assets_.rauser1.palette);
+  local_fader_.SetImmediate(pal);
+  RenderRauser();
+  return pal;
+}
+
+engine::RgbaPalette IntroSequence::EnterFactor5() {
+  screen_ = GameScreen::kIntroFactor5;
+  tick_ = 0;
+  phase_ = 0;
+  EnsureFramebufferSize(
+    framebuffer_,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  audio_.PlayTrack(audio::MusicTrack::kFactor5Logo, false);
+  const engine::RgbaPalette pal =
+    presentation::ToRgbaPalette(intro_assets_.factor5.palette);
+  local_fader_.SetImmediate(pal);
+  RenderFactor5();
+  return pal;
+}
+
+engine::RgbaPalette IntroSequence::EnterKelloggs() {
+  screen_ = GameScreen::kIntroKelloggs;
+  tick_ = 0;
+  phase_ = 0;
+  EnsureFramebufferSize(
+    framebuffer_,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  audio_.PlayTrack(audio::MusicTrack::kTitleMenu, true);
+
+  engine::RgbaPalette initial =
+    presentation::ToRgbaPalette(intro_assets_.kelloggs.palette);
+  for (int i = kKelloggsWhiteStart; i <= kKelloggsWhiteEnd; ++i) {
+    initial[static_cast<std::size_t>(i)] = kWhiteRgba;
+  }
+
+  local_fader_.SetImmediate(initial);
+  RenderKelloggs();
+  return initial;
+}
+
+engine::RgbaPalette IntroSequence::EnterTitle() {
+  screen_ = GameScreen::kIntroTitle;
+  tick_ = 0;
+  phase_ = 0;
+  EnsureFramebufferSize(
+    framebuffer_,
+    intro_assets_.title_screen.width,
+    intro_assets_.title_screen.height
+  );
+  framebuffer_.Clear(0);
+  const engine::RgbaPalette pal =
+    presentation::ToRgbaPalette(intro_assets_.title_screen.palette);
+  local_fader_.SetImmediate(pal);
+  RenderTitle();
+  return pal;
+}
+
+engine::RgbaPalette IntroSequence::EnterNotice() {
+  screen_ = GameScreen::kIntroNotice;
+  tick_ = 0;
+  phase_ = 0;
+  EnsureFramebufferSize(
+    framebuffer_,
+    engine::kLogicalWidth,
+    engine::kLogicalHeight
+  );
+  audio_.PlayTrack(audio::MusicTrack::kTitleMenu, true);
+  const engine::RgbaPalette pal =
+    presentation::ToRgbaPalette(menu_assets_.background.palette);
+  local_fader_.SetImmediate(pal);
+  RenderNotice();
+  return pal;
+}
+
+void IntroSequence::RenderRauser() {
+  framebuffer_.Clear(0);
+  engine::Blitter blitter(framebuffer_);
+
+  const int progress =
+    phase_ == 0 ? std::min(tick_, kRauserRevealFrames) : kRauserRevealFrames;
+  const int remaining = kRauserRevealFrames - progress;
+  const int slide_dy = (kRauserSlideOffsetY * remaining) / kRauserRevealFrames;
+
+  const int x1 = (kRauserWidth - intro_assets_.rauser1.width) / 2;
+  const int x2 = (kRauserWidth - intro_assets_.rauser2.width) / 2;
+  const int x3 = x1 + intro_assets_.rauser1.width + kRauser3GapX;
+
+  blitter.BlitOpaque(
+    presentation::AsSurface(intro_assets_.rauser1),
+    x1,
+    kRauser1TargetY - slide_dy
+  );
+  blitter.BlitOpaque(
+    presentation::AsSurface(intro_assets_.rauser2),
+    x2,
+    kRauser2TargetY + slide_dy
+  );
+
+  if (progress >= kRauser3StartFrame) {
+    const int span = kRauserRevealFrames - kRauser3StartFrame;
+    const int r3_progress = progress - kRauser3StartFrame;
+    const int vis_h3 = (intro_assets_.rauser3.height * r3_progress) / span;
+    if (vis_h3 > 0) {
+      blitter.BlitOpaque(
+        presentation::AsSurface(intro_assets_.rauser3),
+        {0, 0, intro_assets_.rauser3.width, vis_h3},
+        x3,
+        kRauser3TargetY
+      );
+    }
+  }
+}
+
+void IntroSequence::RenderFactor5() {
+  framebuffer_.Clear(0);
+  engine::Blitter blitter(framebuffer_);
+  blitter.BlitOpaque(presentation::AsSurface(intro_assets_.factor5), 0, 0);
+}
+
+void IntroSequence::RenderKelloggs() {
+  framebuffer_.Clear(0);
+  engine::Blitter blitter(framebuffer_);
+  blitter.BlitOpaque(presentation::AsSurface(intro_assets_.kelloggs), 0, 0);
+}
+
+void IntroSequence::RenderTitle() {
+  // Original 2-pass opposing interlaced curtain wipe (FUN_1008_17a6):
+  // Pass 1: top half downward (even rows) & bottom half upward (odd rows).
+  // Pass 2: bottom half downward (even rows) & top half upward (odd rows).
+  engine::Blitter blitter(framebuffer_);
+  const engine::SurfaceView view =
+    presentation::AsSurface(intro_assets_.title_screen);
+  const int w = intro_assets_.title_screen.width;
+  const int h = intro_assets_.title_screen.height;
+  const int pass_steps = kTitleHalfHeight / kTitleWipeStride;
+
+  const int pass1_steps = std::min(tick_, pass_steps);
+  for (int step = 0; step < pass1_steps; ++step) {
+    const int y_top = step * kTitleWipeStride;
+    const int y_bot = (h - 1) - (step * kTitleWipeStride);
+    blitter.BlitOpaque(view, {0, y_top, w, 1}, 0, y_top);
+    blitter.BlitOpaque(view, {0, y_bot, w, 1}, 0, y_bot);
+  }
+
+  const int pass2_steps =
+    tick_ > pass_steps ? std::min(tick_ - pass_steps, pass_steps) : 0;
+  for (int step = 0; step < pass2_steps; ++step) {
+    const int y_bot = kTitleHalfHeight + (step * kTitleWipeStride);
+    const int y_top = (kTitleHalfHeight - 1) - (step * kTitleWipeStride);
+    blitter.BlitOpaque(view, {0, y_bot, w, 1}, 0, y_bot);
+    blitter.BlitOpaque(view, {0, y_top, w, 1}, 0, y_top);
+  }
+}
+
+void IntroSequence::RenderNotice() {
+  engine::Blitter blitter(framebuffer_);
+  DrawMenuBackdrop(blitter, menu_assets_, false);
+  DrawCompactLines(blitter, small_font_, strings_.freeware_notice);
+}
+
+bool IntroSequence::Tick(const InputState& input) {
+  if (input.back_pressed) {
+    return true;
+  }
+
+  switch (screen_) {
+    case GameScreen::kIntroRauser:
+      if (input.confirm_pressed) {
+        navigator_.TransitionTo(
+          local_fader_.Current(),
+          TransitionSpec::FadeThroughBlack(
+            kLogoFadeFrames,
+            kBlackHoldFrames,
+            kLogoFadeFrames,
+            true
+          ),
+          [this]() { return EnterFactor5(); }
+        );
+        return false;
+      }
+
+      ++tick_;
+      if (phase_ == 0 && tick_ == kRauserMusicFrame) {
+        audio_.PlayTrack(audio::MusicTrack::kRauserLogo, false);
+      }
+
+      if (phase_ == 0 && tick_ >= kRauserRevealFrames) {
+        phase_ = 1;
+        tick_ = 0;
+        local_fader_.SetImmediate(MakeSolidPalette(kWhiteRgba));
+      } else if (phase_ == 1 && tick_ >= kRauserFlashFrames) {
+        phase_ = 2;
+        tick_ = 0;
+        local_fader_.StartFadeTo(
+          presentation::ToRgbaPalette(intro_assets_.rauser1.palette),
+          kRauserFadeBackFrames
+        );
+      } else if (
+        phase_ == 2 && !local_fader_.Active() && tick_ >= kRauserHoldFrames
+      ) {
+        navigator_.TransitionTo(
+          local_fader_.Current(),
+          TransitionSpec::FadeThroughBlack(
+            kLogoFadeFrames,
+            kBlackHoldFrames,
+            kLogoFadeFrames,
+            true
+          ),
+          [this]() { return EnterFactor5(); }
+        );
+        return false;
+      }
+
+      local_fader_.Step();
+      RenderRauser();
+      return false;
+
+    case GameScreen::kIntroFactor5:
+      if (input.confirm_pressed || tick_ >= kFactor5HoldFrames) {
+        navigator_.TransitionTo(
+          local_fader_.Current(),
+          TransitionSpec::Fade(kLogoFadeFrames, kLogoFadeFrames, true),
+          [this]() { return EnterKelloggs(); }
+        );
+        return false;
+      }
+
+      ++tick_;
+      return false;
+
+    case GameScreen::kIntroKelloggs:
+      if (input.confirm_pressed) {
+        if (boot_.skip_title) {
+          navigator_.TransitionTo(
+            local_fader_.Current(),
+            TransitionSpec::Fade(kLogoFadeFrames, kNoticeFadeFrames, true),
+            [this]() { return EnterNotice(); }
+          );
+        } else {
+          navigator_.TransitionTo(
+            local_fader_.Current(),
+            TransitionSpec::FadeThroughBlack(
+              kLogoFadeFrames,
+              kBlackHoldFrames,
+              0,
+              true
+            ),
+            [this]() { return EnterTitle(); }
+          );
+        }
+
+        return false;
+      }
+
+      ++tick_;
+      local_fader_.Step();
+
+      if (phase_ == 0 && tick_ >= kKelloggsWhiteHoldFrames) {
+        if (boot_.skip_title) {
+          navigator_.TransitionTo(
+            local_fader_.Current(),
+            TransitionSpec::Fade(kLogoFadeFrames, kNoticeFadeFrames, true),
+            [this]() { return EnterNotice(); }
+          );
+          return false;
+        }
+
+        phase_ = 1;
+        tick_ = 0;
+        local_fader_.StartFadeTo(
+          presentation::ToRgbaPalette(intro_assets_.kelloggs.palette),
+          kKelloggsFadeFrames
+        );
+      } else if (
+        phase_ == 1 && !local_fader_.Active() && tick_ >= kKelloggsHoldFrames
+      ) {
+        navigator_.TransitionTo(
+          local_fader_.Current(),
+          TransitionSpec::FadeThroughBlack(
+            kLogoFadeFrames,
+            kBlackHoldFrames,
+            0,
+            true
+          ),
+          [this]() { return EnterTitle(); }
+        );
+      }
+
+      return false;
+
+    case GameScreen::kIntroTitle: {
+      const int wipe_done_ticks = kTitleHalfHeight;
+      if (
+        input.confirm_pressed ||
+        (tick_ >= wipe_done_ticks && input.any_key_pressed)
+      ) {
+        navigator_.TransitionTo(
+          local_fader_.Current(),
+          TransitionSpec::Fade(kLogoFadeFrames, kNoticeFadeFrames, true),
+          [this]() { return EnterNotice(); }
+        );
+        return false;
+      }
+
+      ++tick_;
+      RenderTitle();
+      return false;
+    }
+
+    case GameScreen::kIntroNotice:
+      if (input.confirm_pressed || input.any_key_pressed) {
+        return true;
+      }
+
+      ++tick_;
+      return false;
+
+    default:
+      return true;
+  }
+}
+
+}  // namespace kellogg::game

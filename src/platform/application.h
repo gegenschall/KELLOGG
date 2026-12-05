@@ -14,6 +14,13 @@ namespace kellogg::platform {
 inline constexpr int kDefaultWindowWidth = 960;
 inline constexpr int kDefaultWindowHeight = 600;
 
+struct BootFlags {
+  bool skip_intro = false;     // -I
+  bool skip_rauser = false;    // -R
+  bool skip_title = false;     // -T
+  bool disable_sound = false;  // -S
+};
+
 struct ApplicationConfig {
   std::string title = "Tony & Friends in Kellogg's Land";
   int window_width = kDefaultWindowWidth;
@@ -21,6 +28,8 @@ struct ApplicationConfig {
   engine::TickClockConfig clock = {};
   engine::ScaleMode scale_mode = engine::ScaleMode::kFit;
   std::filesystem::path data_dir;
+  std::filesystem::path hiscore_path;
+  BootFlags boot;
 };
 
 class Application {

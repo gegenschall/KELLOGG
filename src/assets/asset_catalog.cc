@@ -267,6 +267,44 @@ HudAssets LoadHudAssets(const FloppyArchive& archive) {
   };
 }
 
+IntroAssets LoadIntroAssets(const FloppyArchive& archive) {
+  return {
+    .rauser1 = DecodePcc(archive.Require("RAUSER1.PCC")),
+    .rauser2 = DecodePcc(archive.Require("RAUSER2.PCC")),
+    .rauser3 = DecodePcc(archive.Require("RAUSER3.PCC")),
+    .factor5 = DecodePcc(archive.Require("FACTOR5.PCC")),
+    .kelloggs = DecodePcc(archive.Require("KELLOGGS.PCC")),
+    .title_screen = LoadTitleScreen(archive),
+  };
+}
+
+MenuAssets LoadMenuAssets(const FloppyArchive& archive) {
+  return {
+    .background = DecodePcc(archive.Require("MENU.PCC")),
+    .party1 = DecodePcc(archive.Require("PARTY1.PCC")),
+    .party2 = DecodePcc(archive.Require("PARTY2.PCC")),
+  };
+}
+
+OverworldAssets LoadOverworldAssets(const FloppyArchive& archive) {
+  return {
+    .background = DecodePcc(archive.Require("KARTE.PCC")),
+    .node_active = DecodePcc(archive.Require("KARTE0.PCC")),
+    .stone_active = DecodePcc(archive.Require("KARTE1.PCC")),
+    .node_done = DecodePcc(archive.Require("KARTE2.PCC")),
+    .stone_done = DecodePcc(archive.Require("KARTE3.PCC")),
+    .character_icons =
+      {
+        DecodePcc(archive.Require("KARTE4.PCC")),
+        DecodePcc(archive.Require("KARTE5.PCC")),
+        DecodePcc(archive.Require("KARTE6.PCC")),
+        DecodePcc(archive.Require("KARTE7.PCC")),
+      },
+    .world2_overlay = DecodePcc(archive.Require("KARTE8.PCC")),
+    .world3_overlay = DecodePcc(archive.Require("KARTE9.PCC")),
+  };
+}
+
 SpriteSheet LoadCharacterSprites(
   const FloppyArchive& archive,
   CharacterId character

@@ -19,10 +19,13 @@ inline constexpr std::size_t kRollingCreditCount = 12;
 inline constexpr std::size_t kManualPageCount = 3;
 inline constexpr std::size_t kSoundTestMusicCount = 14;
 
+struct PositionedLine {
+  int y = 0;
+  std::string_view text;
+};
+
 struct CreditBlock {
-  std::string_view line1;
-  std::string_view line2;
-  std::string_view line3;
+  std::span<const PositionedLine> lines;
 };
 
 struct GameStrings {
@@ -33,24 +36,20 @@ struct GameStrings {
   std::string_view options_sfx_off;
   std::string_view options_exit;
 
-  std::string_view highscores_title;
   std::string_view highscores_header;
 
-  std::string_view sound_test_title;
   std::string_view sound_test_stop_music;
   std::string_view sound_test_fx_prefix;
   std::string_view sound_test_exit;
   std::array<std::string_view, kSoundTestMusicCount> sound_test_tracks;
 
-  std::array<std::string_view, kNoticeLineCount> freeware_notice;
+  std::array<PositionedLine, kNoticeLineCount> freeware_notice;
   std::array<CreditBlock, kRollingCreditCount> rolling_credits;
-  std::array<std::span<const std::string_view>, kManualPageCount> manual_pages;
+  std::array<std::span<const PositionedLine>, kManualPageCount> manual_pages;
 
   std::string_view cheat_enabled_banner;
   std::string_view extra_lives_banner;
-  std::string_view press_key_hint;
-  std::string_view overworld_hint;
-  std::string_view level_preview_hint;
+  std::string_view tutorial_title;
 };
 
 [[nodiscard]] const GameStrings& Strings(

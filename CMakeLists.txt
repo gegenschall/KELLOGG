@@ -72,6 +72,28 @@ target_link_libraries(kellogg_presentation
         kellogg_project_options
 )
 
+add_library(kellogg_game STATIC
+    src/game/audio_controller.cc
+    src/game/game_session.cc
+    src/game/game_strings.cc
+    src/game/hiscore_table.cc
+    src/game/intro_screen.cc
+    src/game/level_preview_screen.cc
+    src/game/menu_screens.cc
+    src/game/overworld_data.cc
+    src/game/overworld_screen.cc
+    src/game/screen_navigator.cc
+)
+target_include_directories(kellogg_game PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(kellogg_game
+    PUBLIC
+        kellogg_assets
+        kellogg_audio
+        kellogg_engine
+        kellogg_presentation
+        kellogg_project_options
+)
+
 set(KELLOGG_BUILD_INSPECTOR OFF)
 if(KELLOGG_BUILD_APP AND KELLOGG_ENABLE_DEBUG_UI AND NOT CMAKE_BUILD_TYPE STREQUAL "Release")
     set(KELLOGG_BUILD_INSPECTOR ON)
@@ -91,6 +113,8 @@ if(KELLOGG_BUILD_APP)
             kellogg_project_options
         PRIVATE
             kellogg_assets
+            kellogg_audio
+            kellogg_game
             SDL3::SDL3-static
     )
 
@@ -203,6 +227,23 @@ if(BUILD_TESTING)
             Catch2::Catch2WithMain
     )
     catch_discover_tests(kellogg_presentation_tests
+        PROPERTIES LABELS "headless"
+    )
+
+    add_executable(kellogg_game_tests
+        tests/game/game_session_test.cc
+    )
+    target_compile_definitions(kellogg_game_tests
+        PRIVATE
+            KELLOGG_ORIGINAL_DIR="${PROJECT_SOURCE_DIR}/original"
+    )
+    target_link_libraries(kellogg_game_tests
+        PRIVATE
+            kellogg_game
+            kellogg_project_options
+            Catch2::Catch2WithMain
+    )
+    catch_discover_tests(kellogg_game_tests
         PROPERTIES LABELS "headless"
     )
 

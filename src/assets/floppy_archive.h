@@ -14,6 +14,9 @@ namespace kellogg::assets {
 
 class FloppyArchive {
  public:
+  [[nodiscard]] static std::filesystem::path ResolvePath(
+    const std::filesystem::path& data_dir_or_file
+  );
   static FloppyArchive LoadFromFile(const std::filesystem::path& pckell_set);
   static FloppyArchive LoadFromMemory(std::span<const std::uint8_t> zip_data);
 

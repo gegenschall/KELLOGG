@@ -12,15 +12,23 @@
 namespace {
 
 constexpr std::string_view kDataPrefix = "--data=";
+constexpr std::string_view kHiscorePrefix = "--hiscore=";
 
 void PrintUsage(std::ostream& out) {
-  out
-    << "Usage: kellogg [--data <dir>] [--help]\n"
-    << "\n"
-    << "Options:\n"
-    << "  --data <dir>  Directory containing original PCKELL.SET floppy file\n"
-    << "                (defaults to ./original if present).\n"
-    << "  -h, --help    Show this help message and exit.\n";
+  out << "Usage: kellogg [--data <dir>] [--hiscore <file>] [-I] [-R] [-T] [-S] "
+         "[--help]\n"
+      << "\n"
+      << "Options:\n"
+      << "  --data <dir>      Directory containing original PCKELL.SET floppy "
+         "file\n"
+      << "                    (defaults to ./original if present).\n"
+      << "  --hiscore <file>  Path to HISCORE.DAT save file.\n"
+      << "  -I, -i            Skip the entire intro sequence straight to Main "
+         "Menu.\n"
+      << "  -R, -r            Skip the Rauser Advertainment intro logo.\n"
+      << "  -T, -t            Skip the hi-res title screen illustration.\n"
+      << "  -S                Disable sound playback.\n"
+      << "  -h, --help        Show this help message and exit.\n";
 }
 
 }  // namespace
@@ -52,6 +60,42 @@ int main(int argc, char* argv[]) {
       if (arg.starts_with(kDataPrefix)) {
         config.data_dir = arg.substr(kDataPrefix.size());
         explicit_data = true;
+        continue;
+      }
+
+      if (arg == "--hiscore") {
+        if (i + 1 >= argc) {
+          std::cerr << "Missing value for --hiscore\n";
+          PrintUsage(std::cerr);
+          return EXIT_FAILURE;
+        }
+
+        config.hiscore_path = argv[++i];
+        continue;
+      }
+
+      if (arg.starts_with(kHiscorePrefix)) {
+        config.hiscore_path = arg.substr(kHiscorePrefix.size());
+        continue;
+      }
+
+      if (arg == "-I" || arg == "-i") {
+        config.boot.skip_intro = true;
+        continue;
+      }
+
+      if (arg == "-R" || arg == "-r") {
+        config.boot.skip_rauser = true;
+        continue;
+      }
+
+      if (arg == "-T" || arg == "-t") {
+        config.boot.skip_title = true;
+        continue;
+      }
+
+      if (arg == "-S") {
+        config.boot.disable_sound = true;
         continue;
       }
 
