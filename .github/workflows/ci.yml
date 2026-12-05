@@ -31,7 +31,7 @@ jobs:
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
           echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/${CODENAME}/ llvm-toolchain-${CODENAME}-23 main" | sudo tee /etc/apt/sources.list.d/llvm-23.list
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-23 clang-format-23 clang-tidy-23
+          sudo apt-get install -y --no-install-recommends clang-23 libclang-rt-23-dev clang-format-23 clang-tidy-23
 
       - name: Configure debug preset
         run: |
@@ -63,7 +63,7 @@ jobs:
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
           echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/${CODENAME}/ llvm-toolchain-${CODENAME}-23 main" | sudo tee /etc/apt/sources.list.d/llvm-23.list
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-23
+          sudo apt-get install -y --no-install-recommends clang-23 libclang-rt-23-dev
 
       - name: Build and test (ASan + fatal UBSan)
         run: |
@@ -81,7 +81,7 @@ jobs:
             -DCMAKE_C_COMPILER=clang-23 \
             -DCMAKE_CXX_COMPILER=clang++-23
           cmake --build --preset tsan
-          ctest --preset tsan -LE original_data --output-on-failure
+          setarch "$(uname -m)" -R ctest --preset tsan -LE original_data --output-on-failure
 
   macos:
     name: macOS Build & Test
