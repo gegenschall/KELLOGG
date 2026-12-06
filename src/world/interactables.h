@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "assets/level.h"
-#include "world/player_controller.h"
+#include "world/player/player_state.h"
 #include "world/projectiles.h"
 #include "world/render_queue.h"
 #include "world/world_context.h"

@@ -11,7 +11,7 @@
 #include "assets/level.h"
 #include "world/entity_ids.h"
 #include "world/kinematic_body.h"
-#include "world/player_controller.h"
+#include "world/player/player_state.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"

@@ -11,7 +11,7 @@
 #include "world/entity_ids.h"
 #include "world/interactables.h"
 #include "world/moving_platforms.h"
-#include "world/player_controller.h"
+#include "world/player/player_state.h"
 #include "world/projectiles.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"

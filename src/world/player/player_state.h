@@ -1,5 +1,5 @@
-#ifndef KELLOGG_WORLD_PLAYER_CONTROLLER_H_
-#define KELLOGG_WORLD_PLAYER_CONTROLLER_H_
+#ifndef KELLOGG_WORLD_PLAYER_PLAYER_STATE_H_
+#define KELLOGG_WORLD_PLAYER_PLAYER_STATE_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -7,13 +7,10 @@
 #include <variant>
 
 #include "assets/asset_types.h"
-#include "assets/level.h"
 #include "world/entity_ids.h"
 #include "world/kinematic_body.h"
 #include "world/render_queue.h"
-#include "world/tile_collision.h"
 #include "world/world_context.h"
-#include "world/world_input.h"
 
 namespace kellogg::world {
 
@@ -36,6 +33,7 @@ inline constexpr int kPlayerExitDoorFrames = 70;
 inline constexpr int kPlayerHalfWidth = 10;
 inline constexpr int kDefaultStandingHeight = 40;
 inline constexpr int kDefaultWaterOffset = 42;
+inline constexpr int kLookDownHoldFrames = 140;
 
 enum class WaterPolicy : std::uint8_t {
   kDamage,
@@ -58,8 +56,8 @@ struct CharacterTraits {
 ) noexcept;
 
 // Explicit movement FSM states: each mode carries only its own state-local
-// data so invalid flag combinations (including stale platform riding) are
-// unrepresentable by construction.
+// data so invalid flag combinations (including stale platform riding or slope
+// state) are unrepresentable by construction.
 struct GroundedMode {
   std::optional<std::size_t> riding_platform_id;
   int slope_state = 0;  // 0 = flat, +1 = '/' slope, -1 = '\' slope
@@ -202,14 +200,6 @@ struct PlayerState {
   void EmitSprite(RenderQueue& queue) const;
 };
 
-struct PlayerStepEvents {
-  bool spawn_bubble = false;
-  bool death_finished = false;
-  bool exit_door_finished = false;
-  std::optional<TileCoord> head_bumped_tile;
-  std::optional<TileCoord> stood_on_tile;
-};
-
 void ResetPlayerAt(
   PlayerState& player,
   assets::CharacterId character,
@@ -246,15 +236,6 @@ void LaunchPlayerSpring(
 
 void StartPlayerDeath(PlayerState& player) noexcept;
 void StartPlayerExitDoor(PlayerState& player) noexcept;
-
-PlayerStepEvents StepPlayerController(
-  PlayerState& player,
-  const WorldInput& input,
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  std::optional<int> water_world_y,
-  WorldFeedback& feedback
-) noexcept;
 
 }  // namespace kellogg::world
 

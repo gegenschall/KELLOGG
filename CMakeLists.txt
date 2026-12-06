@@ -95,7 +95,10 @@ add_library(kellogg_world STATIC
     src/world/kinematic_body.cc
     src/world/level_world.cc
     src/world/moving_platforms.cc
-    src/world/player_controller.cc
+    src/world/player/player_abilities.cc
+    src/world/player/player_animation.cc
+    src/world/player/player_movement.cc
+    src/world/player/player_state.cc
     src/world/projectiles.cc
     src/world/tile_collision.cc
     src/world/tile_effects.cc
