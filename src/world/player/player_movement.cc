@@ -13,6 +13,7 @@
 #include "world/tile_collision.h"
 #include "world/world_context.h"
 #include "world/world_input.h"
+#include "world/world_step_context.h"
 #include "world/world_utils.h"
 
 namespace kellogg::world {
@@ -41,12 +42,12 @@ void LandAtY(PlayerState& player, int world_y, int slope_state = 0) noexcept {
   player.mode = next;
 }
 
-bool TryJumpLiftoff(
-  PlayerState& player,
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  WorldFeedback& feedback
-) noexcept {
+bool TryJumpLiftoff(WorldStepContext& ctx) noexcept {
+  PlayerState& player = ctx.player;
+  const assets::TileMap& map = ctx.env.map;
+  const TileCollision& collision = ctx.env.collision;
+  WorldFeedback& feedback = ctx.feedback;
+
   const int head_check_y =
     player.PixelY() - player.StandingHeight() - kJumpHeadroomMargin;
   const bool blocked_above = collision.IsCeilingAt(
@@ -77,13 +78,15 @@ bool TryJumpLiftoff(
 }
 
 bool StepVerticalCollision(
-  PlayerState& player,
+  WorldStepContext& ctx,
   const WorldInput& input,
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  PlayerStepEvents& events,
-  WorldFeedback& feedback
+  PlayerStepEvents& events
 ) noexcept {
+  PlayerState& player = ctx.player;
+  const assets::TileMap& map = ctx.env.map;
+  const TileCollision& collision = ctx.env.collision;
+  WorldFeedback& feedback = ctx.feedback;
+
   const CharacterTraits& traits = TraitsForCharacter(player.character);
   const std::int32_t prev_y_fp = player.body.y_fp;
   const std::int32_t next_y_fp = player.body.y_fp + player.body.vy_fp;
@@ -172,11 +175,9 @@ bool StepVerticalCollision(
   return false;
 }
 
-void ResolveWaterInteraction(
-  PlayerState& player,
-  int water_y,
-  WorldFeedback& feedback
-) noexcept {
+void ResolveWaterInteraction(WorldStepContext& ctx, int water_y) noexcept {
+  PlayerState& player = ctx.player;
+  WorldFeedback& feedback = ctx.feedback;
   const CharacterTraits& traits = TraitsForCharacter(player.character);
   const int surface_y = water_y + traits.water_offset;
   if (player.PixelY() < surface_y) {
@@ -211,14 +212,13 @@ void ResolveWaterInteraction(
 }
 
 void StepKinematicsAndWorld(
-  PlayerState& player,
+  WorldStepContext& ctx,
   const WorldInput& input,
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  std::optional<int> water_world_y,
-  PlayerStepEvents& events,
-  WorldFeedback& feedback
+  PlayerStepEvents& events
 ) noexcept {
+  PlayerState& player = ctx.player;
+  const assets::TileMap& map = ctx.env.map;
+  const TileCollision& collision = ctx.env.collision;
   const std::int32_t prev_x_fp = player.body.x_fp;
   const std::int32_t prev_y_fp = player.body.y_fp;
   const int prev_slope = player.SlopeState();
@@ -257,7 +257,7 @@ void StepKinematicsAndWorld(
     }
   }
 
-  if (StepVerticalCollision(player, input, map, collision, events, feedback)) {
+  if (StepVerticalCollision(ctx, input, events)) {
     return;
   }
 
@@ -282,20 +282,19 @@ void StepKinematicsAndWorld(
     }
   }
 
-  if (water_world_y.has_value()) {
-    ResolveWaterInteraction(player, *water_world_y, feedback);
+  if (ctx.env.water_world_y.has_value()) {
+    ResolveWaterInteraction(ctx, *ctx.env.water_world_y);
   }
 }
 
 void StepGroundedMode(
-  PlayerState& player,
+  WorldStepContext& ctx,
   const WorldInput& input,
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  std::optional<int> water_world_y,
-  PlayerStepEvents& events,
-  WorldFeedback& feedback
+  PlayerStepEvents& events
 ) noexcept {
+  PlayerState& player = ctx.player;
+  const assets::TileMap& map = ctx.env.map;
+  const TileCollision& collision = ctx.env.collision;
   const CharacterTraits& traits = TraitsForCharacter(player.character);
   auto* g = std::get_if<GroundedMode>(&player.mode);
   if (g == nullptr) {
@@ -344,31 +343,20 @@ void StepGroundedMode(
     player.jump_held_frames > 0 &&
     player.jump_held_frames < kGroundJumpBufferFrames
   ) {
-    (void)TryJumpLiftoff(player, map, collision, feedback);
+    (void)TryJumpLiftoff(ctx);
   }
 
-  StepKinematicsAndWorld(
-    player,
-    input,
-    map,
-    collision,
-    water_world_y,
-    events,
-    feedback
-  );
+  StepKinematicsAndWorld(ctx, input, events);
 }
 
 void StepAirborneMode(
-  PlayerState& player,
+  WorldStepContext& ctx,
   const WorldInput& input,
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  std::optional<int> water_world_y,
   bool jump_down,
   bool jump_pressed,
-  PlayerStepEvents& events,
-  WorldFeedback& feedback
+  PlayerStepEvents& events
 ) noexcept {
+  PlayerState& player = ctx.player;
   const CharacterTraits& traits = TraitsForCharacter(player.character);
   auto* air = std::get_if<AirborneMode>(&player.mode);
   if (air == nullptr) {
@@ -396,7 +384,7 @@ void StepAirborneMode(
     player.jump_held_frames > 0 &&
     player.jump_held_frames < detail::kCoyoteJumpBufferFrames;
   if (can_coyote) {
-    (void)TryJumpLiftoff(player, map, collision, feedback);
+    (void)TryJumpLiftoff(ctx);
     air = std::get_if<AirborneMode>(&player.mode);
   }
 
@@ -407,29 +395,18 @@ void StepAirborneMode(
     player.body.vy_fp = kPlayerJumpReleaseClampVy;
   }
 
-  detail::TryStartToucanFlight(player, jump_pressed, feedback);
+  detail::TryStartToucanFlight(ctx, jump_pressed);
 
-  StepKinematicsAndWorld(
-    player,
-    input,
-    map,
-    collision,
-    water_world_y,
-    events,
-    feedback
-  );
+  StepKinematicsAndWorld(ctx, input, events);
 }
 
 void StepGlidingMode(
-  PlayerState& player,
+  WorldStepContext& ctx,
   const WorldInput& input,
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  std::optional<int> water_world_y,
   bool jump_pressed,
-  PlayerStepEvents& events,
-  WorldFeedback& feedback
+  PlayerStepEvents& events
 ) noexcept {
+  PlayerState& player = ctx.player;
   AccelerateHorizontal(
     player.body.vx_fp,
     player.facing,
@@ -440,29 +417,18 @@ void StepGlidingMode(
     kPlayerNormalMaxVx
   );
 
-  detail::StepToucanGlideControl(player, input, jump_pressed, feedback);
+  detail::StepToucanGlideControl(ctx, input, jump_pressed);
 
-  StepKinematicsAndWorld(
-    player,
-    input,
-    map,
-    collision,
-    water_world_y,
-    events,
-    feedback
-  );
+  StepKinematicsAndWorld(ctx, input, events);
 }
 
 }  // namespace
 
 PlayerStepEvents StepPlayerController(
-  PlayerState& player,
-  const WorldInput& input,
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  std::optional<int> water_world_y,
-  WorldFeedback& feedback
+  WorldStepContext& ctx,
+  const WorldInput& input
 ) noexcept {
+  PlayerState& player = ctx.player;
   PlayerStepEvents events{};
   ++player.anim_tick;
 
@@ -520,75 +486,31 @@ PlayerStepEvents StepPlayerController(
     Overloaded{
       [&](const ExitingDoorMode&) noexcept {},
       [&](const DyingMode&) noexcept {},
-      [&](const ClimbingMode&) noexcept {
-        detail::StepClimbingMode(player, map, collision);
-      },
-      [&](const HangingMode&) noexcept {
-        detail::StepHangingMode(player, input, map, collision);
-      },
+      [&](const ClimbingMode&) noexcept { detail::StepClimbingMode(ctx); },
+      [&](const HangingMode&) noexcept { detail::StepHangingMode(ctx, input); },
       [&](const SwimmingMode&) noexcept {
-        if (water_world_y.has_value()) {
+        if (ctx.env.water_world_y.has_value()) {
           detail::StepSwimmingMode(
-            player,
+            ctx,
             input,
-            map,
-            collision,
-            *water_world_y,
+            *ctx.env.water_world_y,
             jump_down,
-            events,
-            feedback
+            events
           );
           return;
         }
 
         player.mode = AirborneMode{};
-        StepAirborneMode(
-          player,
-          input,
-          map,
-          collision,
-          water_world_y,
-          jump_down,
-          jump_pressed,
-          events,
-          feedback
-        );
+        StepAirborneMode(ctx, input, jump_down, jump_pressed, events);
       },
       [&](const GroundedMode&) noexcept {
-        StepGroundedMode(
-          player,
-          input,
-          map,
-          collision,
-          water_world_y,
-          events,
-          feedback
-        );
+        StepGroundedMode(ctx, input, events);
       },
       [&](const AirborneMode&) noexcept {
-        StepAirborneMode(
-          player,
-          input,
-          map,
-          collision,
-          water_world_y,
-          jump_down,
-          jump_pressed,
-          events,
-          feedback
-        );
+        StepAirborneMode(ctx, input, jump_down, jump_pressed, events);
       },
       [&](const GlidingMode&) noexcept {
-        StepGlidingMode(
-          player,
-          input,
-          map,
-          collision,
-          water_world_y,
-          jump_pressed,
-          events,
-          feedback
-        );
+        StepGlidingMode(ctx, input, jump_pressed, events);
       },
     },
     active_mode

@@ -5,10 +5,9 @@
 #include <vector>
 
 #include "assets/level.h"
-#include "world/player/player_state.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
-#include "world/world_context.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 
@@ -41,13 +40,9 @@ class MovingPlatforms {
     const TileCollision& collision
   );
 
-  void StepAndCarry(
-    const assets::TileMap& map,
-    const TileCollision& collision,
-    PlayerState& player
-  ) noexcept;
+  void StepAndCarry(WorldStepContext& ctx) noexcept;
 
-  void ResolveRiding(PlayerState& player, WorldFeedback& feedback) noexcept;
+  void ResolveRiding(WorldStepContext& ctx) noexcept;
 
   void EmitSprites(RenderQueue& queue) const;
 

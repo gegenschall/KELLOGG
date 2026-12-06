@@ -11,6 +11,7 @@
 #include "world/tile_collision.h"
 #include "world/world_context.h"
 #include "world/world_input.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 namespace {
@@ -67,12 +68,14 @@ void DoorSystem::PopulateFromArea(
 }
 
 DoorInteraction DoorSystem::TryInteract(
+  WorldStepContext& ctx,
   const WorldInput& input,
-  const PlayerState& player,
-  const assets::AreaData& area,
-  LevelInventory& inventory,
-  WorldFeedback& feedback
+  const assets::AreaData& area
 ) noexcept {
+  const PlayerState& player = ctx.player;
+  LevelInventory& inventory = ctx.inventory;
+  WorldFeedback& feedback = ctx.feedback;
+
   if (
     !input.special_pressed || !player.IsGrounded() || player.body.vx_fp != 0 ||
     !player.IsActive()

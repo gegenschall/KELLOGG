@@ -5,8 +5,8 @@
 #include <vector>
 
 #include "assets/level.h"
-#include "world/player/player_state.h"
 #include "world/world_context.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 
@@ -40,12 +40,8 @@ class TileEffects {
     WorldFeedback& feedback
   );
 
-  void Step(
-    assets::TileMap& map,
-    PlayerState& player,
-    LevelInventory& inventory,
-    WorldFeedback& feedback
-  );
+  // Accepts a mutable TileMap explicitly because WorldEnv::map is read-only.
+  void Step(WorldStepContext& ctx, assets::TileMap& map);
 
   [[nodiscard]] const std::vector<FlakeTile>& FlakeTiles() const noexcept {
     return flake_tiles_;

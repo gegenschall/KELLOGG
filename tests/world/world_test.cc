@@ -21,6 +21,7 @@
 #include "world/tile_effects.h"
 #include "world/world_context.h"
 #include "world/world_input.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 namespace {
@@ -35,6 +36,32 @@ assets::TileMap MakeBlankMap(std::uint16_t width, std::uint16_t height) {
   );
   return map;
 }
+
+struct TestWorldContext {
+  CameraState camera{};
+  LevelInventory inventory{};
+  WorldFeedback feedback{};
+
+  [[nodiscard]] WorldStepContext Bind(
+    const assets::TileMap& map,
+    const TileCollision& collision,
+    PlayerState& player,
+    std::optional<int> water_world_y = std::nullopt
+  ) noexcept {
+    return {
+      .env =
+        {
+          .map = map,
+          .collision = collision,
+          .camera = camera,
+          .water_world_y = water_world_y,
+        },
+      .player = player,
+      .inventory = inventory,
+      .feedback = feedback,
+    };
+  }
+};
 
 TEST_CASE(
   "TileCollision evaluates per-world quadrants, slopes, spikes, and ReadMeta5"
@@ -103,9 +130,10 @@ TEST_CASE(
 
   WorldInput walk_right;
   walk_right.right = true;
-  WorldFeedback fb{};
+  TestWorldContext test_ctx;
+  WorldStepContext ctx = test_ctx.Bind(map, w1, player);
   for (int i = 0; i < 20; ++i) {
-    (void)StepPlayerController(player, walk_right, map, w1, std::nullopt, fb);
+    (void)StepPlayerController(ctx, walk_right);
   }
 
   REQUIRE(player.IsGrounded());
@@ -115,14 +143,14 @@ TEST_CASE(
   WorldInput sprint_right = walk_right;
   sprint_right.special = true;
   for (int i = 0; i < 20; ++i) {
-    (void)StepPlayerController(player, sprint_right, map, w1, std::nullopt, fb);
+    (void)StepPlayerController(ctx, sprint_right);
   }
 
   REQUIRE(player.body.vx_fp == kTonySprintMaxVx);
   REQUIRE(player.IsSprinting());
 
   for (int i = 0; i < 60; ++i) {
-    (void)StepPlayerController(player, sprint_right, map, w1, std::nullopt, fb);
+    (void)StepPlayerController(ctx, sprint_right);
   }
 
   REQUIRE(player.PixelX() <= 230);
@@ -135,27 +163,27 @@ TEST_CASE(
   WorldInput jump_press;
   jump_press.confirm = true;
   jump_press.confirm_pressed = true;
-  fb = {};
-  (void)StepPlayerController(player, jump_press, map, w1, std::nullopt, fb);
-  REQUIRE(fb.Has(WorldEvent::kJump));
+  test_ctx.feedback = {};
+  (void)StepPlayerController(ctx, jump_press);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kJump));
   REQUIRE_FALSE(player.IsGrounded());
   REQUIRE(std::holds_alternative<AirborneMode>(player.mode));
   REQUIRE(player.body.vy_fp < kPlayerJumpReleaseClampVy);
 
   const WorldInput idle;
-  (void)StepPlayerController(player, idle, map, w1, std::nullopt, fb);
+  (void)StepPlayerController(ctx, idle);
   REQUIRE(player.body.vy_fp >= kPlayerJumpReleaseClampVy);
 
   while (player.body.vy_fp <= 0) {
-    (void)StepPlayerController(player, idle, map, w1, std::nullopt, fb);
+    (void)StepPlayerController(ctx, idle);
   }
 
   const auto* air = std::get_if<AirborneMode>(&player.mode);
   REQUIRE(air != nullptr);
   REQUIRE(air->air_frames >= 1);
-  fb = {};
-  (void)StepPlayerController(player, jump_press, map, w1, std::nullopt, fb);
-  REQUIRE_FALSE(fb.Has(WorldEvent::kJump));
+  test_ctx.feedback = {};
+  (void)StepPlayerController(ctx, jump_press);
+  REQUIRE_FALSE(test_ctx.feedback.Has(WorldEvent::kJump));
 
   // Ground jump buffer triggers jump on landing.
   ResetPlayerAt(player, assets::CharacterId::kTony, 80, 152, kPlayerMaxHealth);
@@ -164,9 +192,9 @@ TEST_CASE(
   hold_jump.confirm = true;
   bool buffered_jumped = false;
   for (int i = 0; i < 10; ++i) {
-    fb = {};
-    (void)StepPlayerController(player, hold_jump, map, w1, std::nullopt, fb);
-    if (fb.Has(WorldEvent::kJump)) {
+    test_ctx.feedback = {};
+    (void)StepPlayerController(ctx, hold_jump);
+    if (test_ctx.feedback.Has(WorldEvent::kJump)) {
       buffered_jumped = true;
       break;
     }
@@ -178,13 +206,13 @@ TEST_CASE(
   ResetPlayerAt(player, assets::CharacterId::kTony, 486, 160, kPlayerMaxHealth);
   player.mode = GroundedMode{};
   for (int i = 0; i < 4; ++i) {
-    (void)StepPlayerController(player, idle, map, w1, std::nullopt, fb);
+    (void)StepPlayerController(ctx, idle);
   }
 
   REQUIRE_FALSE(player.IsGrounded());
-  fb = {};
-  (void)StepPlayerController(player, jump_press, map, w1, std::nullopt, fb);
-  REQUIRE(fb.Has(WorldEvent::kJump));
+  test_ctx.feedback = {};
+  (void)StepPlayerController(ctx, jump_press);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kJump));
 
   // Walking up a 1:2 '/' hill onto a 0x4000-walled flat hilltop (like W1L1)
   // must clear the crest cleanly without snagging on the bottom wall probe.
@@ -207,8 +235,9 @@ TEST_CASE(
 
   ResetPlayerAt(player, assets::CharacterId::kTony, 40, 128, kPlayerMaxHealth);
   player.mode = GroundedMode{};
+  WorldStepContext hill_ctx = test_ctx.Bind(hill, w1, player);
   for (int i = 0; i < 80; ++i) {
-    (void)StepPlayerController(player, walk_right, hill, w1, std::nullopt, fb);
+    (void)StepPlayerController(hill_ctx, walk_right);
   }
 
   REQUIRE(player.PixelX() > 112);
@@ -234,17 +263,18 @@ TEST_CASE("PlayerController FSM handles Smacks, Toucan Sam, and Coco modes") {
     kPlayerMaxHealth
   );
   const WorldInput idle;
-  WorldFeedback fb{};
-  (void)StepPlayerController(smacks, idle, map, w2, 120, fb);
+  TestWorldContext test_ctx;
+  WorldStepContext smacks_ctx = test_ctx.Bind(map, w2, smacks, 120);
+  (void)StepPlayerController(smacks_ctx, idle);
   REQUIRE(smacks.IsInWater());
-  REQUIRE(fb.Has(WorldEvent::kWaterSplash));
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kWaterSplash));
 
   WorldInput dive_and_bubble;
   dive_and_bubble.down = true;
   dive_and_bubble.special = true;
   dive_and_bubble.special_pressed = true;
   const PlayerStepEvents bubble_ev =
-    StepPlayerController(smacks, dive_and_bubble, map, w2, 120, fb);
+    StepPlayerController(smacks_ctx, dive_and_bubble);
   REQUIRE(bubble_ev.spawn_bubble);
   REQUIRE(smacks.body.vy_fp > 0);
 
@@ -252,16 +282,17 @@ TEST_CASE("PlayerController FSM handles Smacks, Toucan Sam, and Coco modes") {
   PlayerState toucan;
   ResetPlayerAt(toucan, assets::CharacterId::kToucan, 80, 40, kPlayerMaxHealth);
   REQUIRE(toucan.StandingHeight() == 32);
+  WorldStepContext toucan_ctx = test_ctx.Bind(map, w2, toucan, 220);
   for (int i = 0; i < 22; ++i) {
-    (void)StepPlayerController(toucan, idle, map, w2, 220, fb);
+    (void)StepPlayerController(toucan_ctx, idle);
   }
 
   WorldInput flap;
   flap.confirm = true;
   flap.confirm_pressed = true;
-  fb = {};
-  (void)StepPlayerController(toucan, flap, map, w2, 220, fb);
-  REQUIRE(fb.Has(WorldEvent::kWingFlap));
+  test_ctx.feedback = {};
+  (void)StepPlayerController(toucan_ctx, flap);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kWingFlap));
   REQUIRE(toucan.IsGliding());
   REQUIRE(toucan.body.vy_fp < 0);
 
@@ -277,18 +308,19 @@ TEST_CASE("PlayerController FSM handles Smacks, Toucan Sam, and Coco modes") {
   PlayerState coco;
   ResetPlayerAt(coco, assets::CharacterId::kCoco, 96, 142, kPlayerMaxHealth);
   coco.body.vy_fp = -kFpOne;
+  WorldStepContext coco_ctx = test_ctx.Bind(map, w2, coco);
   WorldInput hold_up;
   hold_up.up = true;
-  (void)StepPlayerController(coco, hold_up, map, w2, std::nullopt, fb);
+  (void)StepPlayerController(coco_ctx, hold_up);
   REQUIRE(coco.IsHanging());
 
   WorldInput climb_up;
   climb_up.confirm = true;
   climb_up.confirm_pressed = true;
-  (void)StepPlayerController(coco, climb_up, map, w2, std::nullopt, fb);
+  (void)StepPlayerController(coco_ctx, climb_up);
   REQUIRE(coco.IsClimbing());
   for (int i = 0; i < 40; ++i) {
-    (void)StepPlayerController(coco, idle, map, w2, std::nullopt, fb);
+    (void)StepPlayerController(coco_ctx, idle);
   }
 
   REQUIRE_FALSE(coco.IsClimbing());
@@ -326,7 +358,6 @@ TEST_CASE(
   DoorSystem doors;
   LevelInteractables interactables;
   ProjectilePool projectiles;
-  LevelInventory inventory{};
 
   tile_effects.PopulateFromArea(area, map);
   platforms.PopulateFromArea(area, map, w1);
@@ -345,15 +376,16 @@ TEST_CASE(
   PlayerState player;
   ResetPlayerAt(player, assets::CharacterId::kTony, 40, 80, kPlayerMaxHealth);
   player.mode = GroundedMode{};
-  WorldFeedback fb{};
+  TestWorldContext test_ctx;
+  WorldStepContext ctx = test_ctx.Bind(map, w1, player);
 
-  tile_effects.Step(map, player, inventory, fb);
-  interactables.Step(player, inventory, projectiles, fb);
-  REQUIRE(fb.Has(WorldEvent::kFlakeCollected));
-  REQUIRE(fb.Has(WorldEvent::kKeyPickup));
-  REQUIRE(inventory.collected_flakes == 1);
+  tile_effects.Step(ctx, map);
+  interactables.Step(ctx, projectiles);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kFlakeCollected));
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kKeyPickup));
+  REQUIRE(test_ctx.inventory.collected_flakes == 1);
   REQUIRE((map.At(2, 4) & assets::kTileIndexMask) == 424U);
-  REQUIRE((inventory.keys_mask & assets::kKey1Bit) != 0U);
+  REQUIRE((test_ctx.inventory.keys_mask & assets::kKey1Bit) != 0U);
 
   // Key 1 unlocks Door 1 and returns teleport to spawn 3.
   ResetPlayerAt(player, assets::CharacterId::kTony, 104, 80, kPlayerMaxHealth);
@@ -361,22 +393,21 @@ TEST_CASE(
   WorldInput press_alt;
   press_alt.special = true;
   press_alt.special_pressed = true;
-  fb = {};
-  const DoorInteraction door_res =
-    doors.TryInteract(press_alt, player, area, inventory, fb);
+  test_ctx.feedback = {};
+  const DoorInteraction door_res = doors.TryInteract(ctx, press_alt, area);
   REQUIRE(door_res.kind == DoorInteractionKind::kTeleport);
   REQUIRE(door_res.target_x == area.spawns[3].WorldX());
   REQUIRE(door_res.target_y == area.spawns[3].WorldY());
-  REQUIRE(fb.Has(WorldEvent::kDoorActivated));
-  REQUIRE((inventory.keys_mask & assets::kKey1Bit) == 0U);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kDoorActivated));
+  REQUIRE((test_ctx.inventory.keys_mask & assets::kKey1Bit) == 0U);
 
   // Crumbling block animates to final slot.
-  fb = {};
-  tile_effects.TriggerBlockAnimation(map, 12, 8, false, fb);
-  REQUIRE(fb.Has(WorldEvent::kCrumbleBlock));
+  test_ctx.feedback = {};
+  tile_effects.TriggerBlockAnimation(map, 12, 8, false, test_ctx.feedback);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kCrumbleBlock));
   REQUIRE((map.At(12, 8) & assets::kTileIndexMask) == 0x01ACU);
   for (int i = 0; i < 60; ++i) {
-    tile_effects.Step(map, player, inventory, fb);
+    tile_effects.Step(ctx, map);
   }
 
   REQUIRE((map.At(12, 8) & assets::kTileIndexMask) == 0x01B1U);
@@ -386,9 +417,9 @@ TEST_CASE(
   ResetPlayerAt(player, assets::CharacterId::kTony, 210, 130, kPlayerMaxHealth);
   player.mode = GroundedMode{.riding_platform_id = 0U};
   player.body.vy_fp = FixedFromPx(1);
-  fb = {};
-  interactables.Step(player, inventory, projectiles, fb);
-  REQUIRE(fb.Has(WorldEvent::kSpringBounce));
+  test_ctx.feedback = {};
+  interactables.Step(ctx, projectiles);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kSpringBounce));
   REQUIRE(player.body.vy_fp == kPlayerSpringVy);
   REQUIRE_FALSE(player.IsOnPlatform());
   const auto* spring_air = std::get_if<AirborneMode>(&player.mode);
@@ -400,9 +431,9 @@ TEST_CASE(
   ResetPlayerAt(player, assets::CharacterId::kTony, 270, 130, kPlayerMaxHealth);
   player.mode = GroundedMode{.riding_platform_id = 0U};
   player.body.vy_fp = FixedFromPx(2);
-  fb = {};
-  interactables.Step(player, inventory, projectiles, fb);
-  REQUIRE(fb.Has(WorldEvent::kBoxBroken));
+  test_ctx.feedback = {};
+  interactables.Step(ctx, projectiles);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kBoxBroken));
   REQUIRE_FALSE(player.IsOnPlatform());
   REQUIRE(projectiles.BouncingFlakeCount() == 5U);
 
@@ -412,7 +443,7 @@ TEST_CASE(
   }
 
   for (int i = 0; i < 72; ++i) {
-    projectiles.Step(map, w1, std::nullopt, player, inventory, fb);
+    projectiles.Step(ctx);
   }
 
   const auto& first_flake = projectiles.BouncingFlakes().front();
@@ -424,17 +455,17 @@ TEST_CASE(
     kPlayerMaxHealth
   );
   const std::size_t before_collect = projectiles.BouncingFlakeCount();
-  const int flakes_before = inventory.collected_flakes;
-  projectiles.Step(map, w1, std::nullopt, player, inventory, fb);
-  REQUIRE(inventory.collected_flakes > flakes_before);
+  const int flakes_before = test_ctx.inventory.collected_flakes;
+  projectiles.Step(ctx);
+  REQUIRE(test_ctx.inventory.collected_flakes > flakes_before);
   REQUIRE(projectiles.BouncingFlakeCount() < before_collect);
 
   // Smacks bubbles enforce max 2 active and clear cleanly.
-  fb = {};
-  projectiles.SpawnBubble(player, fb);
-  projectiles.SpawnBubble(player, fb);
-  projectiles.SpawnBubble(player, fb);
-  REQUIRE(fb.Has(WorldEvent::kBubbleSpawned));
+  test_ctx.feedback = {};
+  projectiles.SpawnBubble(player, test_ctx.feedback);
+  projectiles.SpawnBubble(player, test_ctx.feedback);
+  projectiles.SpawnBubble(player, test_ctx.feedback);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kBubbleSpawned));
   REQUIRE(projectiles.ActiveBubbleCount() == kMaxActiveBubbles);
   projectiles.ClearBubbles();
   REQUIRE(projectiles.ActiveBubbleCount() == 0U);

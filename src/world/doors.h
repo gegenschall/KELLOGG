@@ -5,11 +5,11 @@
 #include <vector>
 
 #include "assets/level.h"
-#include "world/player/player_state.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
 #include "world/world_input.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 
@@ -34,11 +34,9 @@ class DoorSystem {
   );
 
   [[nodiscard]] DoorInteraction TryInteract(
+    WorldStepContext& ctx,
     const WorldInput& input,
-    const PlayerState& player,
-    const assets::AreaData& area,
-    LevelInventory& inventory,
-    WorldFeedback& feedback
+    const assets::AreaData& area
   ) noexcept;
 
   void EmitSprites(RenderQueue& queue) const;

@@ -12,6 +12,7 @@
 #include "world/projectiles.h"
 #include "world/render_queue.h"
 #include "world/world_context.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 namespace {
@@ -134,11 +135,12 @@ void LevelInteractables::PopulateFromArea(const assets::AreaData& area) {
 }
 
 void LevelInteractables::Step(
-  PlayerState& player,
-  LevelInventory& inventory,
-  ProjectilePool& projectiles,
-  WorldFeedback& feedback
+  WorldStepContext& ctx,
+  ProjectilePool& projectiles
 ) {
+  PlayerState& player = ctx.player;
+  LevelInventory& inventory = ctx.inventory;
+  WorldFeedback& feedback = ctx.feedback;
   const bool player_active = player.IsActive();
 
   for (PickupItem& item : pickups_) {
