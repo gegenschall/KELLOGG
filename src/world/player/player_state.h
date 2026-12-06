@@ -118,7 +118,6 @@ struct PlayerState {
   bool milk_invincible = false;
 
   int jump_held_frames = 0;
-  int platform_regrab_cooldown = 0;
   std::uint32_t anim_tick = 0;
 
   [[nodiscard]] int PixelX() const noexcept {

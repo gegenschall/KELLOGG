@@ -1,11 +1,20 @@
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <set>
+#include <string>
+#include <string_view>
 #include <variant>
+#include <vector>
 
 #include "assets/asset_types.h"
+#include "assets/floppy_archive.h"
+#include "assets/ico.h"
 #include "assets/level.h"
+#include "support/original_data.h"
 #include "world/camera.h"
 #include "world/doors.h"
 #include "world/entity_ids.h"
@@ -367,10 +376,11 @@ TEST_CASE(
   // Flake stamped on Populate (slot 400).
   REQUIRE((map.At(2, 4) & assets::kTileIndexMask) == 400U);
 
-  // Circular platform starts on its circumference (anchor_x + 64, anchor_y).
+  // Circular platform snaps anchor to 16-px tile boundary (160, 112) and starts
+  // on its circumference at angle 0 (sin=0, cos=+127 -> y + 63.5).
   REQUIRE(platforms.Platforms().size() == 1U);
-  REQUIRE(PxFromFixed(platforms.Platforms()[0].x_fp) == 160 + 64);
-  REQUIRE(PxFromFixed(platforms.Platforms()[0].y_fp) == 120);
+  REQUIRE(PxFromFixed(platforms.Platforms()[0].x_fp) == 160);
+  REQUIRE(PxFromFixed(platforms.Platforms()[0].y_fp) == 112 + 63);
 
   // Flake & key pickup.
   PlayerState player;
@@ -607,6 +617,408 @@ TEST_CASE(
   RenderQueue queue;
   world.EmitSprites(queue);
   REQUIRE_FALSE(queue.Commands().empty());
+}
+
+TEST_CASE(
+  "MovingPlatforms match START.EXE type specs, turnarounds, and riding"
+) {
+  const TileCollision w1(assets::WorldId::kWorld1);
+  assets::TileMap map = MakeBlankMap(40, 30);
+
+  // Horizontal platform (tid 75 -> sprite 0x12C, width 48) spawning on a
+  // 2-tile turnaround band at x = 6..7, y = 10, with right stop at x = 14..15.
+  map.SetWord(6, 10, assets::kTilePlatformTurnaroundBit);
+  map.SetWord(7, 10, assets::kTilePlatformTurnaroundBit);
+  map.SetWord(14, 10, assets::kTilePlatformTurnaroundBit);
+  map.SetWord(15, 10, assets::kTilePlatformTurnaroundBit);
+
+  // Vertical elevator (tid 72 -> sprite 0x12D, width 32) spawning on bottom
+  // turnaround band at x = 20, y = 20..21 with top stop at y = 12..13.
+  map.SetWord(20, 12, assets::kTilePlatformTurnaroundBit);
+  map.SetWord(20, 13, assets::kTilePlatformTurnaroundBit);
+  map.SetWord(20, 20, assets::kTilePlatformTurnaroundBit);
+  map.SetWord(20, 21, assets::kTilePlatformTurnaroundBit);
+
+  // Auto-start spiked vertical platform (tid 80 -> sprite 0x12E+3 = 0x131,
+  // width 48) with bit 9 at (tx, ty) and (tx+2, ty).
+  map.SetWord(26, 15, assets::kTileMetaBit);
+  map.SetWord(28, 15, assets::kTileMetaBit);
+  map.SetWord(26, 10, assets::kTilePlatformTurnaroundBit);
+  map.SetWord(26, 11, assets::kTilePlatformTurnaroundBit);
+  map.SetWord(26, 19, assets::kTilePlatformTurnaroundBit);
+  map.SetWord(26, 20, assets::kTilePlatformTurnaroundBit);
+
+  assets::AreaData area;
+  area.entities.push_back({.type_id = 75, .x = 7 * 16, .y = 10 * 16});
+  area.entities.push_back({.type_id = 72, .x = 20 * 16, .y = 20 * 16});
+  area.entities.push_back({.type_id = 80, .x = 26 * 16, .y = 15 * 16});
+
+  MovingPlatforms platforms;
+  platforms.PopulateFromArea(area, map, w1);
+  REQUIRE(platforms.Platforms().size() == 3U);
+
+  // Verify exact START.EXE sprite IDs, widths, and wait flags.
+  REQUIRE(platforms.Platforms()[0].sprite_id == 0x012CU);
+  REQUIRE(platforms.Platforms()[0].width == 48);
+  REQUIRE(platforms.Platforms()[0].waiting);
+
+  REQUIRE(platforms.Platforms()[1].sprite_id == 0x012DU);
+  REQUIRE(platforms.Platforms()[1].width == 32);
+  REQUIRE(platforms.Platforms()[1].waiting);
+
+  REQUIRE(platforms.Platforms()[2].sprite_id == 0x0131U);
+  REQUIRE(platforms.Platforms()[2].width == 48);
+  REQUIRE(platforms.Platforms()[2].spiked);
+  REQUIRE_FALSE(platforms.Platforms()[2].waiting);
+
+  // Waiting platforms remain stationary while player is elsewhere; auto-start
+  // platform moves immediately.
+  PlayerState player;
+  ResetPlayerAt(player, assets::CharacterId::kTony, 16, 16, kPlayerMaxHealth);
+  TestWorldContext test_ctx;
+  test_ctx.camera = {.x = 128, .y = 128};
+  WorldStepContext ctx = test_ctx.Bind(map, w1, player);
+  for (int t = 0; t < 10; ++t) {
+    platforms.StepAndCarry(ctx);
+  }
+
+  REQUIRE(PxFromFixed(platforms.Platforms()[0].x_fp) == 7 * 16);
+  REQUIRE(PxFromFixed(platforms.Platforms()[1].y_fp) == 20 * 16);
+  REQUIRE(PxFromFixed(platforms.Platforms()[2].y_fp) < 15 * 16);
+
+  // Land player on horizontal waiting platform -> wakes it and carries player
+  // right to the right stop, pauses 70 ticks, then reverses back left.
+  ResetPlayerAt(
+    player,
+    assets::CharacterId::kTony,
+    7 * 16 + 20,
+    10 * 16 + 4,
+    kPlayerMaxHealth
+  );
+  player.body.vy_fp = FixedFromPx(1);
+  platforms.ResolveRiding(ctx);
+  REQUIRE(player.RidingPlatformId() == std::optional<std::size_t>{0U});
+  REQUIRE_FALSE(platforms.Platforms()[0].waiting);
+
+  int max_x = PxFromFixed(platforms.Platforms()[0].x_fp);
+  int min_x = max_x;
+  bool reached_right_pause = false;
+  for (int t = 0; t < 260; ++t) {
+    platforms.StepAndCarry(ctx);
+    platforms.ResolveRiding(ctx);
+    const int px = PxFromFixed(platforms.Platforms()[0].x_fp);
+    max_x = std::max(max_x, px);
+    min_x = std::min(min_x, px);
+    if (platforms.Platforms()[0].pause_timer == 70 && px > 10 * 16) {
+      reached_right_pause = true;
+    }
+  }
+
+  REQUIRE(reached_right_pause);
+  REQUIRE(max_x == 12 * 16);
+  REQUIRE(min_x == 7 * 16);
+  REQUIRE(player.RidingPlatformId() == std::optional<std::size_t>{0U});
+
+  // Dismounting platform 0 arms per-platform cooldown on 0 only, allowing
+  // immediate landing on elevator 1.
+  LaunchPlayerSpring(player, kPlayerJumpVy, false);
+  platforms.ResolveRiding(ctx);
+  REQUIRE(platforms.Platforms()[0].regrab_cooldown == 20);
+  REQUIRE(platforms.Platforms()[1].regrab_cooldown == 0);
+
+  ResetPlayerAt(
+    player,
+    assets::CharacterId::kTony,
+    20 * 16 + 16,
+    20 * 16 + 2,
+    kPlayerMaxHealth
+  );
+  player.body.vy_fp = FixedFromPx(1);
+  platforms.ResolveRiding(ctx);
+  REQUIRE(player.RidingPlatformId() == std::optional<std::size_t>{1U});
+
+  int min_y = PxFromFixed(platforms.Platforms()[1].y_fp);
+  for (int t = 0; t < 160; ++t) {
+    platforms.StepAndCarry(ctx);
+    platforms.ResolveRiding(ctx);
+    min_y = std::min(min_y, PxFromFixed(platforms.Platforms()[1].y_fp));
+  }
+
+  // Elevator stops flush at top stop row 13 (y = 208).
+  REQUIRE(min_y == 13 * 16);
+
+  // Spiked platform deals 1 HP damage and bounces player upward.
+  const int spiked_x = PxFromFixed(platforms.Platforms()[2].x_fp);
+  const int spiked_y = PxFromFixed(platforms.Platforms()[2].y_fp);
+  ResetPlayerAt(
+    player,
+    assets::CharacterId::kTony,
+    spiked_x + 20,
+    spiked_y + 2,
+    kPlayerMaxHealth
+  );
+  player.body.vy_fp = FixedFromPx(1);
+  test_ctx.feedback = {};
+  platforms.ResolveRiding(ctx);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kPlayerHurt));
+  REQUIRE(player.health == kPlayerMaxHealth - 1);
+  REQUIRE(player.body.vy_fp == kPlayerJumpVy);
+  REQUIRE_FALSE(player.IsOnPlatform());
+
+  // Platform submerged below water_y + 16 cannot be ridden.
+  ResetPlayerAt(
+    player,
+    assets::CharacterId::kTony,
+    20 * 16 + 16,
+    PxFromFixed(platforms.Platforms()[1].y_fp) + 2,
+    kPlayerMaxHealth
+  );
+  player.body.vy_fp = FixedFromPx(1);
+  const int shallow_water = PxFromFixed(platforms.Platforms()[1].y_fp) - 32;
+  WorldStepContext water_ctx = test_ctx.Bind(map, w1, player, shallow_water);
+  platforms.ResolveRiding(water_ctx);
+  REQUIRE_FALSE(player.IsOnPlatform());
+
+  // Moving camera far away resets non-ridden active platforms to spawn.
+  test_ctx.camera = {.x = 2000, .y = 2000};
+  platforms.StepAndCarry(ctx);
+  REQUIRE(platforms.Platforms()[0].waiting);
+  REQUIRE(PxFromFixed(platforms.Platforms()[0].x_fp) == 7 * 16);
+  REQUIRE(platforms.Platforms()[1].waiting);
+  REQUIRE(PxFromFixed(platforms.Platforms()[1].y_fp) == 20 * 16);
+}
+
+TEST_CASE(
+  "MovingPlatforms respect wall/ceiling carry, flush floor step-off, and map "
+  "bounds"
+) {
+  const TileCollision w1(assets::WorldId::kWorld1);
+
+  // 1) Horizontal carry respects 0x4000 walls; flush floor step-off stays
+  // grounded without a 1-frame AirborneMode flicker.
+  {
+    assets::TileMap map = MakeBlankMap(20, 15);
+    map.SetWord(6, 10, assets::kTilePlatformTurnaroundBit);
+    map.SetWord(7, 10, assets::kTilePlatformTurnaroundBit);
+    map.SetWord(12, 10, assets::kTilePlatformTurnaroundBit);
+    map.SetWord(13, 10, assets::kTilePlatformTurnaroundBit);
+    map.SetWord(10, 8, assets::kTileWallBit);
+    map.SetWord(10, 9, assets::kTileWallBit);
+    map.SetWord(6, 10, 0x14U | assets::kTilePlatformTurnaroundBit);
+
+    assets::AreaData area;
+    area.entities.push_back({.type_id = 75, .x = 7 * 16, .y = 10 * 16});
+
+    MovingPlatforms platforms;
+    platforms.PopulateFromArea(area, map, w1);
+
+    PlayerState player;
+    TestWorldContext test_ctx;
+    WorldStepContext ctx = test_ctx.Bind(map, w1, player);
+
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      7 * 16 + 10,
+      10 * 16,
+      kPlayerMaxHealth
+    );
+    player.body.vy_fp = 0;
+    platforms.ResolveRiding(ctx);
+    REQUIRE(player.RidingPlatformId() == std::optional<std::size_t>{0U});
+
+    player.body.x_fp = FixedFromPx(7 * 16 - 4);  // now over solid tile (6, 10)
+    platforms.ResolveRiding(ctx);
+    REQUIRE(player.IsGrounded());
+    REQUIRE_FALSE(player.IsOnPlatform());
+    REQUIRE(player.PixelY() == 10 * 16);
+
+    // Re-board near the wall at x = 10*16 (160) and step right: carry must not
+    // push player's right edge (px + 10) past the wall at x = 160.
+    platforms.ResetAll();
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      10 * 16 - kPlayerHalfWidth - 1,
+      10 * 16,
+      kPlayerMaxHealth
+    );
+    player.body.vy_fp = 0;
+    platforms.ResolveRiding(ctx);
+    REQUIRE(player.RidingPlatformId() == std::optional<std::size_t>{0U});
+
+    for (int t = 0; t < 10; ++t) {
+      platforms.StepAndCarry(ctx);
+    }
+
+    REQUIRE(player.PixelX() + kPlayerHalfWidth < 10 * 16);
+  }
+
+  // 2) Upward vertical carry respects 0x1000 ceilings and dismounts rather than
+  // clipping the player's head through solid ceilings.
+  {
+    assets::TileMap map = MakeBlankMap(20, 15);
+    map.SetWord(6, 10, assets::kTilePlatformTurnaroundBit);
+    map.SetWord(6, 11, assets::kTilePlatformTurnaroundBit);
+    map.SetWord(6, 4, assets::kTilePlatformTurnaroundBit);
+    map.SetWord(6, 5, assets::kTilePlatformTurnaroundBit);
+    map.SetWord(6, 7, assets::kTileCeilingBit);
+    map.SetWord(7, 7, assets::kTileCeilingBit);
+
+    assets::AreaData area;
+    area.entities.push_back({.type_id = 72, .x = 6 * 16, .y = 10 * 16});
+
+    MovingPlatforms platforms;
+    platforms.PopulateFromArea(area, map, w1);
+
+    PlayerState player;
+    TestWorldContext test_ctx;
+    WorldStepContext ctx = test_ctx.Bind(map, w1, player);
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      6 * 16 + 16,
+      10 * 16,
+      kPlayerMaxHealth
+    );
+    player.body.vy_fp = 0;
+    platforms.ResolveRiding(ctx);
+    REQUIRE(player.RidingPlatformId() == std::optional<std::size_t>{0U});
+
+    platforms.StepAndCarry(ctx);
+    REQUIRE_FALSE(player.IsOnPlatform());
+    REQUIRE(player.PixelY() == 10 * 16);
+  }
+
+  // 3) Linear platform on a map with no turnaround markers resets at map edge
+  // instead of running away out of bounds.
+  {
+    assets::TileMap map = MakeBlankMap(10, 10);
+    map.SetWord(4, 5, assets::kTileMetaBit);  // auto-start
+    assets::AreaData area;
+    area.entities.push_back({.type_id = 75, .x = 4 * 16, .y = 5 * 16});
+
+    MovingPlatforms platforms;
+    platforms.PopulateFromArea(area, map, w1);
+
+    PlayerState player;
+    ResetPlayerAt(player, assets::CharacterId::kTony, 16, 16, kPlayerMaxHealth);
+    TestWorldContext test_ctx;
+    WorldStepContext ctx = test_ctx.Bind(map, w1, player);
+    for (int t = 0; t < 120; ++t) {
+      platforms.StepAndCarry(ctx);
+      const int px = PxFromFixed(platforms.Platforms()[0].x_fp);
+      REQUIRE(px >= 0);
+      REQUIRE(px < 10 * 16);
+    }
+  }
+}
+
+TEST_CASE(
+  "All 104 linear platforms across all 22 levels oscillate cleanly",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  constexpr std::array<std::string_view, 22> kLevelStems = {
+    "W1L0",
+    "W1L1",
+    "W1L2",
+    "W1L3",
+    "W1L4",
+    "W1L5",
+    "W1L6",
+    "W1L7",
+    "W2L1",
+    "W2L2",
+    "W2L3",
+    "W2L4",
+    "W2L5",
+    "W2L6",
+    "W2L7",
+    "W3L1",
+    "W3L2",
+    "W3L3",
+    "W3L4",
+    "W3L5",
+    "W3L6",
+    "W3L7",
+  };
+
+  int total_linear = 0;
+  for (const std::string_view stem : kLevelStems) {
+    const std::optional<assets::WorldId> world_opt =
+      assets::TryWorldFromStem(stem);
+    REQUIRE(world_opt.has_value());
+    const TileCollision collision(*world_opt);
+    const assets::TileMap map =
+      assets::DecodeMap(archive.Require(std::string(stem) + ".MAP"));
+    const assets::AreaData area = assets::DecodeArea(
+      archive.Require(std::string(stem) + ".ARE"),
+      map.width,
+      map.height
+    );
+
+    MovingPlatforms platforms;
+    platforms.PopulateFromArea(area, map, collision);
+
+    for (std::size_t i = 0; i < platforms.Platforms().size(); ++i) {
+      const MovingPlatform& initial = platforms.Platforms()[i];
+      if (
+        initial.path != PlatformPath::kHorizontal &&
+        initial.path != PlatformPath::kVertical
+      ) {
+        continue;
+      }
+
+      ++total_linear;
+      platforms.ResetAll();
+
+      PlayerState player;
+      TestWorldContext test_ctx;
+      test_ctx.camera = {
+        .x = PxFromFixed(initial.x_fp) - 160,
+        .y = PxFromFixed(initial.y_fp) - 88,
+      };
+      WorldStepContext ctx = test_ctx.Bind(map, collision, player);
+
+      // Wake this platform by landing the player on it, then detach so it
+      // oscillates freely while the camera follows it.
+      ResetPlayerAt(
+        player,
+        assets::CharacterId::kTony,
+        PxFromFixed(initial.x_fp) + 8,
+        PxFromFixed(initial.y_fp) + 2,
+        kPlayerMaxHealth
+      );
+      player.body.vy_fp = FixedFromPx(1);
+      platforms.ResolveRiding(ctx);
+      ResetPlayerAt(player, assets::CharacterId::kTony, 0, 0, kPlayerMaxHealth);
+
+      std::set<int> stops;
+      for (int t = 0; t < 1200; ++t) {
+        const MovingPlatform& cur = platforms.Platforms()[i];
+        test_ctx.camera = {
+          .x = PxFromFixed(cur.x_fp) - 160,
+          .y = PxFromFixed(cur.y_fp) - 88,
+        };
+        platforms.StepAndCarry(ctx);
+        const int px = PxFromFixed(cur.x_fp);
+        const int py = PxFromFixed(cur.y_fp);
+        REQUIRE(px >= 0);
+        REQUIRE(px < static_cast<int>(map.width) * assets::kTilePx);
+        REQUIRE(py >= 0);
+        REQUIRE(py < static_cast<int>(map.height) * assets::kTilePx);
+        if (cur.pause_timer == 70) {
+          stops.insert(cur.path == PlatformPath::kHorizontal ? px : py);
+        }
+      }
+
+      REQUIRE(stops.size() >= 2U);
+    }
+  }
+
+  REQUIRE(total_linear == 104);
 }
 
 }  // namespace
