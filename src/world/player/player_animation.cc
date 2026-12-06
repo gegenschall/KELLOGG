@@ -1,8 +1,8 @@
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <variant>
 
+#include "world/anim_sequence.h"
 #include "world/player/player_state.h"
 #include "world/render_queue.h"
 #include "world/world_utils.h"
@@ -12,31 +12,87 @@ namespace {
 
 constexpr int kIdleTriggerFrames = 210;
 
-// Universal player sprite IDs (left-facing adds +50 / +0x32).
-constexpr std::uint16_t kMirrorOffset = 50U;
-constexpr std::uint32_t kSpriteWalkCount = 8U;
+// Universal static player sprite IDs (left-facing adds +50 / +0x32).
 constexpr std::uint16_t kSpriteJumpRise = 0x0008U;
 constexpr std::uint16_t kSpriteFall = 0x0009U;
 constexpr std::uint16_t kSpriteStand = 0x000AU;
 constexpr std::uint16_t kSpriteDuck = 0x000CU;
-constexpr std::uint16_t kSpriteSprintFirst = 0x000DU;
-constexpr std::uint32_t kSpriteSprintCount = 4U;
 constexpr std::uint16_t kSpriteHurt = 0x0011U;
-constexpr std::uint16_t kSpriteSwimFirst = 0x0019U;
-constexpr std::uint32_t kSpriteSwimCount = 4U;
 constexpr std::uint16_t kSpriteToucanGlide = 0x001DU;
 constexpr std::uint16_t kSpriteToucanFlap = 0x0022U;
-constexpr std::uint16_t kSpriteCocoHangFirst = 0x0023U;
-constexpr std::uint32_t kSpriteCocoHangCount = 4U;
-constexpr std::uint16_t kSpriteCocoClimbFirst = 0x0027U;
-constexpr std::uint32_t kSpriteCocoClimbCount = 4U;
 constexpr std::uint16_t kSpriteExitDoor = 0x002DU;
 
-constexpr std::uint32_t kWalkAnimDivisor = 4U;
-constexpr std::uint32_t kSprintAnimDivisor = 4U;
-constexpr std::uint32_t kSwimAnimDivisor = 10U;
-constexpr std::uint32_t kHangAnimDivisor = 8U;
-constexpr int kIdleAnimDivisor = 25;
+constexpr std::uint32_t kWalkAnimPeriod = 4U;
+constexpr std::uint32_t kSprintAnimPeriod = 4U;
+constexpr std::uint32_t kSwimAnimPeriod = 10U;
+constexpr std::uint32_t kHangAnimPeriod = 8U;
+constexpr std::uint32_t kIdleAnimPeriod = 25U;
+
+constexpr std::array<std::uint16_t, 8> kWalkFrames = {
+  0x0000U,
+  0x0001U,
+  0x0002U,
+  0x0003U,
+  0x0004U,
+  0x0005U,
+  0x0006U,
+  0x0007U,
+};
+constexpr AnimClip kWalkClip{
+  .period_ticks = kWalkAnimPeriod,
+  .frames = kWalkFrames,
+  .mode = AnimMode::kLoop,
+};
+
+// Decoded Tony sprint sequence Data6:0x6430 (4 frames, period 4 ticks).
+constexpr std::array<std::uint16_t, 4> kSprintFrames = {
+  0x000DU,
+  0x000EU,
+  0x000FU,
+  0x0010U,
+};
+constexpr AnimClip kSprintClip{
+  .period_ticks = kSprintAnimPeriod,
+  .frames = kSprintFrames,
+  .mode = AnimMode::kLoop,
+};
+
+// Decoded Smacks swim sequence Data6:0x643c (4 frames, period 10 ticks).
+constexpr std::array<std::uint16_t, 4> kSwimFrames = {
+  0x0019U,
+  0x001AU,
+  0x001BU,
+  0x001CU,
+};
+constexpr AnimClip kSwimClip{
+  .period_ticks = kSwimAnimPeriod,
+  .frames = kSwimFrames,
+  .mode = AnimMode::kLoop,
+};
+
+constexpr std::array<std::uint16_t, 4> kCocoHangFrames = {
+  0x0023U,
+  0x0024U,
+  0x0025U,
+  0x0026U,
+};
+constexpr AnimClip kCocoHangClip{
+  .period_ticks = kHangAnimPeriod,
+  .frames = kCocoHangFrames,
+  .mode = AnimMode::kLoop,
+};
+
+constexpr std::array<std::uint16_t, 4> kCocoClimbFrames = {
+  0x0027U,
+  0x0028U,
+  0x0029U,
+  0x002AU,
+};
+constexpr AnimClip kCocoClimbClip{
+  .period_ticks = kHangAnimPeriod,
+  .frames = kCocoClimbFrames,
+  .mode = AnimMode::kLoop,
+};
 
 // Decoded idle sequence Data6:0x645e (18 frames, period 25 ticks).
 constexpr std::array<std::uint16_t, 18> kIdleAnimFrames = {
@@ -59,92 +115,65 @@ constexpr std::array<std::uint16_t, 18> kIdleAnimFrames = {
   0x00AU,
   0x00AU,
 };
+constexpr AnimClip kIdleClip{
+  .period_ticks = kIdleAnimPeriod,
+  .frames = kIdleAnimFrames,
+  .mode = AnimMode::kLoop,
+};
 
 }  // namespace
 
 std::uint16_t PlayerState::SpriteId() const noexcept {
-  bool apply_mirror = true;
-  const std::uint16_t base = std::visit(
+  return std::visit(
     Overloaded{
-      [&apply_mirror](const ExitingDoorMode&) noexcept {
-        apply_mirror = false;
-        return kSpriteExitDoor;
+      [](const ExitingDoorMode&) noexcept { return kSpriteExitDoor; },
+      [this](const DyingMode&) noexcept {
+        return ApplyFacingMirror(kSpriteHurt, facing);
       },
-      [](const DyingMode&) noexcept { return kSpriteHurt; },
       [this](const ClimbingMode&) noexcept {
-        return CyclingSpriteId(
-          kSpriteCocoClimbFirst,
-          kSpriteCocoClimbCount,
-          anim_tick,
-          kHangAnimDivisor
-        );
+        return kCocoClimbClip.SpriteIdAtTick(anim_tick, facing);
       },
       [this](const HangingMode&) noexcept {
-        return body.vx_fp != 0 ? CyclingSpriteId(
-                                   kSpriteCocoHangFirst,
-                                   kSpriteCocoHangCount,
-                                   anim_tick,
-                                   kHangAnimDivisor
-                                 )
-                               : kSpriteCocoHangFirst;
+        const std::uint32_t tick = body.vx_fp != 0 ? anim_tick : 0U;
+        return kCocoHangClip.SpriteIdAtTick(tick, facing);
       },
       [this](const SwimmingMode&) noexcept {
-        return CyclingSpriteId(
-          kSpriteSwimFirst,
-          kSpriteSwimCount,
-          anim_tick,
-          kSwimAnimDivisor
-        );
+        return kSwimClip.SpriteIdAtTick(anim_tick, facing);
       },
       [this](const GlidingMode&) noexcept {
-        return body.vy_fp < 0 ? kSpriteToucanFlap : kSpriteToucanGlide;
+        const std::uint16_t base =
+          body.vy_fp < 0 ? kSpriteToucanFlap : kSpriteToucanGlide;
+        return ApplyFacingMirror(base, facing);
       },
       [this](const AirborneMode&) noexcept {
-        return body.vy_fp < 0 ? kSpriteJumpRise : kSpriteFall;
+        const std::uint16_t base =
+          body.vy_fp < 0 ? kSpriteJumpRise : kSpriteFall;
+        return ApplyFacingMirror(base, facing);
       },
       [this](const GroundedMode& g) noexcept -> std::uint16_t {
         if (g.ducking) {
-          return kSpriteDuck;
+          return ApplyFacingMirror(kSpriteDuck, facing);
         }
 
         if (g.sprinting && TraitsForCharacter(character).can_sprint) {
-          return CyclingSpriteId(
-            kSpriteSprintFirst,
-            kSpriteSprintCount,
-            anim_tick,
-            kSprintAnimDivisor
-          );
+          return kSprintClip.SpriteIdAtTick(anim_tick, facing);
         }
 
         if (body.vx_fp != 0) {
-          return CyclingSpriteId(
-            0U,
-            kSpriteWalkCount,
-            anim_tick,
-            kWalkAnimDivisor
-          );
+          return kWalkClip.SpriteIdAtTick(anim_tick, facing);
         }
 
         if (g.idle_frames >= kIdleTriggerFrames) {
-          const std::size_t idx =
-            static_cast<std::size_t>(
-              (g.idle_frames - kIdleTriggerFrames) / kIdleAnimDivisor
-            ) %
-            kIdleAnimFrames.size();
-          return kIdleAnimFrames[idx];
+          const auto idle_tick =
+            static_cast<std::uint32_t>(g.idle_frames - kIdleTriggerFrames);
+          return kIdleClip.SpriteIdAtTick(idle_tick, facing);
         }
 
-        return kSpriteStand;
+        return ApplyFacingMirror(kSpriteStand, facing);
       },
     },
     mode
   );
-
-  if (apply_mirror && facing < 0) {
-    return static_cast<std::uint16_t>(base + kMirrorOffset);
-  }
-
-  return base;
 }
 
 void PlayerState::EmitSprite(RenderQueue& queue) const {

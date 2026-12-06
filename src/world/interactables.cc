@@ -1,11 +1,12 @@
 #include "world/interactables.h"
 
-#include <algorithm>
+#include <array>
 #include <cstdint>
 
 #include "assets/asset_types.h"
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "world/anim_sequence.h"
 #include "world/entity_ids.h"
 #include "world/kinematic_body.h"
 #include "world/player/player_state.h"
@@ -28,8 +29,6 @@ constexpr int kCloudHitHeight = 16;
 
 constexpr std::uint16_t kSpriteGiantFlake = 0x0198U;
 constexpr std::uint16_t kSpriteSpringFlower = 0x019AU;
-constexpr std::uint16_t kSpriteCloudFirst = 0x019DU;
-constexpr std::uint16_t kSpriteCloudCount = 4U;
 constexpr std::uint16_t kSpriteVitaminFirst = 0x0258U;
 constexpr std::uint16_t kSpriteMasterKey = 0x025DU;
 constexpr std::uint16_t kSpriteKey1 = 0x025EU;
@@ -44,6 +43,22 @@ constexpr std::int32_t kBoxStompReboundVy = -0x00028000;
 constexpr int kSpringCompressPx = 8;
 constexpr int kCloudDissolveFrames = 30;
 constexpr int kCloudRespawnFrames = 280;
+
+// Vanishing Cloud dissolve sequence (WOLKE.SRB, 0x019D..0x01A0, HOLD).
+constexpr std::array<std::uint16_t, 4> kCloudDissolveSpriteIds = {
+  0x019DU,
+  0x019EU,
+  0x019FU,
+  0x01A0U,
+};
+constexpr std::uint32_t kCloudDissolveAnimPeriod =
+  static_cast<std::uint32_t>(kCloudDissolveFrames) /
+  static_cast<std::uint32_t>(kCloudDissolveSpriteIds.size());
+constexpr AnimClip kCloudDissolveClip{
+  .period_ticks = kCloudDissolveAnimPeriod,
+  .frames = kCloudDissolveSpriteIds,
+  .mode = AnimMode::kHold,
+};
 
 [[nodiscard]] bool IsPickupEntityType(std::uint8_t type_id) noexcept {
   return type_id == kEntityGiantFlake || type_id == kEntityMilkBottle ||
@@ -319,20 +334,12 @@ void LevelInteractables::EmitSprites(RenderQueue& queue) const {
       continue;
     }
 
-    const std::uint16_t frame_off =
-      cloud.triggered
-        ? std::min(
-            static_cast<std::uint16_t>(
-              (cloud.timer * static_cast<int>(kSpriteCloudCount)) /
-              kCloudDissolveFrames
-            ),
-            static_cast<std::uint16_t>(kSpriteCloudCount - 1U)
-          )
-        : std::uint16_t{0U};
+    const std::uint32_t anim_tick =
+      cloud.triggered ? static_cast<std::uint32_t>(cloud.timer) : 0U;
     queue.Push(
       RenderLayer::kActors,
       SpriteBankId::kCloud,
-      static_cast<std::uint16_t>(kSpriteCloudFirst + frame_off),
+      kCloudDissolveClip.SpriteIdAtTick(anim_tick, /*facing=*/1, false),
       cloud.x,
       cloud.y
     );

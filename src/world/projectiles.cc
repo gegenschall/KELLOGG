@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "assets/level.h"
+#include "world/anim_sequence.h"
 #include "world/kinematic_body.h"
 #include "world/player/player_state.h"
 #include "world/render_queue.h"
@@ -17,9 +18,18 @@
 namespace kellogg::world {
 namespace {
 
-constexpr std::uint16_t kSpriteBubbleFirst = 0x008CU;
-constexpr std::uint32_t kSpriteBubbleCount = 3U;
+// Decoded bubble loop Data6:0x6558 (L.SRB, 3 frames, period 15 ticks).
 constexpr std::uint32_t kBubbleAnimPeriod = 15U;
+constexpr std::array<std::uint16_t, 3> kBubbleFrames = {
+  0x008CU,
+  0x008DU,
+  0x008EU,
+};
+constexpr AnimClip kBubbleClip{
+  .period_ticks = kBubbleAnimPeriod,
+  .frames = kBubbleFrames,
+  .mode = AnimMode::kLoop,
+};
 
 constexpr std::int32_t kBubbleInitVx = 0x00028000;  // 2.5 px/f
 constexpr std::int32_t kBubbleDecelX = 0x00000800;
@@ -27,9 +37,23 @@ constexpr std::int32_t kBubbleRiseVy = -0x00010000;  // -1.0 px/f
 constexpr int kBubbleMaxAgeFrames = 180;
 constexpr int kBubbleSpawnHeightOffset = 20;
 
-constexpr std::uint16_t kSpriteBouncingFlakeFirst = 0x0190U;
-constexpr std::uint32_t kSpriteBouncingFlakeCount = 8U;
+// Decoded bouncing cereal flake loop Data6:0x651c (8 frames, period 8 ticks).
 constexpr std::uint32_t kBouncingFlakeAnimPeriod = 8U;
+constexpr std::array<std::uint16_t, 8> kBouncingFlakeFrames = {
+  0x0190U,
+  0x0191U,
+  0x0192U,
+  0x0193U,
+  0x0194U,
+  0x0195U,
+  0x0196U,
+  0x0197U,
+};
+constexpr AnimClip kBouncingFlakeClip{
+  .period_ticks = kBouncingFlakeAnimPeriod,
+  .frames = kBouncingFlakeFrames,
+  .mode = AnimMode::kLoop,
+};
 
 constexpr std::int32_t kBouncingFlakeGravity = 0x00003000;
 constexpr std::int32_t kBouncingFlakeMaxVy = 0x00040000;
@@ -151,11 +175,10 @@ void ProjectilePool::Step(WorldStepContext& ctx) noexcept {
 
 void ProjectilePool::EmitSprites(RenderQueue& queue) const {
   for (const WaterBubble& bubble : bubbles_) {
-    const std::uint16_t sid = CyclingSpriteId(
-      kSpriteBubbleFirst,
-      kSpriteBubbleCount,
+    const std::uint16_t sid = kBubbleClip.SpriteIdAtTick(
       static_cast<std::uint32_t>(bubble.age),
-      kBubbleAnimPeriod
+      /*facing=*/1,
+      false
     );
     queue.Push(
       RenderLayer::kActors,
@@ -167,11 +190,10 @@ void ProjectilePool::EmitSprites(RenderQueue& queue) const {
   }
 
   for (const BouncingFlake& flake : bouncing_flakes_) {
-    const std::uint16_t sid = CyclingSpriteId(
-      kSpriteBouncingFlakeFirst,
-      kSpriteBouncingFlakeCount,
+    const std::uint16_t sid = kBouncingFlakeClip.SpriteIdAtTick(
       static_cast<std::uint32_t>(flake.age),
-      kBouncingFlakeAnimPeriod
+      /*facing=*/1,
+      false
     );
     queue.Push(
       RenderLayer::kActors,
