@@ -25,6 +25,7 @@ inline constexpr std::int32_t kPlayerJumpVy = -0x0004A000;      // -4.625 px/f
 inline constexpr std::int32_t kPlayerJumpReleaseClampVy =
   -0x00020000;                                                // -2.0 px/f
 inline constexpr std::int32_t kPlayerSpringVy = -0x00065000;  // -6.3125 px/f
+inline constexpr std::int32_t kPlayerStompReboundVy = -0x00028000;  // -2.5 px/f
 
 inline constexpr int kPlayerHurtInvulnFrames = 210;
 inline constexpr int kPlayerMilkInvulnFrames = 700;
@@ -190,6 +191,14 @@ struct PlayerState {
     return !IsDying() && !IsExitingDoor();
   }
 
+  [[nodiscard]] bool IsFalling() const noexcept {
+    return IsActive() && !IsGrounded() && body.vy_fp > 0;
+  }
+
+  [[nodiscard]] bool IsMilkInvincible() const noexcept {
+    return milk_invincible && invuln_timer > 0;
+  }
+
   [[nodiscard]] bool WantLookDown() const noexcept;
   [[nodiscard]] int StandingHeight() const noexcept;
   [[nodiscard]] int CurrentHeight() const noexcept;
@@ -233,6 +242,8 @@ void LaunchPlayerSpring(
   std::int32_t impulse_vy_fp,
   bool uninterruptible
 ) noexcept;
+
+void BouncePlayerStomp(PlayerState& player) noexcept;
 
 void StartPlayerDeath(PlayerState& player) noexcept;
 void StartPlayerExitDoor(PlayerState& player) noexcept;

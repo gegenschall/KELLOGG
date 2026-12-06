@@ -426,16 +426,32 @@ TEST_CASE(
   REQUIRE(spring_air != nullptr);
   REQUIRE(spring_air->uninterruptible_spring);
 
-  // Stomping cereal box spawns 5 bouncing flakes into ProjectilePool and
-  // automatically dismounts any active platform ride.
+  // Grounded player cannot stomp a cereal box; falling airborne player breaks
+  // it, rebounds via BouncePlayerStomp, and spawns 5 bouncing flakes.
   ResetPlayerAt(player, assets::CharacterId::kTony, 270, 130, kPlayerMaxHealth);
   player.mode = GroundedMode{.riding_platform_id = 0U};
   player.body.vy_fp = FixedFromPx(2);
+  REQUIRE_FALSE(player.IsFalling());
   test_ctx.feedback = {};
   interactables.Step(ctx, projectiles);
+  REQUIRE_FALSE(test_ctx.feedback.Has(WorldEvent::kBoxBroken));
+
+  player.mode = AirborneMode{};
+  REQUIRE(player.IsFalling());
+  interactables.Step(ctx, projectiles);
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kBoxBroken));
+  REQUIRE(player.body.vy_fp == kPlayerStompReboundVy);
   REQUIRE_FALSE(player.IsOnPlatform());
   REQUIRE(projectiles.BouncingFlakeCount() == 5U);
+
+  // Milk invincibility stays solid (no hurt blink) until timer expires.
+  GrantMilkInvincibility(player);
+  REQUIRE(player.IsMilkInvincible());
+  player.invuln_timer = 2;
+  REQUIRE(player.IsVisible());
+  player.milk_invincible = false;
+  REQUIRE_FALSE(player.IsMilkInvincible());
+  REQUIRE_FALSE(player.IsVisible());
 
   // Bouncing flakes are erased once collected (no tombstone accumulation).
   for (int x = 0; x < 40; ++x) {

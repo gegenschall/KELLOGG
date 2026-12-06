@@ -40,7 +40,6 @@ constexpr std::uint16_t kSpriteCerealBox = 0x0262U;
 
 constexpr int kGiantFlakeHealHp = 6;
 constexpr std::uint32_t kVitaminScorePoints = 50U;
-constexpr std::int32_t kBoxStompReboundVy = -0x00028000;
 constexpr int kSpringCompressPx = 8;
 constexpr int kCloudDissolveFrames = 30;
 constexpr int kCloudRespawnFrames = 280;
@@ -186,7 +185,7 @@ void LevelInteractables::Step(
   }
 
   for (CerealBox& box : cereal_boxes_) {
-    if (box.broken || !player_active || player.body.vy_fp <= 0) {
+    if (box.broken || !player.IsFalling()) {
       continue;
     }
 
@@ -204,7 +203,7 @@ void LevelInteractables::Step(
     }
 
     box.broken = true;
-    LaunchPlayerSpring(player, kBoxStompReboundVy, false);
+    BouncePlayerStomp(player);
     feedback.Emit(WorldEvent::kBoxBroken);
     projectiles.SpawnBoxFlakes(bbox.CenterX(), bbox.CenterY());
     break;

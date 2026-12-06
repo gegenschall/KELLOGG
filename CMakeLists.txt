@@ -98,6 +98,7 @@ add_library(kellogg_world STATIC
     src/world/player/player_abilities.cc
     src/world/player/player_animation.cc
     src/world/player/player_movement.cc
+    src/world/player/player_physics.cc
     src/world/player/player_state.cc
     src/world/projectiles.cc
     src/world/tile_collision.cc
