@@ -8,18 +8,16 @@
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/level_loader.h"
-#include "assets/srb.h"
-#include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "game/audio_controller.h"
 #include "game/game_strings.h"
 #include "game/input_state.h"
 #include "game/run_state.h"
 #include "game/screen_navigator.h"
+#include "game/switch_booth_overlay.h"
 #include "presentation/small_font_renderer.h"
 #include "world/entity_ids.h"
 #include "world/level_world.h"
-#include "world/render_queue.h"
 #include "world/world_context.h"
 
 namespace kellogg::game {
@@ -43,10 +41,10 @@ struct GameplayStepResult {
   int total_vitamins = 0;
 };
 
-// Thin screen orchestrator for 70 Hz gameplay: owns level loading, pause,
-// character-switch booth UI, door warp fade transitions, audio feedback
-// dispatch, and generic tilemap + RenderQueue + HUD rendering. All gameplay
-// simulation lives in world::LevelWorld.
+// Thin screen coordinator for 70 Hz gameplay: owns level loading, pause,
+// door warp fade transitions, RunState sync, and audio feedback dispatch.
+// Delegates character-switch UI to SwitchBoothOverlay, frame rendering to
+// GameplayRenderer, and gameplay simulation to world::LevelWorld.
 class GameplayScreen {
  public:
   GameplayScreen(
@@ -109,20 +107,11 @@ class GameplayScreen {
     ScreenNavigator warp_nav;
 
     bool paused = false;
-    bool switch_menu_open = false;
-    int switch_cursor = 0;
   };
 
   void SwitchCharacter(assets::CharacterId next_character);
   void SyncRunState(const Data& data) noexcept;
   void ApplyWorldFeedback(const world::WorldFeedback& feedback) noexcept;
-  void TickSwitchMenu(const InputState& input);
-  void RenderSwitchMenu(engine::Blitter& blitter) const;
-  [[nodiscard]] const assets::SpriteFrame* ResolveSpriteFrame(
-    const Data& data,
-    world::SpriteBankId bank,
-    std::uint16_t sprite_id
-  ) const noexcept;
   [[nodiscard]] GameplayStepResult MakeResult(
     GameplayAction action,
     int secret_warp_level = 0
@@ -131,14 +120,13 @@ class GameplayScreen {
   const assets::FloppyArchive& archive_;
   const assets::HudAssets& hud_assets_;
   const assets::GameplaySpriteAssets& sprite_assets_;
-  const assets::SwitchBoothAssets& switch_booth_assets_;
   const presentation::SmallFontRenderer& small_font_;
   const GameStrings& strings_;
   AudioController& audio_;
   RunState& run_state_;
 
+  SwitchBoothOverlay switch_booth_;
   engine::RgbaPalette empty_palette_{};
-  engine::RgbaPalette switch_palette_{};
   std::optional<Data> data_;
 };
 
