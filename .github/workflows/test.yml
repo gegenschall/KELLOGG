@@ -1,4 +1,4 @@
-name: macOS Build & Test
+name: Test
 
 on:
   pull_request:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   macos:
-    name: macOS Build & Test
+    name: macOS
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -38,32 +38,30 @@ jobs:
           cmake --build --preset debug
           ctest --preset debug --output-on-failure
 
-      - name: Build and test (release)
+      - name: Verify debug binary has no ImGui symbols
         run: |
-          cmake --preset release
-          cmake --build --preset release
-          ctest --preset release --output-on-failure
-
-      - name: Verify release isolation
-        run: |
-          test ! -e build/release/kellogg_inspector
           if grep -qi imgui < <(nm build/debug/kellogg); then
             echo "Unexpected ImGui symbol in build/debug/kellogg" >&2
             exit 1
           fi
-          if grep -qi imgui < <(nm build/release/kellogg); then
-            echo "Unexpected ImGui symbol in build/release/kellogg" >&2
-            exit 1
-          fi
 
-      - name: Package macOS DMG
-        run: |
-          cpack --preset release
-          ls -lh dist/Kellogg-macOS-arm64.dmg
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Upload macOS DMG artifact
-        uses: actions/upload-artifact@v4
+      - name: Set up MSVC (x64)
+        uses: ilammy/msvc-dev-cmd@v1
         with:
-          name: Kellogg-macOS-arm64
-          path: dist/Kellogg-macOS-arm64.dmg
-          if-no-files-found: error
+          arch: x64
+
+      - name: Build and test (debug)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake --preset debug
+          cmake --build --preset debug
+          ctest --preset debug --output-on-failure

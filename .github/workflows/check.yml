@@ -1,4 +1,4 @@
-name: Format & Lint
+name: Check
 
 on:
   pull_request:
@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  format-and-lint:
-    name: Format & Lint
+  lint:
+    name: Lint & Format
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -37,3 +37,28 @@ jobs:
 
       - name: Run clang-tidy
         run: cmake --build --preset debug --target lint
+
+  sanitizers:
+    name: Sanitizers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and test (ASan + fatal UBSan)
+        run: |
+          cmake --preset sanitize \
+            -DCMAKE_C_COMPILER=clang-22 \
+            -DCMAKE_CXX_COMPILER=clang++-22 \
+            -DKELLOGG_BUILD_APP=OFF \
+            -DKELLOGG_ENABLE_DEBUG_UI=OFF
+          cmake --build --preset sanitize
+          ctest --preset sanitize -LE original_data --output-on-failure
+
+      - name: Build and test (TSan)
+        run: |
+          cmake --preset tsan \
+            -DCMAKE_C_COMPILER=clang-22 \
+            -DCMAKE_CXX_COMPILER=clang++-22
+          cmake --build --preset tsan
+          setarch "$(uname -m)" -R ctest --preset tsan -LE original_data --output-on-failure

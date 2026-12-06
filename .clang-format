@@ -1,6 +1,6 @@
 BasedOnStyle: Google
 Language: Cpp
-Standard: c++23
+Standard: Latest
 ColumnLimit: 80
 AlignAfterOpenBracket: false
 ContinuationIndentWidth: 2

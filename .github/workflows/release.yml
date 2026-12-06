@@ -12,21 +12,18 @@ permissions:
   contents: read
 
 jobs:
-  format-and-lint:
-    uses: ./.github/workflows/lint.yml
+  check:
+    uses: ./.github/workflows/check.yml
 
-  sanitize:
-    uses: ./.github/workflows/sanitizers.yml
+  test:
+    uses: ./.github/workflows/test.yml
 
-  macos:
-    uses: ./.github/workflows/build-macos.yml
-
-  windows:
-    uses: ./.github/workflows/build-windows.yml
+  build:
+    uses: ./.github/workflows/build.yml
 
   publish:
     name: Publish GitHub Release
-    needs: [format-and-lint, sanitize, macos, windows]
+    needs: [check, test, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
