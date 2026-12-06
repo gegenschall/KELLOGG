@@ -1,4 +1,4 @@
-find_program(KELLOGG_CLANG_TIDY_EXECUTABLE NAMES clang-tidy clang-tidy-23)
+find_program(KELLOGG_CLANG_TIDY_EXECUTABLE NAMES clang-tidy clang-tidy-23 clang-tidy-22)
 
 if(NOT KELLOGG_CLANG_TIDY_EXECUTABLE AND APPLE)
     find_program(KELLOGG_BREW_EXECUTABLE NAMES brew)
