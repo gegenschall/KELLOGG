@@ -345,6 +345,47 @@ TEST_CASE("SpriteSheet Find is safe when default-constructed or moved-from") {
   REQUIRE(source.Find(4) == nullptr);
 }
 
+TEST_CASE("MergeSpriteSheets merges disjoint IDs and rejects duplicate IDs") {
+  const auto make_frame = [](std::uint16_t id, std::uint8_t pixel) {
+    SpriteFrame frame;
+    frame.id = id;
+    frame.width = 1;
+    frame.height = 1;
+    frame.pixels = {pixel};
+    return frame;
+  };
+
+  const SpriteSheet empty_merged = MergeSpriteSheets({});
+  REQUIRE(empty_merged.Frames().empty());
+
+  const std::array<SpriteSheet, 2> disjoint = {
+    SpriteSheet({make_frame(0x06CU, 1U), make_frame(0x06EU, 2U)}),
+    SpriteSheet({make_frame(0x06DU, 3U), make_frame(0x0C9U, 4U)}),
+  };
+  const SpriteSheet merged = MergeSpriteSheets(disjoint);
+  REQUIRE(merged.Frames().size() == 4U);
+  REQUIRE(merged.Find(0x06CU) != nullptr);
+  REQUIRE(merged.Find(0x06CU)->pixels == std::vector<std::uint8_t>{1U});
+  REQUIRE(merged.Find(0x06DU) != nullptr);
+  REQUIRE(merged.Find(0x06DU)->pixels == std::vector<std::uint8_t>{3U});
+  REQUIRE(merged.Find(0x06EU) != nullptr);
+  REQUIRE(merged.Find(0x06EU)->pixels == std::vector<std::uint8_t>{2U});
+  REQUIRE(merged.Find(0x0C9U) != nullptr);
+  REQUIRE(merged.Find(0x0C9U)->pixels == std::vector<std::uint8_t>{4U});
+  REQUIRE(merged.Find(0x06FU) == nullptr);
+
+  const std::array<SpriteSheet, 2> colliding = {
+    SpriteSheet({make_frame(0x06CU, 1U), make_frame(0x06DU, 2U)}),
+    SpriteSheet({make_frame(0x06DU, 3U)}),
+  };
+  REQUIRE_THROWS_AS(MergeSpriteSheets(colliding), std::runtime_error);
+
+  const std::array<SpriteSheet, 1> internal_dup = {
+    SpriteSheet({make_frame(0x08CU, 1U), make_frame(0x08CU, 2U)}),
+  };
+  REQUIRE_THROWS_AS(MergeSpriteSheets(internal_dup), std::runtime_error);
+}
+
 TEST_CASE("BuildGameplayPalette6 applies exact underwater blue tint formula") {
   VgaPalette6 pal{};
   pal[0] = {63, 50, 10};
@@ -740,6 +781,76 @@ TEST_CASE(
 
   const std::array<std::string_view, 2> sample_stems = {"W1L0", "W2L7"};
   REQUIRE_NOTHROW(ValidateLevelAssets(archive, sample_stems));
+}
+
+TEST_CASE(
+  "LoadGameplaySpriteAssets merges all 14 enemy SRB files without collisions",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  const GameplaySpriteAssets sprites = LoadGameplaySpriteAssets(archive);
+  const SpriteSheet& enemies = sprites.enemy_sprites;
+  REQUIRE(enemies.Frames().size() == 84U);
+
+  for (const SpriteFrame& frame : enemies.Frames()) {
+    REQUIRE(frame.id >= 0x064U);
+    REQUIRE(frame.id <= 0x0FFU);
+    REQUIRE(enemies.Find(frame.id) == &frame);
+  }
+
+  // Verify cross-file animation sprite IDs resolve inside the unified bank:
+  // A+B (0x064..0x068), D+E (0x06C..0x070), F+O (0x071..0x072 + 0x0C9),
+  // G+O (0x079..0x07E + 0x095/0x0C7), F projectile (0x094/0x0C6),
+  // H (0x07F..0x082), L bubbles (0x08C..0x08E), N (0x0C8), C (0x0CA..0x0CE),
+  // plus mirrored left-facing frames (+50).
+  const auto required_ids = std::to_array<std::uint16_t>({
+    0x064U,
+    0x065U,
+    0x066U,
+    0x067U,
+    0x068U,
+    0x06CU,
+    0x06DU,
+    0x06EU,
+    0x06FU,
+    0x070U,
+    0x071U,
+    0x072U,
+    0x0C9U,
+    0x079U,
+    0x07AU,
+    0x07BU,
+    0x07CU,
+    0x07DU,
+    0x07EU,
+    0x095U,
+    0x0C7U,
+    0x094U,
+    0x0C6U,
+    0x07FU,
+    0x080U,
+    0x081U,
+    0x082U,
+    0x08CU,
+    0x08DU,
+    0x08EU,
+    0x0C8U,
+    0x0CAU,
+    0x0CBU,
+    0x0CCU,
+    0x0CDU,
+    0x0CEU,
+    0x0FBU,
+    0x0FFU,
+  });
+  for (const std::uint16_t id : required_ids) {
+    REQUIRE(enemies.Find(id) != nullptr);
+  }
+
+  // Separate banks remain populated and independent (e.g. 0x25D overlap).
+  REQUIRE(sprites.vitamin_sprites.Find(0x25DU) != nullptr);
+  REQUIRE(sprites.keys_sprites.Find(0x25DU) != nullptr);
 }
 
 TEST_CASE(

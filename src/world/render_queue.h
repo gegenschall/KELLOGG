@@ -26,7 +26,7 @@ enum class SpriteBankId : std::uint8_t {
   kFlower = 5,
   kCloud = 6,
   kPlatform = 7,
-  kBubble = 8,
+  kEnemies = 8,
 };
 
 struct SpriteDrawCmd {

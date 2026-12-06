@@ -51,6 +51,9 @@ class SpriteSheet {
 };
 
 [[nodiscard]] SpriteSheet DecodeSrb(std::span<const std::uint8_t> data);
+[[nodiscard]] SpriteSheet MergeSpriteSheets(
+  std::span<const SpriteSheet> sheets
+);
 
 }  // namespace kellogg::assets
 
