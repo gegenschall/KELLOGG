@@ -297,6 +297,7 @@ if(BUILD_TESTING)
     )
 
     add_executable(kellogg_world_tests
+        tests/world/anim_sequence_test.cc
         tests/world/world_test.cc
     )
     target_link_libraries(kellogg_world_tests
