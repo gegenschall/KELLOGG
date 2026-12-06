@@ -101,6 +101,7 @@ add_library(kellogg_world STATIC
     src/world/player/player_state.cc
     src/world/projectiles.cc
     src/world/tile_collision.cc
+    src/world/tile_collision_tables.cc
     src/world/tile_effects.cc
 )
 target_include_directories(kellogg_world PUBLIC "${PROJECT_SOURCE_DIR}/src")
