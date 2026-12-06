@@ -5,7 +5,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <numbers>
+#include <optional>
 
+#include "assets/ico.h"
 #include "assets/level.h"
 #include "world/kinematic_body.h"
 #include "world/tile_collision.h"
@@ -17,6 +19,8 @@ constexpr int kLedgeProbeAheadPx = 8;
 constexpr int kSlopeProbeAheadPx = 4;
 constexpr int kSlopeProbeAbovePx = 4;
 constexpr int kEnemyCeilingProbePx = 25;
+constexpr int kEnemySlopeFollowMarginPx = 10;
+constexpr int kEnemySlopeFlatTransitionPx = 2;
 
 constexpr int kFlyingSinePhaseStep = 32;
 constexpr int kFlyingSinePeriod = 1024;
@@ -37,6 +41,54 @@ constexpr double kTwoPi = 2.0 * std::numbers::pi;
          collision.IsSolidFloorAt(map, x + kFootProbeHalfSpan, y);
 }
 
+// Resolves vertical snapping for an enemy already traversing a slope after
+// advancing horizontally to `next_x`. Returns true if it stays grounded on a
+// slope or transitions cleanly onto adjacent flat ground.
+[[nodiscard]] bool FollowSlopeOrFlatGround(
+  KinematicBody& body,
+  int next_x,
+  int cur_y,
+  const assets::TileMap& map,
+  const TileCollision& collision
+) noexcept {
+  if (
+    const auto slope = ProbeSlope(map, collision, next_x, cur_y);
+    slope.has_value() &&
+    std::abs(slope->surface_y - cur_y) <= kEnemySlopeFollowMarginPx
+  ) {
+    body.y_fp = FixedFromPx(slope->surface_y);
+    body.vy_fp = 0;
+    return true;
+  }
+
+  if (
+    const auto below_slope =
+      ProbeSlope(map, collision, next_x, cur_y + assets::kTileHalfPx);
+    below_slope.has_value() &&
+    below_slope->surface_y <= cur_y + kEnemySlopeFollowMarginPx
+  ) {
+    body.y_fp = FixedFromPx(below_slope->surface_y);
+    body.vy_fp = 0;
+    return true;
+  }
+
+  if (HasEnemyFloor3Point(map, collision, next_x, cur_y)) {
+    body.y_fp = FixedFromPx(cur_y & kSnapFloorMask);
+    body.vy_fp = 0;
+    return true;
+  }
+
+  const int transition_y = cur_y + kEnemySlopeFlatTransitionPx;
+  if (HasEnemyFloor3Point(map, collision, next_x, transition_y)) {
+    body.y_fp = FixedFromPx(transition_y & kSnapFloorMask);
+    body.vy_fp = 0;
+    return true;
+  }
+
+  body.vy_fp = 0;
+  return false;
+}
+
 }  // namespace
 
 bool StepVerticalEnemyBody(
@@ -44,6 +96,7 @@ bool StepVerticalEnemyBody(
   const assets::TileMap& map,
   const TileCollision& collision
 ) noexcept {
+  const int prev_y = body.PixelY();
   body.vy_fp = std::min(body.vy_fp + kEnemyGravityFp, kEnemyMaxFallVyFp);
 
   const std::int32_t next_y_fp = body.y_fp + body.vy_fp;
@@ -57,6 +110,17 @@ bool StepVerticalEnemyBody(
     }
 
     return false;
+  }
+
+  // Land smoothly on slopes instead of falling through them or pogo-bouncing.
+  if (
+    const auto slope = ProbeSlope(map, collision, cur_x, next_y);
+    slope.has_value() && next_y >= slope->surface_y &&
+    prev_y <= slope->surface_y + kEnemySlopeFollowMarginPx
+  ) {
+    body.y_fp = FixedFromPx(slope->surface_y);
+    body.vy_fp = 0;
+    return true;
   }
 
   if (HasEnemyFloor3Point(map, collision, cur_x, next_y)) {
@@ -86,25 +150,36 @@ GroundStepResult StepGroundWalker(
   bool grounded = was_on_ground;
   bool blocked = false;
 
-  // Matches START.EXE Code3:0x682c..0x685f: if feet ever touch a slope tile,
-  // hop upward so ground enemies never get trapped on sloped surfaces.
-  if (collision.SlopeAt(map, cur_x, cur_y).has_value()) {
-    body.vy_fp = kEnemyEdgeJumpVyFp;
-    grounded = false;
-  }
+  const auto cur_slope =
+    grounded ? ProbeSlope(map, collision, cur_x, cur_y) : std::nullopt;
+  const bool on_slope =
+    cur_slope.has_value() &&
+    std::abs(cur_y - cur_slope->surface_y) <= kEnemySlopeFollowMarginPx;
+  const bool on_flat_floor =
+    grounded && !on_slope && HasEnemyFloor3Point(map, collision, cur_x, cur_y);
 
-  // Matches START.EXE Code3:0x6c02..0x6d03: probe wall (x +/- 10), single-point
-  // ledge floor at exact feet Y (x +/- 8, y), and uphill slope above feet
-  // (x +/- 4, y - 4) before stepping.
+  // On slopes, skip the bottom y-1 wall probe (matching player hilltop logic)
+  // so traversing a slope over a 0x4000 crest does not snag on the hilltop.
+  // On flat ground, probe wall (x +/- 10), single-point ledge floor (x +/- 8,
+  // y), and uphill slope above feet (x +/- 4, y - 4) per START.EXE 0x6c02.
   const int wall_probe_x = cur_x + dir * kEnemyHalfWidthPx;
-  if (CheckWallCollision(map, collision, wall_probe_x, cur_y, kEnemyHeightPx)) {
+  if (
+    CheckWallCollision(
+      map,
+      collision,
+      wall_probe_x,
+      cur_y,
+      kEnemyHeightPx,
+      /*skip_bottom_probe=*/on_slope
+    )
+  ) {
     result.hit_wall = true;
     if (ledge_policy != LedgePolicy::kStopAtLedge) {
       facing = -dir;
     } else {
       blocked = true;
     }
-  } else if (grounded) {
+  } else if (on_flat_floor) {
     if (!collision
           .IsSolidFloorAt(map, cur_x + dir * kLedgeProbeAheadPx, cur_y)) {
       result.hit_ledge = true;
@@ -135,7 +210,35 @@ GroundStepResult StepGroundWalker(
     }
   }
 
-  // Vertical resolution (Code3:0x6867..0x692e).
+  const int move_dir = facing < 0 ? -1 : 1;
+  const std::int32_t vx_fp = blocked ? 0 : move_dir * speed_fp;
+
+  // When already traversing a slope, advance horizontally first and smoothly
+  // follow the slope surface (or transition onto adjacent flat ground).
+  if (grounded && on_slope) {
+    const int next_wall_x = cur_x + move_dir * kEnemyHalfWidthPx;
+    if (
+      !blocked && !(result.hit_wall && CheckWallCollision(
+                                         map,
+                                         collision,
+                                         next_wall_x,
+                                         cur_y,
+                                         kEnemyHeightPx,
+                                         /*skip_bottom_probe=*/true
+                                       ))
+    ) {
+      body.vx_fp = vx_fp;
+      body.x_fp += vx_fp;
+    } else {
+      body.vx_fp = 0;
+    }
+
+    result.on_ground =
+      FollowSlopeOrFlatGround(body, body.PixelX(), cur_y, map, collision);
+    return result;
+  }
+
+  // Flat-ground and airborne vertical resolution (Code3:0x6867..0x692e).
   if (grounded) {
     if (HasEnemyFloor3Point(map, collision, cur_x, cur_y)) {
       body.y_fp = FixedFromPx(cur_y & kSnapFloorMask);
@@ -155,8 +258,6 @@ GroundStepResult StepGroundWalker(
     return result;
   }
 
-  const int move_dir = facing < 0 ? -1 : 1;
-  const std::int32_t vx_fp = move_dir * speed_fp;
   const int next_wall_x = cur_x + move_dir * kEnemyHalfWidthPx;
   if (
     result.hit_wall && CheckWallCollision(

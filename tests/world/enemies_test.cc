@@ -803,10 +803,14 @@ TEST_CASE(
     REQUIRE(enemies.ActiveEnemies()[0].facing == -1);
   }
 
-  SECTION("Enemy standing directly on a slope hops out instead of sticking") {
+  SECTION("Enemy on a slope follows the surface smoothly onto flat ground") {
     assets::TileMap map = MakeBlankMap(30, 20);
-    LayFlatFloor(map, 10, 0, 29);
-    map.SetWord(8, 10, kDownhillSlopeTile);  // tx=8 (x=128..143)
+    // 2-tile downhill slope (tx=8..9, y=160->176) meeting flat floor at y=176.
+    constexpr std::uint16_t kSlopeDownUpperTile = 0x000AU;
+    constexpr std::uint16_t kSlopeDownLowerTile = 0x000BU;
+    map.SetWord(8, 10, kSlopeDownUpperTile);
+    map.SetWord(9, 10, kSlopeDownLowerTile);
+    LayFlatFloor(map, 11, 10, 20);  // flat floor at y = 176
 
     PlayerState player;
     ResetPlayerAt(
@@ -819,7 +823,7 @@ TEST_CASE(
     player.mode = GroundedMode{};
     ProjectilePool pool;
     EnemySystem enemies;
-    enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 136, 160));
+    enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 132, 162));
     enemies.SyncSpawnWindow(cam, std::nullopt);
 
     WorldStepContext ctx{
@@ -834,9 +838,58 @@ TEST_CASE(
       .inventory = inv,
       .feedback = fb,
     };
-    enemies.Step(ctx, pool);
-    REQUIRE(enemies.ActiveEnemies()[0].body.vy_fp < 0);
-    REQUIRE(enemies.ActiveEnemies()[0].body.PixelY() < 160);
+    for (int i = 0; i < 40; ++i) {
+      enemies.Step(ctx, pool);
+      // Never pogo-bounces upward while walking smoothly down the slope.
+      REQUIRE(enemies.ActiveEnemies()[0].body.vy_fp == 0);
+    }
+
+    REQUIRE(enemies.ActiveEnemies()[0].body.PixelX() > 160);
+    REQUIRE(enemies.ActiveEnemies()[0].body.PixelY() == 176);
+  }
+
+  SECTION("Airborne enemy lands smoothly on a slope without bouncing") {
+    assets::TileMap map = MakeBlankMap(30, 20);
+    constexpr std::uint16_t kSlopeDownUpperTile = 0x000AU;
+    constexpr std::uint16_t kSlopeDownLowerTile = 0x000BU;
+    map.SetWord(8, 10, kSlopeDownUpperTile);
+    map.SetWord(9, 10, kSlopeDownLowerTile);
+    LayFlatFloor(map, 11, 10, 20);  // flat floor at y = 176
+
+    PlayerState player;
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      10,
+      160,
+      kPlayerMaxHealth
+    );
+    player.mode = GroundedMode{};
+    ProjectilePool pool;
+    EnemySystem enemies;
+    // Drop enemy from 12 px above slope tile tx=8 (surface_y at x=132 is 162).
+    enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 132, 150));
+    enemies.SyncSpawnWindow(cam, std::nullopt);
+
+    WorldStepContext ctx{
+      .env =
+        {
+          .map = map,
+          .collision = collision,
+          .camera = cam,
+          .water_world_y = std::nullopt,
+        },
+      .player = player,
+      .inventory = inv,
+      .feedback = fb,
+    };
+    for (int i = 0; i < 60; ++i) {
+      enemies.Step(ctx, pool);
+      REQUIRE(enemies.ActiveEnemies()[0].body.vy_fp >= 0);
+    }
+
+    REQUIRE(enemies.ActiveEnemies()[0].body.PixelX() > 160);
+    REQUIRE(enemies.ActiveEnemies()[0].body.PixelY() == 176);
   }
 
   SECTION("Walker reverses cleanly at 1-tile bump without stalling") {
