@@ -1,6 +1,5 @@
 #include "world/level_world.h"
 
-#include <optional>
 #include <utility>
 
 #include "assets/asset_types.h"
@@ -14,6 +13,7 @@
 #include "world/tile_collision.h"
 #include "world/world_context.h"
 #include "world/world_input.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 namespace {
@@ -68,9 +68,21 @@ WorldStepResult LevelWorld::Step(const WorldInput& input) {
     }
   }
 
+  WorldStepContext ctx{
+    .env =
+      {
+        .map = map_,
+        .collision = collision_,
+        .camera = camera_,
+        .water_world_y = area_.WaterLine(),
+      },
+    .player = player_,
+    .inventory = inventory_,
+    .feedback = result.feedback,
+  };
+
   // Phase 0: Stationary door interaction before movement.
-  result.door =
-    doors_.TryInteract(input, player_, area_, inventory_, result.feedback);
+  result.door = doors_.TryInteract(ctx, input, area_);
   if (result.door.kind == DoorInteractionKind::kExitDoor) {
     StartPlayerExitDoor(player_);
   } else if (result.door.kind != DoorInteractionKind::kNone) {
@@ -78,18 +90,10 @@ WorldStepResult LevelWorld::Step(const WorldInput& input) {
   }
 
   // Phase 1: Solids (moving platforms step and carry riders).
-  platforms_.StepAndCarry(map_, collision_, player_);
+  platforms_.StepAndCarry(ctx);
 
   // Phase 2: Player FSM and kinematics.
-  const std::optional<int> water_world_y = area_.WaterLine();
-  const PlayerStepEvents events = StepPlayerController(
-    player_,
-    input,
-    map_,
-    collision_,
-    water_world_y,
-    result.feedback
-  );
+  const PlayerStepEvents events = StepPlayerController(ctx, input);
 
   if (events.spawn_bubble) {
     projectiles_.SpawnBubble(player_, result.feedback);
@@ -126,17 +130,10 @@ WorldStepResult LevelWorld::Step(const WorldInput& input) {
   }
 
   // Phase 3: Post-physics solids, tile effects, interactables, and projectiles.
-  platforms_.ResolveRiding(player_, result.feedback);
-  tile_effects_.Step(map_, player_, inventory_, result.feedback);
-  interactables_.Step(player_, inventory_, projectiles_, result.feedback);
-  projectiles_.Step(
-    map_,
-    collision_,
-    water_world_y,
-    player_,
-    inventory_,
-    result.feedback
-  );
+  platforms_.ResolveRiding(ctx);
+  tile_effects_.Step(ctx, map_);
+  interactables_.Step(ctx, projectiles_);
+  projectiles_.Step(ctx);
 
   UpdateCamera(
     camera_,

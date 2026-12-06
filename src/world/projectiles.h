@@ -2,15 +2,13 @@
 #define KELLOGG_WORLD_PROJECTILES_H_
 
 #include <cstddef>
-#include <optional>
 #include <vector>
 
-#include "assets/level.h"
 #include "world/kinematic_body.h"
 #include "world/player/player_state.h"
 #include "world/render_queue.h"
-#include "world/tile_collision.h"
 #include "world/world_context.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 
@@ -34,14 +32,7 @@ class ProjectilePool {
   void SpawnBubble(const PlayerState& player, WorldFeedback& feedback);
   void SpawnBoxFlakes(int center_x, int center_y);
 
-  void Step(
-    const assets::TileMap& map,
-    const TileCollision& collision,
-    std::optional<int> water_world_y,
-    PlayerState& player,
-    LevelInventory& inventory,
-    WorldFeedback& feedback
-  ) noexcept;
+  void Step(WorldStepContext& ctx) noexcept;
 
   void EmitSprites(RenderQueue& queue) const;
 

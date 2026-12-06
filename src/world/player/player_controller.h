@@ -3,12 +3,9 @@
 
 #include <optional>
 
-#include "assets/level.h"
 #include "world/kinematic_body.h"
-#include "world/player/player_state.h"
-#include "world/tile_collision.h"
-#include "world/world_context.h"
 #include "world/world_input.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 
@@ -21,12 +18,8 @@ struct PlayerStepEvents {
 };
 
 PlayerStepEvents StepPlayerController(
-  PlayerState& player,
-  const WorldInput& input,
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  std::optional<int> water_world_y,
-  WorldFeedback& feedback
+  WorldStepContext& ctx,
+  const WorldInput& input
 ) noexcept;
 
 }  // namespace kellogg::world

@@ -11,6 +11,7 @@
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
+#include "world/world_step_context.h"
 #include "world/world_utils.h"
 
 namespace kellogg::world {
@@ -92,14 +93,14 @@ void ProjectilePool::SpawnBoxFlakes(int center_x, int center_y) {
   }
 }
 
-void ProjectilePool::Step(
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  std::optional<int> water_world_y,
-  PlayerState& player,
-  LevelInventory& inventory,
-  WorldFeedback& feedback
-) noexcept {
+void ProjectilePool::Step(WorldStepContext& ctx) noexcept {
+  const assets::TileMap& map = ctx.env.map;
+  const TileCollision& collision = ctx.env.collision;
+  const std::optional<int> water_world_y = ctx.env.water_world_y;
+  PlayerState& player = ctx.player;
+  LevelInventory& inventory = ctx.inventory;
+  WorldFeedback& feedback = ctx.feedback;
+
   std::erase_if(bubbles_, [&](WaterBubble& bubble) noexcept {
     ++bubble.age;
     bubble.body.x_fp += bubble.body.vx_fp;

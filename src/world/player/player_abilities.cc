@@ -12,6 +12,7 @@
 #include "world/tile_collision.h"
 #include "world/world_context.h"
 #include "world/world_input.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world::detail {
 namespace {
@@ -32,11 +33,11 @@ constexpr std::int32_t kCocoHangSpeed = 0x00008000;  // 0.5 px/f
 
 }  // namespace
 
-void StepClimbingMode(
-  PlayerState& player,
-  const assets::TileMap& map,
-  const TileCollision& collision
-) noexcept {
+void StepClimbingMode(WorldStepContext& ctx) noexcept {
+  PlayerState& player = ctx.player;
+  const assets::TileMap& map = ctx.env.map;
+  const TileCollision& collision = ctx.env.collision;
+
   auto* climb = std::get_if<ClimbingMode>(&player.mode);
   if (climb == nullptr) {
     return;
@@ -73,12 +74,11 @@ void StepClimbingMode(
   }
 }
 
-void StepHangingMode(
-  PlayerState& player,
-  const WorldInput& input,
-  const assets::TileMap& map,
-  const TileCollision& collision
-) noexcept {
+void StepHangingMode(WorldStepContext& ctx, const WorldInput& input) noexcept {
+  PlayerState& player = ctx.player;
+  const assets::TileMap& map = ctx.env.map;
+  const TileCollision& collision = ctx.env.collision;
+
   player.body.vx_fp = 0;
   player.body.vy_fp = 0;
 
@@ -129,15 +129,17 @@ void StepHangingMode(
 }
 
 void StepSwimmingMode(
-  PlayerState& player,
+  WorldStepContext& ctx,
   const WorldInput& input,
-  const assets::TileMap& map,
-  const TileCollision& collision,
   int water_y,
   bool jump_down,
-  PlayerStepEvents& events,
-  WorldFeedback& feedback
+  PlayerStepEvents& events
 ) noexcept {
+  PlayerState& player = ctx.player;
+  const assets::TileMap& map = ctx.env.map;
+  const TileCollision& collision = ctx.env.collision;
+  WorldFeedback& feedback = ctx.feedback;
+
   const CharacterTraits& traits = TraitsForCharacter(player.character);
   if (traits.can_bubble && input.special_pressed) {
     events.spawn_bubble = true;
@@ -207,11 +209,10 @@ void StepSwimmingMode(
   }
 }
 
-void TryStartToucanFlight(
-  PlayerState& player,
-  bool jump_pressed,
-  WorldFeedback& feedback
-) noexcept {
+void TryStartToucanFlight(WorldStepContext& ctx, bool jump_pressed) noexcept {
+  PlayerState& player = ctx.player;
+  WorldFeedback& feedback = ctx.feedback;
+
   const auto* air = std::get_if<AirborneMode>(&player.mode);
   if (
     air == nullptr || !TraitsForCharacter(player.character).can_glide ||
@@ -230,11 +231,13 @@ void TryStartToucanFlight(
 }
 
 void StepToucanGlideControl(
-  PlayerState& player,
+  WorldStepContext& ctx,
   const WorldInput& input,
-  bool jump_pressed,
-  WorldFeedback& feedback
+  bool jump_pressed
 ) noexcept {
+  PlayerState& player = ctx.player;
+  WorldFeedback& feedback = ctx.feedback;
+
   auto* gl = std::get_if<GlidingMode>(&player.mode);
   if (gl == nullptr) {
     return;

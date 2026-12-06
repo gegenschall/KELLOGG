@@ -15,6 +15,7 @@
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 namespace {
@@ -119,11 +120,11 @@ void MovingPlatforms::PopulateFromArea(
   }
 }
 
-void MovingPlatforms::StepAndCarry(
-  const assets::TileMap& map,
-  const TileCollision& collision,
-  PlayerState& player
-) noexcept {
+void MovingPlatforms::StepAndCarry(WorldStepContext& ctx) noexcept {
+  const assets::TileMap& map = ctx.env.map;
+  const TileCollision& collision = ctx.env.collision;
+  PlayerState& player = ctx.player;
+
   platform_angle_ = (platform_angle_ + kPlatformAngleStep) & kPlatformAngleMask;
 
   for (MovingPlatform& plat : platforms_) {
@@ -175,10 +176,10 @@ void MovingPlatforms::StepAndCarry(
   player.body.y_fp += plat.dy_fp;
 }
 
-void MovingPlatforms::ResolveRiding(
-  PlayerState& player,
-  WorldFeedback& feedback
-) noexcept {
+void MovingPlatforms::ResolveRiding(WorldStepContext& ctx) noexcept {
+  PlayerState& player = ctx.player;
+  WorldFeedback& feedback = ctx.feedback;
+
   if (!player.IsActive() || player.IsInWater()) {
     return;
   }

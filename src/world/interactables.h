@@ -5,10 +5,9 @@
 #include <vector>
 
 #include "assets/level.h"
-#include "world/player/player_state.h"
 #include "world/projectiles.h"
 #include "world/render_queue.h"
-#include "world/world_context.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 
@@ -47,12 +46,7 @@ class LevelInteractables {
  public:
   void PopulateFromArea(const assets::AreaData& area);
 
-  void Step(
-    PlayerState& player,
-    LevelInventory& inventory,
-    ProjectilePool& projectiles,
-    WorldFeedback& feedback
-  );
+  void Step(WorldStepContext& ctx, ProjectilePool& projectiles);
 
   void EmitSprites(RenderQueue& queue) const;
 

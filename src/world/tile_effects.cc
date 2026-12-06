@@ -12,6 +12,7 @@
 #include "world/player/player_state.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
+#include "world/world_step_context.h"
 
 namespace kellogg::world {
 namespace {
@@ -140,12 +141,11 @@ void TileEffects::TriggerBlockAnimation(
   feedback.Emit(WorldEvent::kCrumbleBlock);
 }
 
-void TileEffects::Step(
-  assets::TileMap& map,
-  PlayerState& player,
-  LevelInventory& inventory,
-  WorldFeedback& feedback
-) {
+void TileEffects::Step(WorldStepContext& ctx, assets::TileMap& map) {
+  PlayerState& player = ctx.player;
+  LevelInventory& inventory = ctx.inventory;
+  WorldFeedback& feedback = ctx.feedback;
+
   ++flake_anim_tick_;
   bool advance_frame = false;
   if (flake_anim_tick_ >= kFlakeAnimPeriodTicks) {
