@@ -379,7 +379,7 @@ TEST_CASE("Player, VanishingCloud, and Projectiles use AnimClip consistently") {
   queue.Clear();
   projectiles.EmitSprites(queue);
   REQUIRE(queue.Commands().size() == 6U);
-  REQUIRE(queue.Commands()[0].bank == SpriteBankId::kBubble);
+  REQUIRE(queue.Commands()[0].bank == SpriteBankId::kEnemies);
   REQUIRE(queue.Commands()[0].sprite_id == 0x008DU);
   REQUIRE(queue.Commands()[1].bank == SpriteBankId::kCereal);
   REQUIRE(queue.Commands()[1].sprite_id == 0x0191U);

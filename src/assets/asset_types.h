@@ -119,7 +119,7 @@ struct GameplaySpriteAssets {
   SpriteSheet flower_sprites;
   SpriteSheet cloud_sprites;
   SpriteSheet platform_sprites;
-  SpriteSheet bubble_sprites;
+  SpriteSheet enemy_sprites;
 };
 
 struct SwitchBoothAssets {

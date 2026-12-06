@@ -2,8 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <span>
 #include <stdexcept>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -124,6 +126,35 @@ SpriteSheet DecodeSrb(std::span<const std::uint8_t> data) {
   }
 
   return SpriteSheet(std::move(frames));
+}
+
+SpriteSheet MergeSpriteSheets(std::span<const SpriteSheet> sheets) {
+  std::size_t total_frames = 0;
+  for (const SpriteSheet& sheet : sheets) {
+    total_frames += sheet.Frames().size();
+  }
+
+  std::vector<SpriteFrame> merged;
+  merged.reserve(total_frames);
+  std::unordered_set<std::uint16_t> seen_ids;
+  seen_ids.reserve(total_frames);
+
+  for (const SpriteSheet& sheet : sheets) {
+    for (const SpriteFrame& frame : sheet.Frames()) {
+      if (!seen_ids.insert(frame.id).second) {
+        throw std::runtime_error(
+          std::format(
+            "Duplicate sprite ID 0x{:03X} when merging sprite sheets",
+            frame.id
+          )
+        );
+      }
+
+      merged.push_back(frame);
+    }
+  }
+
+  return SpriteSheet(std::move(merged));
 }
 
 }  // namespace kellogg::assets

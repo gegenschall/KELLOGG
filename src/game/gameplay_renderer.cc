@@ -154,8 +154,8 @@ const assets::SpriteFrame* GameplayRenderer::ResolveSpriteFrame(
     case world::SpriteBankId::kPlatform:
       sheet = &sprite_assets.platform_sprites;
       break;
-    case world::SpriteBankId::kBubble:
-      sheet = &sprite_assets.bubble_sprites;
+    case world::SpriteBankId::kEnemies:
+      sheet = &sprite_assets.enemy_sprites;
       break;
   }
 

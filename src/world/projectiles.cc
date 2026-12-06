@@ -182,7 +182,7 @@ void ProjectilePool::EmitSprites(RenderQueue& queue) const {
     );
     queue.Push(
       RenderLayer::kActors,
-      SpriteBankId::kBubble,
+      SpriteBankId::kEnemies,
       sid,
       bubble.body.PixelX(),
       bubble.body.PixelY()

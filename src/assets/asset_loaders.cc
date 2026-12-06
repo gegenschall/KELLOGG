@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
@@ -43,6 +44,33 @@ constexpr std::array<TitleQuadrant, 4> kTitleQuadrants = {{
     .dst_y = kTitleQuadrantHeight,
   },
 }};
+
+constexpr auto kEnemySpriteFiles = std::to_array<std::string_view>({
+  "A.SRB",
+  "B.SRB",
+  "C.SRB",
+  "D.SRB",
+  "E.SRB",
+  "F.SRB",
+  "G.SRB",
+  "H.SRB",
+  "I.SRB",
+  "J.SRB",
+  "K.SRB",
+  "L.SRB",
+  "N.SRB",
+  "O.SRB",
+});
+
+SpriteSheet LoadEnemySprites(const FloppyArchive& archive) {
+  std::vector<SpriteSheet> sheets;
+  sheets.reserve(kEnemySpriteFiles.size());
+  for (const std::string_view file : kEnemySpriteFiles) {
+    sheets.push_back(DecodeAsset(archive, file, DecodeSrb));
+  }
+
+  return MergeSpriteSheets(sheets);
+}
 
 void CopyQuadrant(PccImage& dst, const PccImage& src, int dst_x, int dst_y) {
   if (
@@ -212,7 +240,7 @@ GameplaySpriteAssets LoadGameplaySpriteAssets(const FloppyArchive& archive) {
     .flower_sprites = DecodeAsset(archive, "BLUME.SRB", DecodeSrb),
     .cloud_sprites = DecodeAsset(archive, "WOLKE.SRB", DecodeSrb),
     .platform_sprites = DecodeAsset(archive, "PLATFW1.SRB", DecodeSrb),
-    .bubble_sprites = DecodeAsset(archive, "L.SRB", DecodeSrb),
+    .enemy_sprites = LoadEnemySprites(archive),
   };
 }
 
