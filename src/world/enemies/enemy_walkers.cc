@@ -144,7 +144,7 @@ void StepChargingAnt(
     enemy.facing,
     state.on_ground,
     kEnemyDashSpeedFp,
-    LedgePolicy::kStopAtLedge,
+    LedgePolicy::kTurnAtLedge,
     ctx.env.map,
     ctx.env.collision
   );
@@ -156,6 +156,7 @@ void StepChargingAnt(
   if (state.timer >= kChargerDashDurationFrames) {
     state.phase = ChargePhase::kWaiting;
     state.timer = 0;
+    enemy.facing = 1;
     enemy.body.vx_fp = 0;
     enemy.anim.Reset(kChargerIdleClip);
   }

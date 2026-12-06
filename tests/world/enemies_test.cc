@@ -357,7 +357,19 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
     REQUIRE(fb.Has(WorldEvent::kEnemyDefeated));
     REQUIRE(fb.score_delta == 0U);
 
-    // Stomp #2 while stunned: kills Armored Ant and awards +50 pts.
+    // Side contact while stunned is harmless (Code3:0x700b).
+    const int hp_before = player.health;
+    player.body.x_fp = FixedFromPx(121);
+    player.body.y_fp = FixedFromPx(160);
+    player.body.vy_fp = 0;
+    player.mode = GroundedMode{};
+    fb = {};
+    enemies.Step(ctx, pool);
+    REQUIRE(player.health == hp_before);
+    REQUIRE_FALSE(fb.Has(WorldEvent::kPlayerHurt));
+
+    // Stomp #2 while stunned: kills Armored Ant (+50 pts) with J.SRB tumble +
+    // spinning helmet debris (Code3:0x7023 -> 0x9d3c).
     player.body.x_fp = FixedFromPx(121);
     player.body.y_fp = FixedFromPx(136);
     player.body.vy_fp = kFpOne;
@@ -366,8 +378,27 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
     enemies.Step(ctx, pool);
 
     REQUIRE(enemies.ActiveCount() == 0);
+    REQUIRE(enemies.DebrisCount() == 2);
     REQUIRE(fb.score_delta == kEnemyDefeatScorePoints);
     REQUIRE(enemies.Spawns().CountInState(SpawnSlotState::kDefeated) == 1);
+    RenderQueue armored_q;
+    enemies.EmitSprites(armored_q);
+    const bool has_j_tumble = std::any_of(
+      armored_q.Commands().begin(),
+      armored_q.Commands().end(),
+      [](const SpriteDrawCmd& cmd) {
+        return cmd.layer == RenderLayer::kActors && cmd.sprite_id == 0x0088U;
+      }
+    );
+    const bool has_helmet = std::any_of(
+      armored_q.Commands().begin(),
+      armored_q.Commands().end(),
+      [](const SpriteDrawCmd& cmd) {
+        return cmd.layer == RenderLayer::kPlayer && cmd.sprite_id == 0x008CU;
+      }
+    );
+    REQUIRE(has_j_tumble);
+    REQUIRE(has_helmet);
   }
 }
 
@@ -532,6 +563,19 @@ TEST_CASE(
     REQUIRE(
       pool.HostileProjectiles()[0].kind == HostileProjectileKind::kBouncingArc
     );
+    // Exact START.EXE Code3:0x6b62 spawn offset: (x + facing*16, y - 34).
+    REQUIRE(pool.HostileProjectiles()[0].body.PixelX() == 136);
+    REQUIRE(pool.HostileProjectiles()[0].body.PixelY() == 126);
+    const auto* lob =
+      std::get_if<LobbingBehavior>(&enemies.ActiveEnemies()[0].behavior);
+    REQUIRE(lob != nullptr);
+    REQUIRE(lob->phase == LobPhase::kWindup);  // stays windup until frame 50
+
+    for (int i = 0; i < 30; ++i) {
+      enemies.Step(ctx, pool);
+    }
+
+    REQUIRE(lob->phase == LobPhase::kThrowCooldown);
   }
 
   // 2. Stationary Shooter Ant fires horizontal shot on frame 14 of aim.
@@ -574,6 +618,8 @@ TEST_CASE(
       HostileProjectileKind::kHorizontalShot
     );
     REQUIRE(pool.HostileProjectiles()[0].facing == 1);
+    // Exact START.EXE Code3:0x6a6d spawn offset: (x + facing*16, y - 25).
+    REQUIRE(pool.HostileProjectiles()[0].body.PixelY() == 135);
   }
 
   // 3. Charging Ant dashes toward grounded player within ±100 px for 40 frames.

@@ -41,12 +41,14 @@ CombatOutcome ResolvePlayerVsEnemy(
   }
 
   if (
-    BoxesOverlap(player_box, profile.body_box) && ApplyPlayerDamage(
-                                                    player,
-                                                    profile.contact_damage_hp,
-                                                    profile.source_x,
-                                                    feedback
-                                                  )
+    profile.contact_damage_hp > 0 &&
+    BoxesOverlap(player_box, profile.body_box) &&
+    ApplyPlayerDamage(
+      player,
+      profile.contact_damage_hp,
+      profile.source_x,
+      feedback
+    )
   ) {
     return CombatOutcome::kDamagedPlayer;
   }

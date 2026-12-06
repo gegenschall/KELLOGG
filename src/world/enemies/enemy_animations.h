@@ -23,13 +23,15 @@ inline constexpr AnimClip kSnorkelClip{
   .mode = AnimMode::kLoop,
 };
 
-inline constexpr std::array<std::uint16_t, 3> kBubbleOverlayFrames = {
-  0x008CU,
-  0x008DU,
-  0x008EU,
+// Smacks' underwater bubble overlay (Data6:0x6544, SMACKS.SRB / kCharacter).
+inline constexpr std::array<std::uint16_t, 4> kBubbleOverlayFrames = {
+  0x001DU,
+  0x001EU,
+  0x001FU,
+  0x001EU,
 };
 inline constexpr AnimClip kBubbleOverlayClip{
-  .period_ticks = 15U,
+  .period_ticks = 8U,
   .frames = kBubbleOverlayFrames,
   .mode = AnimMode::kLoop,
 };

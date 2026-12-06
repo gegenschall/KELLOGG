@@ -21,12 +21,13 @@
 namespace kellogg::world {
 namespace {
 
-// Decoded bubble loop Data6:0x6558 (L.SRB, 3 frames, period 15 ticks).
-constexpr std::uint32_t kBubbleAnimPeriod = 15U;
-constexpr std::array<std::uint16_t, 3> kBubbleFrames = {
-  0x008CU,
-  0x008DU,
-  0x008EU,
+// Decoded bubble loop Data6:0x6544 (SMACKS.SRB, 4 frames, period 8 ticks).
+constexpr std::uint32_t kBubbleAnimPeriod = 8U;
+constexpr std::array<std::uint16_t, 4> kBubbleFrames = {
+  0x001DU,
+  0x001EU,
+  0x001FU,
+  0x001EU,
 };
 constexpr AnimClip kBubbleClip{
   .period_ticks = kBubbleAnimPeriod,
@@ -362,7 +363,7 @@ void ProjectilePool::EmitSprites(RenderQueue& queue) const {
     );
     queue.Push(
       RenderLayer::kActors,
-      SpriteBankId::kEnemies,
+      SpriteBankId::kCharacter,
       sid,
       bubble.body.PixelX(),
       bubble.body.PixelY()

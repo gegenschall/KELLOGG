@@ -10,18 +10,19 @@ namespace {
 
 constexpr int kRangedAttackDyPx = 32;
 
-// Lobbing / Throwing Ant timing (06-enemies-and-bosses.md).
+// Lobbing / Throwing Ant timing (Code3:0x6ac9..0x6bab).
 constexpr int kLobberFireFrame = 21;
+constexpr int kLobberThrowAnimFrame = 50;
 constexpr int kLobberResetFrame = 110;
-constexpr int kLobberSpawnOffsetX = 12;
-constexpr int kLobberSpawnOffsetY = 20;
+constexpr int kLobberSpawnOffsetX = 16;
+constexpr int kLobberSpawnOffsetY = 34;
 
-// Patrolling & Stationary Shooter Ant timing (06-enemies-and-bosses.md).
+// Patrolling & Stationary Shooter Ant timing (Code3:0x69dd..0x6ac8).
 constexpr int kShooterFireFrame = 14;
 constexpr int kShooterRecoilFrame = 70;
 constexpr int kShooterResumeFrame = 180;
 constexpr int kShooterSpawnOffsetX = 16;
-constexpr int kShooterSpawnOffsetY = 16;
+constexpr int kShooterSpawnOffsetY = 25;
 
 }  // namespace
 
@@ -63,12 +64,15 @@ void StepLobbingAnt(
     enemy.anim.Play(kLobberWindupClip);
     enemy.anim.Step();
 
-    if (state.timer >= kLobberFireFrame) {
+    if (state.timer == kLobberFireFrame) {
       projectiles.SpawnEnemyArcProjectile(
         enemy.body.PixelX() + enemy.facing * kLobberSpawnOffsetX,
         enemy.body.PixelY() - kLobberSpawnOffsetY,
         enemy.facing
       );
+    }
+
+    if (state.timer >= kLobberThrowAnimFrame) {
       state.phase = LobPhase::kThrowCooldown;
       enemy.anim.Reset(kLobberThrowClip);
     }

@@ -124,7 +124,7 @@ void EmitSnorkelingSprites(
     );
     queue.Push(
       RenderLayer::kActors,
-      SpriteBankId::kEnemies,
+      SpriteBankId::kCharacter,
       bubble_sid,
       px,
       py - kBubbleOverlayCenterOffsetY

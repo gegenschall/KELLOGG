@@ -182,6 +182,17 @@ constexpr std::uint32_t kLcgIncrement = 1013904223U;
 constexpr std::uint32_t kLcgByteShift = 16U;
 constexpr std::uint32_t kByteMask = 0xFFU;
 
+[[nodiscard]] bool IsEnemyContactHarmful(
+  const EnemyBehavior& behavior
+) noexcept {
+  if (const auto* armored = std::get_if<ArmoredBehavior>(&behavior)) {
+    // Stunned Armored Ants only accept a finishing stomp (Code3:0x700b).
+    return armored->stun_timer <= 0;
+  }
+
+  return true;
+}
+
 [[nodiscard]] bool IsEnemySpriteMirrorable(
   const EnemyBehavior& behavior
 ) noexcept {
@@ -281,7 +292,8 @@ void EnemySystem::Step(WorldStepContext& ctx, ProjectilePool& projectiles) {
         .body_box = EnemyBodyBox(ex, ey),
         .stomp_box = EnemyStompBox(ex, ey),
         .source_x = ex,
-        .contact_damage_hp = kEnemyContactDamageHp,
+        .contact_damage_hp =
+          IsEnemyContactHarmful(enemy.behavior) ? kEnemyContactDamageHp : 0,
         .stompable = IsEnemyStompable(enemy.behavior),
         .vulnerable_to_milk = true,
       };
@@ -339,14 +351,18 @@ void EnemySystem::SpawnDefeatDebris(const EnemyInstance& enemy) {
     body_debris.anim.Reset(enemies::kDeathFlyingClip);
   } else if (std::holds_alternative<SnorkelingBehavior>(enemy.behavior)) {
     body_debris.anim.Reset(enemies::kDeathSnorkelClip);
-  } else if (std::holds_alternative<ShooterBehavior>(enemy.behavior)) {
+  } else if (
+    std::holds_alternative<ShooterBehavior>(enemy.behavior) ||
+    std::holds_alternative<ArmoredBehavior>(enemy.behavior)
+  ) {
+    // Shooters (0x69ba) and Armored Ants (0x7023) use 0x9d3c (J.SRB + helmet).
     body_debris.anim.Reset(enemies::kDeathTumbleJClip);
     spawn_helmet = true;
   } else if (std::holds_alternative<HoppingBehavior>(enemy.behavior)) {
     body_debris.gravity_fp = kHopperDeathGravityFp;
     body_debris.anim = enemy.anim;
   } else {
-    // Walking, Edge-Jumping, Armored, Lobbing, and Charging Ants (0x9d4b).
+    // Walking, Edge-Jumping, Lobbing, and Charging Ants (0x9d4b).
     body_debris.anim.Reset(enemies::kDeathTumbleKClip);
     spawn_helmet = true;
   }

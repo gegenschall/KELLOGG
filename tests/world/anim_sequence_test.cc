@@ -360,8 +360,9 @@ TEST_CASE("Player, VanishingCloud, and Projectiles use AnimClip consistently") {
   interactables.EmitSprites(queue);
   REQUIRE(queue.Commands().empty());
 
-  // Projectiles: bubble cycles 0x008C..0x008E (period 15), flake 0x0190..0x0197
-  // (period 8).
+  // Projectiles: Smacks' bubble cycles 0x001D, 0x001E, 0x001F, 0x001E
+  // (period 8, Data6:0x6544 in SMACKS.SRB / kCharacter bank), flake
+  // 0x0190..0x0197 (period 8).
   ResetPlayerAt(
     player,
     assets::CharacterId::kSmacks,
@@ -372,15 +373,15 @@ TEST_CASE("Player, VanishingCloud, and Projectiles use AnimClip consistently") {
   projectiles.SpawnBubble(player, fb);
   projectiles.SpawnBoxFlakes(200, 120);
 
-  for (int i = 0; i < 15; ++i) {
+  for (int i = 0; i < 8; ++i) {
     projectiles.Step(ctx);
   }
 
   queue.Clear();
   projectiles.EmitSprites(queue);
   REQUIRE(queue.Commands().size() == 6U);
-  REQUIRE(queue.Commands()[0].bank == SpriteBankId::kEnemies);
-  REQUIRE(queue.Commands()[0].sprite_id == 0x008DU);
+  REQUIRE(queue.Commands()[0].bank == SpriteBankId::kCharacter);
+  REQUIRE(queue.Commands()[0].sprite_id == 0x001EU);
   REQUIRE(queue.Commands()[1].bank == SpriteBankId::kCereal);
   REQUIRE(queue.Commands()[1].sprite_id == 0x0191U);
 }
