@@ -250,10 +250,6 @@ PlayerStepEvents StepPlayerController(
     }
   }
 
-  if (player.platform_regrab_cooldown > 0) {
-    --player.platform_regrab_cooldown;
-  }
-
   const bool jump_down = input.confirm || input.up;
   const bool jump_pressed = input.confirm_pressed || input.up_pressed;
   if (jump_down) {

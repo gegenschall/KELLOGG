@@ -300,6 +300,14 @@ if(BUILD_TESTING)
         tests/world/anim_sequence_test.cc
         tests/world/world_test.cc
     )
+    target_include_directories(kellogg_world_tests
+        PRIVATE
+            "${PROJECT_SOURCE_DIR}/tests"
+    )
+    target_compile_definitions(kellogg_world_tests
+        PRIVATE
+            KELLOGG_ORIGINAL_DIR="${KELLOGG_ORIGINAL_DIR}"
+    )
     target_link_libraries(kellogg_world_tests
         PRIVATE
             kellogg_world

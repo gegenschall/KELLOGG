@@ -159,6 +159,7 @@ void LevelWorld::RespawnAtStart(int health) noexcept {
   const int spawn_x = static_cast<int>(area_.spawns[0].WorldX());
   const int spawn_y = static_cast<int>(area_.spawns[0].WorldY());
   ResetPlayerAt(player_, player_.character, spawn_x, spawn_y, health);
+  platforms_.ResetAll();
   projectiles_.ClearBubbles();
   timer_seconds_ = initial_timer_seconds_;
   timer_ticks_ = 0;
