@@ -36,6 +36,7 @@ enum class WorldEvent : std::uint8_t {
   kSpringBounce = 10,
   kBubbleSpawned = 11,
   kDoorActivated = 12,
+  kEnemyDefeated = 13,
 };
 
 [[nodiscard]] constexpr std::uint32_t WorldEventBit(WorldEvent event) noexcept {

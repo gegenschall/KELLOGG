@@ -8,6 +8,7 @@
 #include "assets/level.h"
 #include "world/camera.h"
 #include "world/doors.h"
+#include "world/enemies/enemy_system.h"
 #include "world/entity_ids.h"
 #include "world/interactables.h"
 #include "world/moving_platforms.h"
@@ -45,8 +46,8 @@ class LevelWorld {
 
   [[nodiscard]] WorldStepResult Step(const WorldInput& input);
 
-  void TeleportPlayer(int world_x, int world_y) noexcept;
-  void RespawnAtStart(int health) noexcept;
+  void TeleportPlayer(int world_x, int world_y);
+  void RespawnAtStart(int health);
   void SwitchCharacter(assets::CharacterId next_character) noexcept;
 
   void EmitSprites(RenderQueue& queue) const;
@@ -95,6 +96,10 @@ class LevelWorld {
     return projectiles_;
   }
 
+  [[nodiscard]] const EnemySystem& Enemies() const noexcept {
+    return enemies_;
+  }
+
   [[nodiscard]] std::uint32_t TickCount() const noexcept {
     return tick_;
   }
@@ -124,6 +129,7 @@ class LevelWorld {
   MovingPlatforms platforms_;
   DoorSystem doors_;
   LevelInteractables interactables_;
+  EnemySystem enemies_;
   ProjectilePool projectiles_;
 
   std::uint32_t tick_ = 0;

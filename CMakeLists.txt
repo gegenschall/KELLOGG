@@ -90,7 +90,13 @@ target_link_libraries(kellogg_presentation
 
 add_library(kellogg_world STATIC
     src/world/camera.cc
+    src/world/combat.cc
     src/world/doors.cc
+    src/world/enemies/enemy_aerial.cc
+    src/world/enemies/enemy_locomotion.cc
+    src/world/enemies/enemy_shooters.cc
+    src/world/enemies/enemy_system.cc
+    src/world/enemies/enemy_walkers.cc
     src/world/interactables.cc
     src/world/kinematic_body.cc
     src/world/level_world.cc
@@ -101,6 +107,7 @@ add_library(kellogg_world STATIC
     src/world/player/player_physics.cc
     src/world/player/player_state.cc
     src/world/projectiles.cc
+    src/world/spawn_window.cc
     src/world/tile_collision.cc
     src/world/tile_collision_tables.cc
     src/world/tile_effects.cc
@@ -298,6 +305,7 @@ if(BUILD_TESTING)
 
     add_executable(kellogg_world_tests
         tests/world/anim_sequence_test.cc
+        tests/world/enemies_test.cc
         tests/world/world_test.cc
     )
     target_include_directories(kellogg_world_tests
