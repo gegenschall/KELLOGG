@@ -100,7 +100,7 @@ Box PlayerState::Hitbox() const noexcept {
 }
 
 bool PlayerState::IsVisible() const noexcept {
-  if (invuln_timer > 0 && !milk_invincible && !IsDying()) {
+  if (invuln_timer > 0 && !IsMilkInvincible() && !IsDying()) {
     return (invuln_timer & kInvulnBlinkMask) == 0;
   }
 
@@ -201,6 +201,10 @@ void LaunchPlayerSpring(
     .uninterruptible_spring = uninterruptible,
     .air_frames = 0,
   };
+}
+
+void BouncePlayerStomp(PlayerState& player) noexcept {
+  LaunchPlayerSpring(player, kPlayerStompReboundVy, false);
 }
 
 void StartPlayerDeath(PlayerState& player) noexcept {
