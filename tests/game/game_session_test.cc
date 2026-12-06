@@ -271,6 +271,13 @@ TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
   REQUIRE(run.score == 0U);
   REQUIRE(run.flakes == 0U);
   REQUIRE(run.cheats);
+
+  const GameSessionConfig default_cfg;
+#ifdef NDEBUG
+  REQUIRE_FALSE(default_cfg.enable_cheats);
+#else
+  REQUIRE(default_cfg.enable_cheats);
+#endif
 }
 
 TEST_CASE(
@@ -357,7 +364,10 @@ TEST_CASE(
   audio::TfmxSynthesizer synth;
   GameSessionConfig cfg;
   cfg.boot.skip_intro = true;
+  cfg.enable_cheats = false;
   GameSession session(archive, synth, cfg);
+
+  REQUIRE_FALSE(session.CheatModeEnabled());
 
   REQUIRE(session.Screen() == GameScreen::kMainMenu);
   REQUIRE(session.SelectedMenuItem() == 3);
@@ -490,6 +500,29 @@ TEST_CASE(
     AdvanceTicks(session, 25);
     REQUIRE(session.ShouldQuit());
   }
+}
+
+TEST_CASE(
+  "GameSession enables cheat mode by default only in debug builds",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  audio::TfmxSynthesizer synth;
+  GameSessionConfig cfg;
+  cfg.boot.skip_intro = true;
+  GameSession session(archive, synth, cfg);
+
+#ifdef NDEBUG
+  REQUIRE_FALSE(session.CheatModeEnabled());
+#else
+  REQUIRE(session.CheatModeEnabled());
+  session.Tick(PressConfirm());
+  REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
+  REQUIRE(session.CurrentOverworldLevel() == 1);
+  session.Tick(PressRight());
+  REQUIRE(session.CurrentOverworldLevel() == 2);
+#endif
 }
 
 }  // namespace

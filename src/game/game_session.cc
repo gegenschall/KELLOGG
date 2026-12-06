@@ -95,6 +95,7 @@ struct GameSession::State {
             ? HiscoreTable::Defaults()
             : HiscoreTable::LoadOrDefault(config.hiscore_path)
         ),
+        run_state{.cheats = config.enable_cheats},
         intro(
           intro_assets,
           menu_assets,

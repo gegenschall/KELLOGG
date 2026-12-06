@@ -36,10 +36,17 @@ struct BootOptions {
   bool disable_sound = false;  // -S
 };
 
+#ifdef NDEBUG
+inline constexpr bool kDefaultCheatMode = false;
+#else
+inline constexpr bool kDefaultCheatMode = true;
+#endif
+
 struct GameSessionConfig {
   BootOptions boot;
   Locale locale = Locale::kGerman;
   std::filesystem::path hiscore_path;
+  bool enable_cheats = kDefaultCheatMode;
 };
 
 // SDL-free 70 Hz game state machine covering the intro sequence, Main Menu,
