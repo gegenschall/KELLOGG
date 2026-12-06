@@ -45,16 +45,16 @@ enum class HopPhase : std::uint8_t {
 };
 
 struct WalkingBehavior {
-  bool on_ground = false;
+  bool on_ground = true;
 };
 
 struct EdgeJumpingBehavior {
-  bool on_ground = false;
+  bool on_ground = true;
   bool leaping = false;
 };
 
 struct ArmoredBehavior {
-  bool on_ground = false;
+  bool on_ground = true;
   int stun_timer = 0;  // > 0 while stunned (140 frames = 2.0 s)
 };
 
@@ -77,13 +77,13 @@ struct ShooterBehavior {
   bool stationary = false;
   ShooterPhase phase = ShooterPhase::kPatrol;
   int timer = 0;
-  bool on_ground = false;
+  bool on_ground = true;
 };
 
 struct ChargingBehavior {
   ChargePhase phase = ChargePhase::kWaiting;
   int timer = 0;
-  bool on_ground = false;
+  bool on_ground = true;
 };
 
 struct HoppingBehavior {
@@ -110,6 +110,17 @@ struct EnemyInstance {
   int facing = 1;  // +1 right, -1 left
   AnimPlayer anim{};
   EnemyBehavior behavior{};
+};
+
+// Non-colliding visual debris spawned when an enemy is defeated: either the
+// tumbling enemy body (Code3:0x9d7e / 0x767d, RenderLayer::kActors) or its
+// flying spinning helmet/cap (Code3:0x9cb1 / 0x9dc9, RenderLayer::kPlayer).
+struct EnemyDebris {
+  KinematicBody body{};
+  std::int32_t gravity_fp = 0;
+  std::int32_t max_vy_fp = 0;
+  AnimPlayer anim{};
+  bool is_helmet = false;
 };
 
 }  // namespace kellogg::world

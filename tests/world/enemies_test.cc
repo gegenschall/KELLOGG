@@ -17,6 +17,7 @@
 #include "world/level_world.h"
 #include "world/player/player_state.h"
 #include "world/projectiles.h"
+#include "world/render_queue.h"
 #include "world/spawn_window.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
@@ -703,6 +704,315 @@ TEST_CASE(
   world.RespawnAtStart(kPlayerMaxHealth);
   REQUIRE(world.Enemies().ActiveCount() == 1);
   REQUIRE(world.Enemies().ActiveEnemies()[0].home_x == 200);
+}
+
+TEST_CASE(
+  "Ground enemies turn at uphill slopes, ledges, bumps, and escape slopes"
+) {
+  const TileCollision collision(assets::WorldId::kWorld1);
+  const CameraState cam{.x = 0, .y = 0};
+  LevelInventory inv{};
+  WorldFeedback fb{};
+
+  // Uphill slope tile at row ty-1 (World 1 tile 0x0019 = kSlopeDownLower,
+  // matching W1L2 tx=44, ty=23 next to Edge-Jumper at y=384).
+  constexpr std::uint16_t kUphillSlopeTile = 0x0019U;
+  constexpr std::uint16_t kDownhillSlopeTile = 0x000AU;
+
+  SECTION("Walker turns at uphill slope above feet instead of walking inside") {
+    assets::TileMap map = MakeBlankMap(30, 20);
+    LayFlatFloor(map, 10, 0, 29);         // flat floor at y = 160 (ty = 10)
+    map.SetWord(6, 9, kUphillSlopeTile);  // slope sits at tx=6 (x=96..111), y-4
+
+    PlayerState player;
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      10,
+      160,
+      kPlayerMaxHealth
+    );
+    player.mode = GroundedMode{};
+    ProjectilePool pool;
+    EnemySystem enemies;
+    enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntL, 140, 160));
+    enemies.SyncSpawnWindow(cam, std::nullopt);
+
+    WorldStepContext ctx{
+      .env =
+        {
+          .map = map,
+          .collision = collision,
+          .camera = cam,
+          .water_world_y = std::nullopt,
+        },
+      .player = player,
+      .inventory = inv,
+      .feedback = fb,
+    };
+    int min_x = 140;
+    for (int i = 0; i < 60; ++i) {
+      enemies.Step(ctx, pool);
+      min_x = std::min(min_x, enemies.ActiveEnemies()[0].body.PixelX());
+    }
+
+    // Must turn at x = 115 (115 - 4 = 111 inside tx=6) and never enter tx=6.
+    REQUIRE(min_x >= 115);
+    REQUIRE(enemies.ActiveEnemies()[0].facing == 1);
+  }
+
+  SECTION("Walker treats downhill slope at feet Y as ledge and turns") {
+    assets::TileMap map = MakeBlankMap(30, 20);
+    LayFlatFloor(map, 10, 2, 10);
+    map.SetWord(11, 10, kDownhillSlopeTile);  // slope at tx=11 (x=176..191)
+
+    PlayerState player;
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      10,
+      160,
+      kPlayerMaxHealth
+    );
+    player.mode = GroundedMode{};
+    ProjectilePool pool;
+    EnemySystem enemies;
+    enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 150, 160));
+    enemies.SyncSpawnWindow(cam, std::nullopt);
+
+    WorldStepContext ctx{
+      .env =
+        {
+          .map = map,
+          .collision = collision,
+          .camera = cam,
+          .water_world_y = std::nullopt,
+        },
+      .player = player,
+      .inventory = inv,
+      .feedback = fb,
+    };
+    int max_x = 150;
+    for (int i = 0; i < 60; ++i) {
+      enemies.Step(ctx, pool);
+      max_x = std::max(max_x, enemies.ActiveEnemies()[0].body.PixelX());
+    }
+
+    // Turns at x = 168 (168 + 8 = 176 enters slope tile 11) and stays on flat.
+    REQUIRE(max_x <= 168);
+    REQUIRE(enemies.ActiveEnemies()[0].facing == -1);
+  }
+
+  SECTION("Enemy standing directly on a slope hops out instead of sticking") {
+    assets::TileMap map = MakeBlankMap(30, 20);
+    LayFlatFloor(map, 10, 0, 29);
+    map.SetWord(8, 10, kDownhillSlopeTile);  // tx=8 (x=128..143)
+
+    PlayerState player;
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      10,
+      160,
+      kPlayerMaxHealth
+    );
+    player.mode = GroundedMode{};
+    ProjectilePool pool;
+    EnemySystem enemies;
+    enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 136, 160));
+    enemies.SyncSpawnWindow(cam, std::nullopt);
+
+    WorldStepContext ctx{
+      .env =
+        {
+          .map = map,
+          .collision = collision,
+          .camera = cam,
+          .water_world_y = std::nullopt,
+        },
+      .player = player,
+      .inventory = inv,
+      .feedback = fb,
+    };
+    enemies.Step(ctx, pool);
+    REQUIRE(enemies.ActiveEnemies()[0].body.vy_fp < 0);
+    REQUIRE(enemies.ActiveEnemies()[0].body.PixelY() < 160);
+  }
+
+  SECTION("Walker reverses cleanly at 1-tile bump without stalling") {
+    assets::TileMap map = MakeBlankMap(30, 20);
+    LayFlatFloor(map, 10, 2, 15);
+    map.SetWord(10, 9, assets::kTileWallBit | kFloorTile);  // 1-tile bump
+
+    PlayerState player;
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      10,
+      160,
+      kPlayerMaxHealth
+    );
+    player.mode = GroundedMode{};
+    ProjectilePool pool;
+    EnemySystem enemies;
+    enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 130, 160));
+    enemies.SyncSpawnWindow(cam, std::nullopt);
+
+    WorldStepContext ctx{
+      .env =
+        {
+          .map = map,
+          .collision = collision,
+          .camera = cam,
+          .water_world_y = std::nullopt,
+        },
+      .player = player,
+      .inventory = inv,
+      .feedback = fb,
+    };
+    for (int i = 0; i < 40; ++i) {
+      enemies.Step(ctx, pool);
+    }
+
+    REQUIRE(enemies.ActiveEnemies()[0].facing == -1);
+    REQUIRE(enemies.ActiveEnemies()[0].body.PixelX() < 150);
+  }
+}
+
+TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
+  const TileCollision collision(assets::WorldId::kWorld1);
+  assets::TileMap map = MakeBlankMap(30, 20);
+  LayFlatFloor(map, 10, 0, 29);  // floor at y = 160
+  const CameraState cam{.x = 0, .y = 0};
+  LevelInventory inv{};
+  WorldFeedback fb{};
+
+  SECTION("Stomp-killed Walking Ant spawns K.SRB tumble + L.SRB helmet") {
+    PlayerState player;
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      160,
+      138,
+      kPlayerMaxHealth
+    );
+    player.mode = AirborneMode{};
+    player.body.vy_fp = kFpOne;
+
+    ProjectilePool pool;
+    EnemySystem enemies;
+    enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 160, 160));
+    enemies.SyncSpawnWindow(cam, std::nullopt);
+
+    WorldStepContext ctx{
+      .env =
+        {
+          .map = map,
+          .collision = collision,
+          .camera = cam,
+          .water_world_y = std::nullopt,
+        },
+      .player = player,
+      .inventory = inv,
+      .feedback = fb,
+    };
+    enemies.Step(ctx, pool);
+
+    REQUIRE(enemies.ActiveCount() == 0);
+    REQUIRE(enemies.DebrisCount() == 2);
+
+    RenderQueue queue;
+    enemies.EmitSprites(queue);
+    REQUIRE(queue.Commands().size() == 2);
+
+    const bool has_body_k = std::any_of(
+      queue.Commands().begin(),
+      queue.Commands().end(),
+      [](const SpriteDrawCmd& cmd) {
+        return cmd.layer == RenderLayer::kActors && cmd.sprite_id == 0x008AU;
+      }
+    );
+    const bool has_helmet_l = std::any_of(
+      queue.Commands().begin(),
+      queue.Commands().end(),
+      [](const SpriteDrawCmd& cmd) {
+        return cmd.layer == RenderLayer::kPlayer && cmd.sprite_id == 0x008CU;
+      }
+    );
+    REQUIRE(has_body_k);
+    REQUIRE(has_helmet_l);
+
+    // After 16 ticks, body holds 0x008B and helmet spins to 0x008D.
+    for (int i = 0; i < 16; ++i) {
+      enemies.Step(ctx, pool);
+    }
+
+    queue.Clear();
+    enemies.EmitSprites(queue);
+    const bool has_body_frame2 = std::any_of(
+      queue.Commands().begin(),
+      queue.Commands().end(),
+      [](const SpriteDrawCmd& cmd) { return cmd.sprite_id == 0x008BU; }
+    );
+    const bool has_helmet_frame2 = std::any_of(
+      queue.Commands().begin(),
+      queue.Commands().end(),
+      [](const SpriteDrawCmd& cmd) { return cmd.sprite_id == 0x008DU; }
+    );
+    REQUIRE(has_body_frame2);
+    REQUIRE(has_helmet_frame2);
+
+    // Both tumble off-screen and despawn once y - cam.y >= 220.
+    for (int i = 0; i < 250; ++i) {
+      enemies.Step(ctx, pool);
+    }
+
+    REQUIRE(enemies.DebrisCount() == 0);
+  }
+
+  SECTION("Flying Ant spawns C.SRB 0x00CE tumble without helmet debris") {
+    PlayerState player;
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      160,
+      98,
+      kPlayerMaxHealth
+    );
+    player.mode = AirborneMode{};
+    player.body.vy_fp = kFpOne;
+
+    ProjectilePool pool;
+    EnemySystem enemies;
+    enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityFlyingAntR, 160, 120));
+    enemies.SyncSpawnWindow(cam, std::nullopt);
+
+    WorldStepContext ctx{
+      .env =
+        {
+          .map = map,
+          .collision = collision,
+          .camera = cam,
+          .water_world_y = std::nullopt,
+        },
+      .player = player,
+      .inventory = inv,
+      .feedback = fb,
+    };
+    enemies.Step(ctx, pool);
+
+    REQUIRE(enemies.ActiveCount() == 0);
+    REQUIRE(enemies.DebrisCount() == 1);
+
+    RenderQueue queue;
+    enemies.EmitSprites(queue);
+    REQUIRE(queue.Commands().size() == 1);
+    REQUIRE(queue.Commands()[0].layer == RenderLayer::kActors);
+    REQUIRE(queue.Commands()[0].sprite_id == 0x00CEU);
+
+    enemies.OnTeleport();
+    REQUIRE(enemies.DebrisCount() == 0);
+  }
 }
 
 }  // namespace

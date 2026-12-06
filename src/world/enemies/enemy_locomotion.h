@@ -18,7 +18,7 @@ inline constexpr std::int32_t kEnemyHopVyFp = -0x00040000;       // -4.0 px/f
 inline constexpr std::int32_t kEnemyDashSpeedFp = 0x00016DB6;    // 1.4286 px/f
 
 inline constexpr int kEnemyHalfWidthPx = 10;
-inline constexpr int kEnemyHeightPx = 30;
+inline constexpr int kEnemyHeightPx = 34;  // Probes y-1, y-17, y-33 (0x6df5)
 
 enum class LedgePolicy : std::uint8_t {
   kTurnAtLedge,

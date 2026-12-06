@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <numbers>
-#include <optional>
 
 #include "assets/level.h"
 #include "world/kinematic_body.h"
@@ -15,8 +14,9 @@ namespace kellogg::world::enemies {
 namespace {
 
 constexpr int kLedgeProbeAheadPx = 8;
-constexpr int kLedgeProbeDepthPx = 4;
-constexpr int kSlopeProbeLookaheadPx = 8;
+constexpr int kSlopeProbeAheadPx = 4;
+constexpr int kSlopeProbeAbovePx = 4;
+constexpr int kEnemyCeilingProbePx = 25;
 
 constexpr int kFlyingSinePhaseStep = 32;
 constexpr int kFlyingSinePeriod = 1024;
@@ -25,15 +25,16 @@ constexpr double kSineAmplitude8Bit = 127.0;
 constexpr int kFlyingSineRightShift = 5;
 constexpr double kTwoPi = 2.0 * std::numbers::pi;
 
-[[nodiscard]] bool HasFloorAt(
+// Matches START.EXE Code3:0x6d04..0x6d73: 3-point floor check at x, x-5, x+5.
+[[nodiscard]] bool HasEnemyFloor3Point(
   const assets::TileMap& map,
   const TileCollision& collision,
   int x,
   int y
 ) noexcept {
-  std::optional<TileCoord> ignored_tile;
-  return ProbeSolidFloor(map, collision, x, y, ignored_tile) ||
-         collision.SlopeAt(map, x, y).has_value();
+  return collision.IsSolidFloorAt(map, x, y) ||
+         collision.IsSolidFloorAt(map, x - kFootProbeHalfSpan, y) ||
+         collision.IsSolidFloorAt(map, x + kFootProbeHalfSpan, y);
 }
 
 }  // namespace
@@ -50,39 +51,17 @@ bool StepVerticalEnemyBody(
   const int next_y = PxFromFixed(next_y_fp);
 
   if (body.vy_fp < 0) {
-    std::optional<TileCoord> ignored_tile;
-    if (
-      CheckCeilingCollision(
-        map,
-        collision,
-        cur_x,
-        next_y,
-        kEnemyHeightPx,
-        /*check_bumpable_blocks=*/false,
-        ignored_tile
-      )
-    ) {
+    body.y_fp = next_y_fp;
+    if (collision.IsSolidFloorAt(map, cur_x, next_y - kEnemyCeilingProbePx)) {
       body.vy_fp = 0;
-    } else {
-      body.y_fp = next_y_fp;
     }
 
     return false;
   }
 
-  std::optional<TileCoord> ignored_tile;
-  if (ProbeSolidFloor(map, collision, cur_x, next_y, ignored_tile)) {
+  if (HasEnemyFloor3Point(map, collision, cur_x, next_y)) {
     const int snapped_y = next_y & kSnapFloorMask;
     body.y_fp = FixedFromPx(snapped_y);
-    body.vy_fp = 0;
-    return true;
-  }
-
-  if (
-    const auto slope = collision.SlopeAt(map, cur_x, next_y);
-    slope.has_value() && next_y >= slope->surface_y
-  ) {
-    body.y_fp = FixedFromPx(slope->surface_y);
     body.vy_fp = 0;
     return true;
   }
@@ -102,55 +81,98 @@ GroundStepResult StepGroundWalker(
 ) noexcept {
   GroundStepResult result{};
   const int dir = facing < 0 ? -1 : 1;
-  body.vx_fp = dir * speed_fp;
-
-  // Check wall ahead before committing horizontal move.
-  const std::int32_t next_x_fp = body.x_fp + body.vx_fp;
-  const int next_x = PxFromFixed(next_x_fp);
+  const int cur_x = body.PixelX();
   const int cur_y = body.PixelY();
-  const int wall_probe_x = next_x + dir * kEnemyHalfWidthPx;
+  bool grounded = was_on_ground;
+  bool blocked = false;
 
-  if (CheckWallCollision(map, collision, wall_probe_x, cur_y, kEnemyHeightPx)) {
-    result.hit_wall = true;
-    body.vx_fp = 0;
-    if (ledge_policy != LedgePolicy::kStopAtLedge) {
-      facing = -dir;
-    }
-  } else if (
-    was_on_ground &&
-    collision.SlopeAt(map, next_x + dir * kSlopeProbeLookaheadPx, cur_y)
-      .has_value()
-  ) {
-    // Regular walkers turn around at slopes (06-enemies-and-bosses.md).
-    result.hit_slope = true;
-    body.vx_fp = 0;
-    if (ledge_policy != LedgePolicy::kStopAtLedge) {
-      facing = -dir;
-    }
-  } else if (
-    was_on_ground && !HasFloorAt(
-                       map,
-                       collision,
-                       next_x + dir * kLedgeProbeAheadPx,
-                       cur_y + kLedgeProbeDepthPx
-                     )
-  ) {
-    result.hit_ledge = true;
-    if (ledge_policy == LedgePolicy::kLeapAtLedge) {
-      body.x_fp = next_x_fp;
-      body.vy_fp = kEnemyEdgeJumpVyFp;
-      result.started_leap = true;
-    } else if (ledge_policy == LedgePolicy::kTurnAtLedge) {
-      body.vx_fp = 0;
-      facing = -dir;
-    } else {
-      body.vx_fp = 0;
-    }
-  } else {
-    body.x_fp = next_x_fp;
+  // Matches START.EXE Code3:0x682c..0x685f: if feet ever touch a slope tile,
+  // hop upward so ground enemies never get trapped on sloped surfaces.
+  if (collision.SlopeAt(map, cur_x, cur_y).has_value()) {
+    body.vy_fp = kEnemyEdgeJumpVyFp;
+    grounded = false;
   }
 
-  result.on_ground = StepVerticalEnemyBody(body, map, collision);
+  // Matches START.EXE Code3:0x6c02..0x6d03: probe wall (x +/- 10), single-point
+  // ledge floor at exact feet Y (x +/- 8, y), and uphill slope above feet
+  // (x +/- 4, y - 4) before stepping.
+  const int wall_probe_x = cur_x + dir * kEnemyHalfWidthPx;
+  if (CheckWallCollision(map, collision, wall_probe_x, cur_y, kEnemyHeightPx)) {
+    result.hit_wall = true;
+    if (ledge_policy != LedgePolicy::kStopAtLedge) {
+      facing = -dir;
+    } else {
+      blocked = true;
+    }
+  } else if (grounded) {
+    if (!collision
+          .IsSolidFloorAt(map, cur_x + dir * kLedgeProbeAheadPx, cur_y)) {
+      result.hit_ledge = true;
+      if (ledge_policy == LedgePolicy::kLeapAtLedge) {
+        body.vy_fp = kEnemyEdgeJumpVyFp;
+        grounded = false;
+        result.started_leap = true;
+      } else if (ledge_policy == LedgePolicy::kTurnAtLedge) {
+        facing = -dir;
+      } else {
+        blocked = true;
+      }
+    } else if (
+      collision
+        .SlopeAt(
+          map,
+          cur_x + dir * kSlopeProbeAheadPx,
+          cur_y - kSlopeProbeAbovePx
+        )
+        .has_value()
+    ) {
+      result.hit_slope = true;
+      if (ledge_policy != LedgePolicy::kStopAtLedge) {
+        facing = -dir;
+      } else {
+        blocked = true;
+      }
+    }
+  }
+
+  // Vertical resolution (Code3:0x6867..0x692e).
+  if (grounded) {
+    if (HasEnemyFloor3Point(map, collision, cur_x, cur_y)) {
+      body.y_fp = FixedFromPx(cur_y & kSnapFloorMask);
+      body.vy_fp = 0;
+      result.on_ground = true;
+    } else {
+      body.vy_fp = 0;
+      result.on_ground = false;
+    }
+  } else {
+    result.on_ground = StepVerticalEnemyBody(body, map, collision);
+  }
+
+  // Horizontal advance (Code3:0x6d80) in the resolved facing direction.
+  if (blocked) {
+    body.vx_fp = 0;
+    return result;
+  }
+
+  const int move_dir = facing < 0 ? -1 : 1;
+  const std::int32_t vx_fp = move_dir * speed_fp;
+  const int next_wall_x = cur_x + move_dir * kEnemyHalfWidthPx;
+  if (
+    result.hit_wall && CheckWallCollision(
+                         map,
+                         collision,
+                         next_wall_x,
+                         body.PixelY(),
+                         kEnemyHeightPx
+                       )
+  ) {
+    body.vx_fp = 0;
+    return result;
+  }
+
+  body.vx_fp = vx_fp;
+  body.x_fp += vx_fp;
   return result;
 }
 

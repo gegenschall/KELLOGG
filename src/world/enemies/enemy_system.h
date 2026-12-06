@@ -54,13 +54,28 @@ class EnemySystem {
     return active_.size();
   }
 
+  [[nodiscard]] const std::vector<EnemyDebris>& Debris() const noexcept {
+    return debris_;
+  }
+
+  [[nodiscard]] std::size_t DebrisCount() const noexcept {
+    return debris_.size();
+  }
+
   [[nodiscard]] const SpawnWindow& Spawns() const noexcept {
     return spawns_;
   }
 
  private:
+  static constexpr std::uint32_t kInitialDebrisRngSeed = 0x12345678U;
+
+  void SpawnDefeatDebris(const EnemyInstance& enemy);
+  void StepDebris(const CameraState& camera) noexcept;
+
   SpawnWindow spawns_;
   std::vector<EnemyInstance> active_;
+  std::vector<EnemyDebris> debris_;
+  std::uint32_t debris_rng_state_ = kInitialDebrisRngSeed;
 };
 
 }  // namespace kellogg::world

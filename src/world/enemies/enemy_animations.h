@@ -201,6 +201,57 @@ inline constexpr AnimClip kLobberThrowClip{
   .mode = AnimMode::kHold,
 };
 
+// Defeat tumble & helmet debris clips (Code3:0x697b, 0x9cb1, 0x9d30..0x9d7d).
+// Verified live in START.EXE: period = 16 ticks, unmirrored.
+inline constexpr std::array<std::uint16_t, 2> kDeathTumbleJFrames = {
+  0x0088U,
+  0x0089U,
+};
+inline constexpr AnimClip kDeathTumbleJClip{
+  .period_ticks = 16U,
+  .frames = kDeathTumbleJFrames,
+  .mode = AnimMode::kHold,
+};
+
+inline constexpr std::array<std::uint16_t, 2> kDeathTumbleKFrames = {
+  0x008AU,
+  0x008BU,
+};
+inline constexpr AnimClip kDeathTumbleKClip{
+  .period_ticks = 16U,
+  .frames = kDeathTumbleKFrames,
+  .mode = AnimMode::kHold,
+};
+
+inline constexpr std::array<std::uint16_t, 1> kDeathFlyingFrames = {
+  0x00CEU,
+};
+inline constexpr AnimClip kDeathFlyingClip{
+  .period_ticks = 16U,
+  .frames = kDeathFlyingFrames,
+  .mode = AnimMode::kHold,
+};
+
+inline constexpr std::array<std::uint16_t, 1> kDeathSnorkelFrames = {
+  0x007FU,
+};
+inline constexpr AnimClip kDeathSnorkelClip{
+  .period_ticks = 16U,
+  .frames = kDeathSnorkelFrames,
+  .mode = AnimMode::kHold,
+};
+
+inline constexpr std::array<std::uint16_t, 3> kHelmetDebrisFrames = {
+  0x008CU,
+  0x008DU,
+  0x008EU,
+};
+inline constexpr AnimClip kHelmetDebrisClip{
+  .period_ticks = 16U,
+  .frames = kHelmetDebrisFrames,
+  .mode = AnimMode::kLoop,
+};
+
 }  // namespace kellogg::world::enemies
 
 #endif
