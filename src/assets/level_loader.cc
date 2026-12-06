@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
@@ -33,6 +34,20 @@ constexpr std::array<CharacterId, kCharacterCount> kAllCharacters = {
   CharacterId::kCoco,
 };
 
+std::pair<TileMap, AreaData> LoadMapAndArea(
+  const FloppyArchive& archive,
+  std::string_view stem
+) {
+  const std::string map_name = std::string(stem) + ".MAP";
+  const std::string area_name = std::string(stem) + ".ARE";
+  TileMap map = DecodeAsset(archive, map_name, DecodeMap);
+  AreaData area =
+    DecodeAsset(archive, area_name, [&](std::span<const std::uint8_t> data) {
+      return DecodeArea(data, map.width, map.height);
+    });
+  return {std::move(map), std::move(area)};
+}
+
 }  // namespace
 
 LevelAssets LoadLevel(
@@ -49,17 +64,13 @@ LevelAssets LoadLevel(
     );
   }
 
-  const std::string map_name = std::string(stem) + ".MAP";
-  const std::string area_name = std::string(stem) + ".ARE";
+  auto [map, area] = LoadMapAndArea(archive, stem);
 
   LevelAssets out;
   out.world = *world;
   out.character = character;
-  out.map = DecodeAsset(archive, map_name, DecodeMap);
-  out.area =
-    DecodeAsset(archive, area_name, [&](std::span<const std::uint8_t> data) {
-      return DecodeArea(data, out.map.width, out.map.height);
-    });
+  out.map = std::move(map);
+  out.area = std::move(area);
   out.tiles = LoadTileBankForLevel(
     archive,
     out.world,
@@ -67,8 +78,27 @@ LevelAssets LoadLevel(
     LevelUsesBossSnake(stem)
   );
   out.character_sprites = LoadCharacterSprites(archive, out.character);
+  out.cereal_sprites = LoadCharacterCerealSprites(archive, out.character);
   out.palette = LoadWorldGameplayPalette(archive, out.world, out.character);
   return out;
+}
+
+void ReloadLevelCharacter(
+  LevelAssets& level,
+  const FloppyArchive& archive,
+  CharacterId next_character
+) {
+  level.character = next_character;
+  LoadTileBankCharacterCollectibles(
+    level.tiles,
+    archive,
+    level.world,
+    next_character
+  );
+  level.character_sprites = LoadCharacterSprites(archive, next_character);
+  level.cereal_sprites = LoadCharacterCerealSprites(archive, next_character);
+  level.palette =
+    LoadWorldGameplayPalette(archive, level.world, next_character);
 }
 
 void ValidateLevelAssets(
@@ -82,17 +112,17 @@ void ValidateLevelAssets(
       );
     }
 
-    const std::string map_name = std::string(stem) + ".MAP";
-    const std::string area_name = std::string(stem) + ".ARE";
-    const TileMap map = DecodeAsset(archive, map_name, DecodeMap);
-    (void)
-      DecodeAsset(archive, area_name, [&](std::span<const std::uint8_t> data) {
-        return DecodeArea(data, map.width, map.height);
-      });
+    (void)LoadMapAndArea(archive, stem);
   }
 
   for (const CharacterId character : kAllCharacters) {
     (void)LoadCharacterSprites(archive, character);
+    (void)LoadCharacterCerealSprites(archive, character);
+    (void)DecodeAsset(
+      archive,
+      CharacterSpec(character).palette_file,
+      DecodePccPalette6
+    );
   }
 
   (void)DecodeAsset(archive, "ANTS.PCC", DecodePccPalette6);
@@ -110,11 +140,6 @@ void ValidateLevelAssets(
 
     for (const CharacterId character : kAllCharacters) {
       LoadTileBankCharacterCollectibles(bank, archive, world, character);
-      (void)DecodeAsset(
-        archive,
-        CharacterSpec(character).palette_file,
-        DecodePccPalette6
-      );
     }
   }
 

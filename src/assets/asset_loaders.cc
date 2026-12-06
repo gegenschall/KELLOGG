@@ -204,11 +204,53 @@ OverworldAssets LoadOverworldAssets(const FloppyArchive& archive) {
   };
 }
 
+GameplaySpriteAssets LoadGameplaySpriteAssets(const FloppyArchive& archive) {
+  return {
+    .doors_sprites = DecodeAsset(archive, "DOORS.SRB", DecodeSrb),
+    .vitamin_sprites = DecodeAsset(archive, "VITAMIN.SRB", DecodeSrb),
+    .keys_sprites = DecodeAsset(archive, "KEYS.SRB", DecodeSrb),
+    .flower_sprites = DecodeAsset(archive, "BLUME.SRB", DecodeSrb),
+    .cloud_sprites = DecodeAsset(archive, "WOLKE.SRB", DecodeSrb),
+    .platform_sprites = DecodeAsset(archive, "PLATFW1.SRB", DecodeSrb),
+    .bubble_sprites = DecodeAsset(archive, "L.SRB", DecodeSrb),
+  };
+}
+
+SwitchBoothAssets LoadSwitchBoothAssets(const FloppyArchive& archive) {
+  return {
+    .switch_unlocked =
+      {
+        DecodeAsset(archive, "WECH_1.PCC", DecodePcc),
+        DecodeAsset(archive, "WECH_2.PCC", DecodePcc),
+        DecodeAsset(archive, "WECH_3.PCC", DecodePcc),
+        DecodeAsset(archive, "WECH_4.PCC", DecodePcc),
+      },
+    .switch_locked =
+      {
+        DecodeAsset(archive, "WECH_5.PCC", DecodePcc),
+        DecodeAsset(archive, "WECH_6.PCC", DecodePcc),
+        DecodeAsset(archive, "WECH_7.PCC", DecodePcc),
+        DecodeAsset(archive, "WECH_8.PCC", DecodePcc),
+      },
+  };
+}
+
 SpriteSheet LoadCharacterSprites(
   const FloppyArchive& archive,
   CharacterId character
 ) {
   return DecodeAsset(archive, CharacterSpec(character).srb_file, DecodeSrb);
+}
+
+SpriteSheet LoadCharacterCerealSprites(
+  const FloppyArchive& archive,
+  CharacterId character
+) {
+  return DecodeAsset(
+    archive,
+    CharacterSpec(character).cereal_srb_file,
+    DecodeSrb
+  );
 }
 
 TfmxBank LoadAudioBank(const FloppyArchive& archive, AudioBankId bank) {

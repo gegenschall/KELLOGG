@@ -9,7 +9,7 @@ namespace kellogg::presentation {
 // In-game split screen: 320x176 scrolling playfield above a 320x24 HUD band.
 inline constexpr int kScreenWidth = engine::kLogicalWidth;
 inline constexpr int kScreenHeight = engine::kLogicalHeight;
-inline constexpr int kPlayfieldHeight = 176;
+inline constexpr int kPlayfieldHeight = engine::kPlayfieldHeight;
 inline constexpr int kHudHeight = kScreenHeight - kPlayfieldHeight;
 
 inline constexpr engine::Rect kPlayfieldRect{

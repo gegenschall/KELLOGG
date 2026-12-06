@@ -1,0 +1,90 @@
+#include "world/camera.h"
+
+#include <algorithm>
+
+#include "assets/ico.h"
+#include "assets/level.h"
+#include "world/world_utils.h"
+
+namespace kellogg::world {
+namespace {
+
+constexpr int kHalfWidth = kPlayfieldWidth / 2;
+constexpr int kHalfHeight = kPlayfieldHeight / 2;
+constexpr int kLookDownMaxPanPx = 32;
+constexpr int kLookDownPanStepPx = 2;
+constexpr int kCameraDeadzoneLeft = 129;
+constexpr int kCameraDeadzoneRight = 191;
+constexpr int kCameraDeadzoneTop = 89;
+constexpr int kCameraDeadzoneBottom = 151;
+constexpr int kCameraMaxStepPx = 4;
+
+void ClampCameraToMap(
+  CameraState& camera,
+  const assets::TileMap& map
+) noexcept {
+  const int max_cam_x = std::max(
+    0,
+    static_cast<int>(map.width) * assets::kTilePx - kPlayfieldWidth
+  );
+  const int max_cam_y = std::max(
+    0,
+    static_cast<int>(map.height) * assets::kTilePx - kPlayfieldHeight
+  );
+  camera.x = std::clamp(camera.x, 0, max_cam_x);
+  camera.y = std::clamp(camera.y, 0, max_cam_y);
+}
+
+}  // namespace
+
+void SnapCameraToPoint(
+  CameraState& camera,
+  int target_x,
+  int target_y,
+  const assets::TileMap& map
+) noexcept {
+  camera.x = target_x - kHalfWidth;
+  camera.y = target_y - kHalfHeight;
+  camera.look_down_offset = 0;
+  ClampCameraToMap(camera, map);
+}
+
+void UpdateCamera(
+  CameraState& camera,
+  int target_x,
+  int target_y,
+  bool want_look_down,
+  bool locked,
+  const assets::TileMap& map
+) noexcept {
+  if (locked) {
+    return;
+  }
+
+  const int target_look_down = want_look_down ? kLookDownMaxPanPx : 0;
+  camera.look_down_offset =
+    Approach(camera.look_down_offset, target_look_down, kLookDownPanStepPx);
+
+  const int screen_x = target_x - camera.x;
+  const int screen_y = target_y - (camera.y - camera.look_down_offset);
+
+  int dx = 0;
+  if (screen_x < kCameraDeadzoneLeft) {
+    dx = screen_x - kCameraDeadzoneLeft;
+  } else if (screen_x > kCameraDeadzoneRight) {
+    dx = screen_x - kCameraDeadzoneRight;
+  }
+
+  int dy = 0;
+  if (screen_y < kCameraDeadzoneTop) {
+    dy = screen_y - kCameraDeadzoneTop;
+  } else if (screen_y > kCameraDeadzoneBottom) {
+    dy = screen_y - kCameraDeadzoneBottom;
+  }
+
+  camera.x += std::clamp(dx, -kCameraMaxStepPx, kCameraMaxStepPx);
+  camera.y += std::clamp(dy, -kCameraMaxStepPx, kCameraMaxStepPx);
+  ClampCameraToMap(camera, map);
+}
+
+}  // namespace kellogg::world

@@ -21,6 +21,7 @@ struct LevelAssets {
   AreaData area;
   TileBank tiles;
   SpriteSheet character_sprites;
+  SpriteSheet cereal_sprites;
   Palette palette{};
 };
 
@@ -32,6 +33,15 @@ struct LevelAssets {
   std::string_view stem,
   CharacterId character,
   std::optional<WorldId> world_override = std::nullopt
+);
+
+// Reloads the character-dependent subset of `level` (collectible tiles
+// 400..426, character sprites, cereal sprites, and gameplay palette) when
+// switching characters mid-level.
+void ReloadLevelCharacter(
+  LevelAssets& level,
+  const FloppyArchive& archive,
+  CharacterId next_character
 );
 
 // Validates that every listed level stem (MAP + ARE) plus all shared world

@@ -27,11 +27,46 @@ struct TileMap {
   std::uint16_t height = 0;
   std::vector<std::uint16_t> tiles;
 
+  [[nodiscard]] bool InBounds(int x, int y) const noexcept {
+    return x >= 0 && y >= 0 && x < static_cast<int>(width) &&
+           y < static_cast<int>(height);
+  }
+
   [[nodiscard]] std::uint16_t At(
     std::uint16_t x,
     std::uint16_t y
   ) const noexcept {
     return tiles[static_cast<std::size_t>(y) * width + x];
+  }
+
+  [[nodiscard]] std::uint16_t TryAt(int x, int y) const noexcept {
+    if (!InBounds(x, y)) {
+      return 0U;
+    }
+
+    return At(static_cast<std::uint16_t>(x), static_cast<std::uint16_t>(y));
+  }
+
+  void SetWord(int x, int y, std::uint16_t word) noexcept {
+    if (!InBounds(x, y)) {
+      return;
+    }
+
+    tiles[static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)] =
+      word;
+  }
+
+  // Updates the lower 9-bit tile slot while preserving map flag bits (0xFE00).
+  void SetTileIndex(int x, int y, std::uint16_t slot) noexcept {
+    if (!InBounds(x, y)) {
+      return;
+    }
+
+    const std::size_t idx =
+      static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x);
+    tiles[idx] = static_cast<std::uint16_t>(
+      (tiles[idx] & kTileFlagMask) | (slot & kTileIndexMask)
+    );
   }
 };
 

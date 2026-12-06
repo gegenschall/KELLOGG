@@ -1,7 +1,10 @@
 #include "game/game_session.h"
 
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -14,6 +17,7 @@
 #include "engine/framebuffer.h"
 #include "game/audio_controller.h"
 #include "game/game_strings.h"
+#include "game/gameplay_screen.h"
 #include "game/hiscore_table.h"
 #include "game/input_state.h"
 #include "game/intro_screen.h"
@@ -31,12 +35,13 @@ namespace {
 constexpr int kMenuFadeFrames = 20;
 constexpr int kOverworldFadeFrames = 35;
 constexpr int kNoticeFadeFrames = 35;
-constexpr std::string_view kTutorialLevelStem = "W1L0";
+constexpr std::uint32_t kPointsPerFlakeBonus = 10U;
 
 enum class Mode {
   kIntro,
   kMenu,
   kOverworld,
+  kGameplay,
 };
 
 void ValidateAllGameLevelAssets(const assets::FloppyArchive& archive) {
@@ -48,7 +53,6 @@ void ValidateAllGameLevelAssets(const assets::FloppyArchive& archive) {
   }
 
   assets::ValidateLevelAssets(archive, stems);
-  (void)assets::LoadHudAssets(archive);
 }
 
 }  // namespace
@@ -60,6 +64,9 @@ struct GameSession::State {
   assets::IntroAssets intro_assets;
   assets::MenuAssets menu_assets;
   assets::OverworldAssets overworld_assets;
+  assets::HudAssets hud_assets;
+  assets::GameplaySpriteAssets gameplay_sprites;
+  assets::SwitchBoothAssets switch_booth_assets;
   presentation::SmallFontRenderer small_font;
   presentation::LargeFontRenderer large_font;
 
@@ -72,6 +79,7 @@ struct GameSession::State {
   IntroSequence intro;
   MenuScreens menus;
   OverworldScreen overworld;
+  GameplayScreen gameplay;
 
   Mode mode = Mode::kMenu;
   bool should_quit = false;
@@ -86,6 +94,9 @@ struct GameSession::State {
         intro_assets(assets::LoadIntroAssets(archive)),
         menu_assets(assets::LoadMenuAssets(archive)),
         overworld_assets(assets::LoadOverworldAssets(archive)),
+        hud_assets(assets::LoadHudAssets(archive)),
+        gameplay_sprites(assets::LoadGameplaySpriteAssets(archive)),
+        switch_booth_assets(assets::LoadSwitchBoothAssets(archive)),
         small_font(assets::LoadSmallFontAssets(archive)),
         large_font(assets::LoadLargeFontAssets(archive)),
         audio(archive, synthesizer),
@@ -114,7 +125,17 @@ struct GameSession::State {
           audio,
           run_state
         ),
-        overworld(overworld_assets, audio, run_state) {
+        overworld(overworld_assets, audio, run_state),
+        gameplay(
+          archive,
+          hud_assets,
+          gameplay_sprites,
+          switch_booth_assets,
+          small_font,
+          strings,
+          audio,
+          run_state
+        ) {
     ValidateAllGameLevelAssets(archive);
 
     if (config.boot.disable_sound) {
@@ -162,6 +183,8 @@ struct GameSession::State {
         return menus.ActivePalette();
       case Mode::kOverworld:
         return overworld.ActivePalette();
+      case Mode::kGameplay:
+        return gameplay.ActivePalette();
     }
 
     return menus.ActivePalette();
@@ -203,6 +226,15 @@ struct GameSession::State {
               return overworld.Enter(false);
             }
           );
+        } else if (action == MenuAction::kStartTutorial) {
+          Go(
+            Mode::kGameplay,
+            TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
+            [this]() {
+              run_state.ResetForNewGame();
+              return gameplay.Enter(kTutorialLevelNumber);
+            }
+          );
         } else if (action == MenuAction::kQuit) {
           navigator.TransitionTo(
             ActiveScreenPalette(),
@@ -221,6 +253,75 @@ struct GameSession::State {
         const OverworldAction action = overworld.Tick(input);
         if (action == OverworldAction::kReturnToMenu) {
           GoToMainMenu(kOverworldFadeFrames);
+        } else if (action == OverworldAction::kStartLevel) {
+          Go(
+            Mode::kGameplay,
+            TransitionSpec::Fade(kOverworldFadeFrames, kMenuFadeFrames),
+            [this]() {
+              run_state.UnlockForLevel(run_state.level);
+              return gameplay.Enter(run_state.level);
+            }
+          );
+        }
+
+        break;
+      }
+
+      case Mode::kGameplay: {
+        const GameplayStepResult res = gameplay.Tick(input);
+        if (res.action == GameplayAction::kCompletedLevel) {
+          run_state.score +=
+            static_cast<std::uint32_t>(run_state.flakes) * kPointsPerFlakeBonus;
+          if (
+            res.total_vitamins > 0 &&
+            std::popcount(res.collected_vitamins_mask) >= res.total_vitamins
+          ) {
+            ++run_state.lives;
+          }
+
+          const int cleared_level = gameplay.LevelNumber();
+          if (cleared_level == kTutorialLevelNumber) {
+            GoToMainMenu(kMenuFadeFrames);
+          } else {
+            Go(
+              Mode::kOverworld,
+              TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
+              [this]() {
+                if (run_state.level < static_cast<int>(kOverworldLevelCount)) {
+                  ++run_state.level;
+                }
+
+                run_state.UnlockForLevel(run_state.level);
+                return overworld.Enter(true);
+              }
+            );
+          }
+        } else if (res.action == GameplayAction::kSecretWarp) {
+          const int target_level = std::clamp(
+            res.secret_warp_level,
+            1,
+            static_cast<int>(kOverworldLevelCount)
+          );
+          Go(
+            Mode::kGameplay,
+            TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
+            [this, target_level]() {
+              run_state.level = target_level;
+              run_state.UnlockForLevel(run_state.level);
+              return gameplay.Enter(run_state.level);
+            }
+          );
+        } else if (
+          res.action == GameplayAction::kGameOver ||
+          res.action == GameplayAction::kExitToMenu
+        ) {
+          GoToMainMenu(kMenuFadeFrames);
+        } else if (res.action == GameplayAction::kExitToOverworld) {
+          Go(
+            Mode::kOverworld,
+            TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
+            [this]() { return overworld.Enter(false); }
+          );
         }
 
         break;
@@ -239,6 +340,9 @@ struct GameSession::State {
       case Mode::kOverworld:
         overworld.Render(framebuffer);
         break;
+      case Mode::kGameplay:
+        gameplay.Render(framebuffer);
+        break;
     }
   }
 
@@ -250,6 +354,8 @@ struct GameSession::State {
         return menus.CurrentScreen();
       case Mode::kOverworld:
         return GameScreen::kOverworld;
+      case Mode::kGameplay:
+        return GameScreen::kGameplay;
     }
 
     return GameScreen::kMainMenu;
@@ -314,6 +420,14 @@ int GameSession::StartingLives() const noexcept {
 
 const HiscoreTable& GameSession::HighScores() const noexcept {
   return state_->hiscores;
+}
+
+int GameSession::PlayerX() const noexcept {
+  return state_->gameplay.PlayerX();
+}
+
+int GameSession::PlayerY() const noexcept {
+  return state_->gameplay.PlayerY();
 }
 
 }  // namespace kellogg::game

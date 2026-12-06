@@ -88,10 +88,34 @@ target_link_libraries(kellogg_presentation
         kellogg_project_options
 )
 
+add_library(kellogg_world STATIC
+    src/world/camera.cc
+    src/world/doors.cc
+    src/world/interactables.cc
+    src/world/kinematic_body.cc
+    src/world/level_world.cc
+    src/world/moving_platforms.cc
+    src/world/player/player_abilities.cc
+    src/world/player/player_animation.cc
+    src/world/player/player_movement.cc
+    src/world/player/player_state.cc
+    src/world/projectiles.cc
+    src/world/tile_collision.cc
+    src/world/tile_effects.cc
+)
+target_include_directories(kellogg_world PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(kellogg_world
+    PUBLIC
+        kellogg_assets
+        kellogg_engine
+        kellogg_project_options
+)
+
 add_library(kellogg_game STATIC
     src/game/audio_controller.cc
     src/game/game_session.cc
     src/game/game_strings.cc
+    src/game/gameplay_screen.cc
     src/game/hiscore_table.cc
     src/game/intro_screen.cc
     src/game/menu_screens.cc
@@ -107,6 +131,7 @@ target_link_libraries(kellogg_game
         kellogg_audio
         kellogg_engine
         kellogg_presentation
+        kellogg_world
         kellogg_project_options
 )
 
@@ -267,8 +292,23 @@ if(BUILD_TESTING)
         PROPERTIES LABELS "headless"
     )
 
+    add_executable(kellogg_world_tests
+        tests/world/world_test.cc
+    )
+    target_link_libraries(kellogg_world_tests
+        PRIVATE
+            kellogg_world
+            kellogg_project_options
+            Catch2::Catch2WithMain
+    )
+    catch_discover_tests(kellogg_world_tests
+        ADD_TAGS_AS_LABELS
+        PROPERTIES LABELS "headless"
+    )
+
     add_executable(kellogg_game_tests
         tests/game/game_session_test.cc
+        tests/game/gameplay_test.cc
     )
     target_include_directories(kellogg_game_tests
         PRIVATE

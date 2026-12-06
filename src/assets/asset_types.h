@@ -16,8 +16,18 @@ namespace kellogg::assets {
 inline constexpr std::size_t kCharacterCount = 4;
 inline constexpr std::size_t kWorldCount = 3;
 inline constexpr std::size_t kAudioBankCount = 3;
+inline constexpr int kCampaignLevelCount = 21;
 inline constexpr int kTitleScreenWidth = 320;
 inline constexpr int kTitleScreenHeight = 480;
+
+inline constexpr std::uint8_t kKey1Bit = 0x01U;
+inline constexpr std::uint8_t kKey2Bit = 0x02U;
+inline constexpr std::uint8_t kKey3Bit = 0x04U;
+inline constexpr std::uint8_t kAllKeysMask = kKey1Bit | kKey2Bit | kKey3Bit;
+
+[[nodiscard]] constexpr std::uint8_t KeyBitForSlot(unsigned slot) noexcept {
+  return static_cast<std::uint8_t>(1U << slot);
+}
 
 enum class CharacterId : std::uint8_t {
   kTony = 0,
@@ -44,6 +54,7 @@ struct CharacterAssetSpec {
   std::string_view palette_file;
   std::string_view srb_file;
   std::string_view cereal_prefix;
+  std::string_view cereal_srb_file;
 };
 
 struct WorldAssetSpec {
@@ -99,6 +110,21 @@ struct OverworldAssets {
   std::array<PccImage, kCharacterCount> character_icons;
   PccImage world2_overlay;
   PccImage world3_overlay;
+};
+
+struct GameplaySpriteAssets {
+  SpriteSheet doors_sprites;
+  SpriteSheet vitamin_sprites;
+  SpriteSheet keys_sprites;
+  SpriteSheet flower_sprites;
+  SpriteSheet cloud_sprites;
+  SpriteSheet platform_sprites;
+  SpriteSheet bubble_sprites;
+};
+
+struct SwitchBoothAssets {
+  std::array<PccImage, kCharacterCount> switch_unlocked;
+  std::array<PccImage, kCharacterCount> switch_locked;
 };
 
 [[nodiscard]] const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept;

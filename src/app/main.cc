@@ -14,7 +14,6 @@
 #include "assets/floppy_archive.h"
 #include "audio/tfmx_synthesizer.h"
 #include "game/game_session.h"
-#include "game/input_state.h"
 #include "platform/application.h"
 #include "platform/audio_output.h"
 #include "platform/system.h"
@@ -46,33 +45,6 @@ void PrintUsage(std::ostream& out) {
       << "  -T, -t            Skip the hi-res title screen illustration.\n"
       << "  -S                Start with music and SFX muted.\n"
       << "  -h, --help        Show this help message and exit.\n";
-}
-
-kellogg::game::InputState ToGameInput(
-  const kellogg::platform::InputSnapshot& src
-) noexcept {
-  kellogg::game::InputState dst{
-    .left = src.left,
-    .right = src.right,
-    .up = src.up,
-    .down = src.down,
-    .confirm = src.confirm,
-    .back = src.back,
-    .special = src.special,
-    .left_pressed = src.left_pressed,
-    .right_pressed = src.right_pressed,
-    .up_pressed = src.up_pressed,
-    .down_pressed = src.down_pressed,
-    .confirm_pressed = src.confirm_pressed,
-    .back_pressed = src.back_pressed,
-    .special_pressed = src.special_pressed,
-    .any_key_pressed = src.any_key_pressed,
-  };
-  for (std::uint8_t i = 0; i < src.typed_count; ++i) {
-    dst.PushTypedChar(src.typed_chars[i]);
-  }
-
-  return dst;
 }
 
 std::vector<std::filesystem::path> DefaultDataCandidates() {
@@ -222,7 +194,7 @@ int main(int argc, char* argv[]) {
     kellogg::platform::HostCallbacks callbacks{
       .tick = [&session](
                 const kellogg::platform::InputSnapshot& input
-              ) { session.Tick(ToGameInput(input)); },
+              ) { session.Tick(input); },
       .render_frame = [&session]() -> kellogg::platform::FrameView {
         session.Render();
         return {

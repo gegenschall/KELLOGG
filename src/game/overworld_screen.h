@@ -13,6 +13,7 @@ namespace kellogg::game {
 
 enum class OverworldAction : std::uint8_t {
   kNone,
+  kStartLevel,
   kReturnToMenu,
 };
 

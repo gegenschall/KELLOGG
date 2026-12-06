@@ -22,6 +22,7 @@ namespace kellogg::game {
 enum class MenuAction : std::uint8_t {
   kNone,
   kStartGame,
+  kStartTutorial,
   kQuit,
 };
 

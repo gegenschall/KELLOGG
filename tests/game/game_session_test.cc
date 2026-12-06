@@ -12,6 +12,7 @@
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
+#include "engine/palette_fader.h"
 #include "game/hiscore_table.h"
 #include "game/input_state.h"
 #include "game/overworld_data.h"
@@ -160,6 +161,46 @@ TEST_CASE("ScreenNavigator drives FadeThroughBlack and skippable transitions") {
   REQUIRE(swaps == 1);
   REQUIRE_FALSE(nav.IsTransitioning());
   REQUIRE(nav.CurrentPalette()[1].r == pal_a[1].r);
+
+  // Masked transition preserves unmasked palette entries (e.g. HUD colors)
+  // across fade-out, swap, and fade-in.
+  engine::RgbaPalette masked_pal{};
+  masked_pal[1] = {200, 100, 50, 255};
+  masked_pal[2] = {10, 220, 30, 255};
+  engine::PaletteMask mask{};
+  mask.set(1U);  // Only index 1 fades; index 2 stays untouched.
+
+  swaps = 0;
+  nav.TransitionTo(
+    masked_pal,
+    TransitionSpec{
+      .fade_out_frames = 4,
+      .hold_black_frames = 0,
+      .fade_in_frames = 4,
+      .fade_mask = mask,
+      .allow_skip = false,
+    },
+    [&]() {
+      ++swaps;
+      return masked_pal;
+    }
+  );
+  for (int i = 0; i < 4; ++i) {
+    REQUIRE(nav.Step(false));
+    REQUIRE(nav.CurrentPalette()[2].g == 220U);
+  }
+
+  REQUIRE(swaps == 1);
+  REQUIRE(nav.CurrentPalette()[1].r == 0U);
+  REQUIRE(nav.CurrentPalette()[2].g == 220U);
+  for (int i = 0; i < 4; ++i) {
+    REQUIRE(nav.Step(false));
+    REQUIRE(nav.CurrentPalette()[2].g == 220U);
+  }
+
+  REQUIRE_FALSE(nav.IsTransitioning());
+  REQUIRE(nav.CurrentPalette()[1].r == 200U);
+  REQUIRE(nav.CurrentPalette()[2].g == 220U);
 }
 
 TEST_CASE("HiscoreTable round-trips HISCORE.DAT XOR encryption and checksum") {
@@ -261,15 +302,19 @@ TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
   run.character = assets::CharacterId::kCoco;
   run.starting_lives = kCheatStartingLives;
   run.lives = 1;
+  run.health = 4;
   run.score = 9999U;
   run.flakes = 42U;
+  run.unlocked_chars_mask = kAllUnlockedCharactersMask;
   run.cheats = true;
   run.ResetForNewGame();
   REQUIRE(run.level == 1);
   REQUIRE(run.character == assets::CharacterId::kTony);
   REQUIRE(run.lives == kCheatStartingLives);
+  REQUIRE(run.health == kPlayerMaxHealth);
   REQUIRE(run.score == 0U);
   REQUIRE(run.flakes == 0U);
+  REQUIRE(run.unlocked_chars_mask == kInitialUnlockedCharactersMask);
   REQUIRE(run.cheats);
 
   const GameSessionConfig default_cfg;
@@ -421,11 +466,15 @@ TEST_CASE(
     AdvanceTicks(session, 40);
     REQUIRE(session.Screen() == GameScreen::kManual);
 
-    // Advance from page 1 -> page 2 -> confirm exits back to Main Menu.
+    // Advance from page 1 -> page 2 -> confirm starts Tutorial (W1L0) gameplay,
+    // and Back returns to Main Menu.
     session.Tick(PressRight());
     REQUIRE(session.Screen() == GameScreen::kManual);
     session.Tick(PressConfirm());
-    REQUIRE(session.Screen() == GameScreen::kMainMenu);
+    REQUIRE(AdvanceUntil(session, GameScreen::kGameplay, 100));
+    session.Render();
+    session.Tick(PressBack());
+    REQUIRE(AdvanceUntil(session, GameScreen::kMainMenu, 100));
     REQUIRE(session.SelectedMenuItem() == 3);
   }
 
@@ -490,6 +539,14 @@ TEST_CASE(
     REQUIRE(session.CurrentOverworldLevel() == 6);
     REQUIRE(session.Run().character == assets::CharacterId::kTony);
     session.Render();
+
+    // Confirm on Overworld enters Gameplay with level music; Back returns.
+    session.Tick(PressConfirm());
+    REQUIRE(AdvanceUntil(session, GameScreen::kGameplay, 100));
+    session.Render();
+    session.Tick(PressBack());
+    REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
+
     session.Tick(PressBack());
     REQUIRE(AdvanceUntil(session, GameScreen::kMainMenu, 100));
     REQUIRE(session.SelectedMenuItem() == 3);

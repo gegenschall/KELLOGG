@@ -13,6 +13,7 @@ Keep library dependencies strictly layered without cross-layer leakage:
 - `src/assets/`: Archive unpacking, decoders, asset types, and loaders. No rendering, SDL3, or ImGui.
 - `src/audio/`: SDL-free TFMX synthesizer and audio catalog (`libtfmxaudiodecoder` hidden behind PIMPL).
 - `src/presentation/`: Software rendering onto `engine`. No archive/loader headers, SDL3, or ImGui.
+- `src/world/`: SDL- and presentation-free 70 Hz gameplay simulation (tile collision, kinematics, player FSM, moving platforms, actors). Depends only on `assets` + `engine`.
 - `src/game/`: SDL-free 70 Hz game state machine and screens. No platform, app, tools, SDL3, or ImGui.
 - `src/platform/`: Thin SDL3 shell (window, renderer, audio output, input). Depends only on `engine` + SDL3.
 - `src/app/`: Composition root wiring everything into the `kellogg` binary. Strictly zero ImGui, debug UI, or synthetic demos.
