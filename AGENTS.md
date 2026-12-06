@@ -5,6 +5,7 @@ Guidance for agents working on this repository — a clean C++23 / SDL3 reimplem
 ## Original Data & Specs
 - Always load game data directly from the original floppy files (`PCKELL.SET`, `SETUP.EXE`, `READ.ME`, `KELLOGG.INI`) kept **outside** this repository (e.g. `../original/`, `--data`, or `-DKELLOGG_ORIGINAL_DIR=...`). Never extract, convert, or commit original or derived assets into git.
 - Consult the reverse-engineering specs (`01`–`08`, in the GitHub Wiki or local `../docs/`) before implementing formats, palettes, rendering, audio, menus, or gameplay.
+- When discovering gameplay-affecting bugs or engine workarounds in the original `START.EXE`, make the user aware and offer to fix them cleanly while recording the original behavior briefly in `QUIRKS.md`.
 
 ## Architecture & Layer Boundaries
 Keep library dependencies strictly layered without cross-layer leakage:
