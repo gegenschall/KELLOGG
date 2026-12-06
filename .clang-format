@@ -15,9 +15,7 @@ BreakAfterOpenBracketLoop: true
 BreakBeforeCloseBracketLoop: true
 BreakAfterOpenBracketSwitch: true
 BreakBeforeCloseBracketSwitch: true
-PackArguments:
-  BinPack: OnePerLine
-PackParameters:
-  BinPack: OnePerLine
+BinPackArguments: false
+BinPackParameters: OnePerLine
 SeparateDefinitionBlocks: Always
 FixNamespaceComments: false

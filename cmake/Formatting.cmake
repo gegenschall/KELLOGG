@@ -1,4 +1,4 @@
-find_program(KELLOGG_CLANG_FORMAT_EXECUTABLE NAMES clang-format clang-format-23)
+find_program(KELLOGG_CLANG_FORMAT_EXECUTABLE NAMES clang-format clang-format-23 clang-format-22)
 
 if(NOT KELLOGG_CLANG_FORMAT_EXECUTABLE)
     return()
@@ -14,7 +14,7 @@ if(_kellogg_cf_version_out MATCHES "version ([0-9]+)\\.")
     if(CMAKE_MATCH_1 LESS _kellogg_min_clang_format_major)
         message(WARNING
             "clang-format ${CMAKE_MATCH_1} detected (${KELLOGG_CLANG_FORMAT_EXECUTABLE}); "
-            ".clang-format requires clang-format >= ${_kellogg_min_clang_format_major} (LLVM 23 in CI)."
+            ".clang-format requires clang-format >= ${_kellogg_min_clang_format_major} (LLVM 22 in CI)."
         )
     endif()
 endif()

@@ -1,0 +1,69 @@
+name: macOS Build & Test
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS Build & Test
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: brew install ninja
+
+      - name: Build and test (headless)
+        run: |
+          cmake --preset headless
+          cmake --build --preset headless
+          ctest --preset headless --output-on-failure
+
+      - name: Build and test (debug)
+        run: |
+          cmake --preset debug
+          cmake --build --preset debug
+          ctest --preset debug --output-on-failure
+
+      - name: Build and test (release)
+        run: |
+          cmake --preset release
+          cmake --build --preset release
+          ctest --preset release --output-on-failure
+
+      - name: Verify release isolation
+        run: |
+          test ! -e build/release/kellogg_inspector
+          if grep -qi imgui < <(nm build/debug/kellogg); then
+            echo "Unexpected ImGui symbol in build/debug/kellogg" >&2
+            exit 1
+          fi
+          if grep -qi imgui < <(nm build/release/kellogg); then
+            echo "Unexpected ImGui symbol in build/release/kellogg" >&2
+            exit 1
+          fi
+
+      - name: Package macOS DMG
+        run: |
+          cpack --preset release
+          ls -lh dist/Kellogg-macOS-arm64.dmg
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kellogg-macOS-arm64
+          path: dist/Kellogg-macOS-arm64.dmg
+          if-no-files-found: error
