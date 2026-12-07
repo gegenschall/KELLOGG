@@ -6,8 +6,8 @@
 #include "world/enemies/enemy_locomotion.h"
 #include "world/enemies/enemy_types.h"
 #include "world/kinematic_body.h"
-#include "world/projectiles.h"
 #include "world/render_queue.h"
+#include "world/water_bubbles.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world::enemies {
@@ -48,7 +48,7 @@ BehaviorStepOutcome StepSnorkelingAnt(
   EnemyInstance& enemy,
   SnorkelingBehavior& state,
   WorldStepContext& ctx,
-  ProjectilePool& projectiles
+  WaterBubblePool& bubbles
 ) noexcept {
   if (state.trapped_in_bubble) {
     ++state.bubble_age;
@@ -91,7 +91,7 @@ BehaviorStepOutcome StepSnorkelingAnt(
     .right = ex + kSnorkelBubbleCaptureHalfW,
     .bottom = ey,
   };
-  if (projectiles.ConsumeBubbleOverlapping(capture_box)) {
+  if (bubbles.ConsumeOverlapping(capture_box)) {
     state.trapped_in_bubble = true;
     state.bubble_age = 0;
     enemy.body.vx_fp = 0;
@@ -117,7 +117,7 @@ void EmitSnorkelingSprites(
   );
 
   if (state.trapped_in_bubble) {
-    const std::uint16_t bubble_sid = kBubbleOverlayClip.SpriteIdAtTick(
+    const std::uint16_t bubble_sid = kWaterBubbleClip.SpriteIdAtTick(
       static_cast<std::uint32_t>(state.bubble_age),
       /*facing=*/1,
       /*mirrorable=*/false

@@ -10,13 +10,14 @@
 #include "world/doors.h"
 #include "world/enemies/enemy_system.h"
 #include "world/entity_ids.h"
+#include "world/hostile_projectiles.h"
 #include "world/interactables.h"
 #include "world/moving_platforms.h"
 #include "world/player/player_state.h"
-#include "world/projectiles.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
 #include "world/tile_effects.h"
+#include "world/water_bubbles.h"
 #include "world/world_context.h"
 #include "world/world_input.h"
 
@@ -92,12 +93,17 @@ class LevelWorld {
     return interactables_;
   }
 
-  [[nodiscard]] const ProjectilePool& Projectiles() const noexcept {
-    return projectiles_;
-  }
-
   [[nodiscard]] const EnemySystem& Enemies() const noexcept {
     return enemies_;
+  }
+
+  [[nodiscard]] const WaterBubblePool& Bubbles() const noexcept {
+    return bubbles_;
+  }
+
+  [[nodiscard]] const HostileProjectilePool&
+  HostileProjectiles() const noexcept {
+    return hostile_projectiles_;
   }
 
   [[nodiscard]] std::uint32_t TickCount() const noexcept {
@@ -130,7 +136,8 @@ class LevelWorld {
   DoorSystem doors_;
   LevelInteractables interactables_;
   EnemySystem enemies_;
-  ProjectilePool projectiles_;
+  WaterBubblePool bubbles_;
+  HostileProjectilePool hostile_projectiles_;
 
   std::uint32_t tick_ = 0;
   int initial_timer_seconds_ = kInitialTimerSeconds;

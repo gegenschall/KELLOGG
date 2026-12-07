@@ -112,17 +112,6 @@ struct EnemyInstance {
   EnemyBehavior behavior{};
 };
 
-// Non-colliding visual debris spawned when an enemy is defeated: either the
-// tumbling enemy body (Code3:0x9d7e / 0x767d, RenderLayer::kActors) or its
-// flying spinning helmet/cap (Code3:0x9cb1 / 0x9dc9, RenderLayer::kPlayer).
-struct EnemyDebris {
-  KinematicBody body{};
-  std::int32_t gravity_fp = 0;
-  std::int32_t max_vy_fp = 0;
-  AnimPlayer anim{};
-  bool is_helmet = false;
-};
-
 }  // namespace kellogg::world
 
 #endif

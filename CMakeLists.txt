@@ -93,10 +93,13 @@ add_library(kellogg_world STATIC
     src/world/combat.cc
     src/world/doors.cc
     src/world/enemies/enemy_aerial.cc
+    src/world/enemies/enemy_debris.cc
+    src/world/enemies/enemy_factory.cc
     src/world/enemies/enemy_locomotion.cc
     src/world/enemies/enemy_shooters.cc
     src/world/enemies/enemy_system.cc
     src/world/enemies/enemy_walkers.cc
+    src/world/hostile_projectiles.cc
     src/world/interactables.cc
     src/world/kinematic_body.cc
     src/world/level_world.cc
@@ -106,11 +109,11 @@ add_library(kellogg_world STATIC
     src/world/player/player_movement.cc
     src/world/player/player_physics.cc
     src/world/player/player_state.cc
-    src/world/projectiles.cc
     src/world/spawn_window.cc
     src/world/tile_collision.cc
     src/world/tile_collision_tables.cc
     src/world/tile_effects.cc
+    src/world/water_bubbles.cc
 )
 target_include_directories(kellogg_world PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(kellogg_world

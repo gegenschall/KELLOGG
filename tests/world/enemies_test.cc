@@ -13,13 +13,14 @@
 #include "world/enemies/enemy_system.h"
 #include "world/enemies/enemy_types.h"
 #include "world/entity_ids.h"
+#include "world/hostile_projectiles.h"
 #include "world/kinematic_body.h"
 #include "world/level_world.h"
 #include "world/player/player_state.h"
-#include "world/projectiles.h"
 #include "world/render_queue.h"
 #include "world/spawn_window.h"
 #include "world/tile_collision.h"
+#include "world/water_bubbles.h"
 #include "world/world_context.h"
 #include "world/world_step_context.h"
 
@@ -165,7 +166,7 @@ TEST_CASE("SpawnWindow enforces camera hysteresis, respawn, and defeat state") {
 }
 
 TEST_CASE(
-  "ProjectilePool handles hostile horizontal, bouncing arc, and bubbles"
+  "HostileProjectilePool and WaterBubblePool handle shots, arcs, and bubbles"
 ) {
   const TileCollision collision(assets::WorldId::kWorld1);
   assets::TileMap map = MakeBlankMap(40, 20);
@@ -178,11 +179,12 @@ TEST_CASE(
   player.mode = GroundedMode{};
   LevelInventory inv{};
   WorldFeedback fb{};
-  ProjectilePool pool;
+  HostileProjectilePool hostile;
+  WaterBubblePool bubbles;
 
   // Horizontal shot moves at +2 px/f and despawns on wall contact.
-  pool.SpawnEnemyHorizontalShot(240, 150, 1);
-  REQUIRE(pool.HostileProjectileCount() == 1);
+  hostile.SpawnHorizontalShot(240, 150, 1);
+  REQUIRE(hostile.Count() == 1);
 
   WorldStepContext ctx{
     .env =
@@ -197,20 +199,20 @@ TEST_CASE(
     .feedback = fb,
   };
   for (int i = 0; i < 30; ++i) {
-    pool.Step(ctx);
+    hostile.Step(ctx);
   }
 
-  REQUIRE(pool.HostileProjectileCount() == 0);
+  REQUIRE(hostile.Count() == 0);
 
   // Horizontal shot is stompable by a falling player.
-  pool.SpawnEnemyHorizontalShot(120, 140, -1);
+  hostile.SpawnHorizontalShot(120, 140, -1);
   player.body.x_fp = FixedFromPx(118);
   player.body.y_fp = FixedFromPx(138);
   player.body.vy_fp = kFpOne;
   player.mode = AirborneMode{};
   fb = {};
-  pool.Step(ctx);
-  REQUIRE(pool.HostileProjectileCount() == 0);
+  hostile.Step(ctx);
+  REQUIRE(hostile.Count() == 0);
   REQUIRE(player.body.vy_fp == kPlayerJumpVy);
   REQUIRE(fb.Has(WorldEvent::kEnemyDefeated));
 
@@ -218,20 +220,20 @@ TEST_CASE(
   player.body.x_fp = FixedFromPx(20);
   player.body.y_fp = FixedFromPx(160);
   player.mode = GroundedMode{};
-  pool.SpawnEnemyArcProjectile(64, 152, 1);
-  REQUIRE(pool.HostileProjectileCount() == 1);
+  hostile.SpawnArcProjectile(64, 152, 1);
+  REQUIRE(hostile.Count() == 1);
 
   int ticks = 0;
-  while (pool.HostileProjectileCount() > 0 && ticks < 200) {
-    pool.Step(ctx);
+  while (hostile.Count() > 0 && ticks < 200) {
+    hostile.Step(ctx);
     ++ticks;
   }
 
-  REQUIRE(pool.HostileProjectileCount() == 0);
+  REQUIRE(hostile.Count() == 0);
   REQUIRE(ticks > 15);
   REQUIRE(ticks < 200);
 
-  // ConsumeBubbleOverlapping consumes only overlapping bubbles.
+  // ConsumeOverlapping consumes only overlapping bubbles.
   ResetPlayerAt(
     player,
     assets::CharacterId::kSmacks,
@@ -239,12 +241,12 @@ TEST_CASE(
     140,
     kPlayerMaxHealth
   );
-  pool.SpawnBubble(player, fb);
-  REQUIRE(pool.ActiveBubbleCount() == 1);
-  REQUIRE_FALSE(pool.ConsumeBubbleOverlapping({300, 300, 320, 320}));
-  REQUIRE(pool.ActiveBubbleCount() == 1);
-  REQUIRE(pool.ConsumeBubbleOverlapping({90, 110, 110, 130}));
-  REQUIRE(pool.ActiveBubbleCount() == 0);
+  bubbles.Spawn(player, fb);
+  REQUIRE(bubbles.Count() == 1);
+  REQUIRE_FALSE(bubbles.ConsumeOverlapping({300, 300, 320, 320}));
+  REQUIRE(bubbles.Count() == 1);
+  REQUIRE(bubbles.ConsumeOverlapping({90, 110, 110, 130}));
+  REQUIRE(bubbles.Count() == 0);
 }
 
 TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
@@ -259,7 +261,8 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
   player.mode = GroundedMode{};
   LevelInventory inv{};
   WorldFeedback fb{};
-  ProjectilePool pool;
+  HostileProjectilePool hostile;
+  WaterBubblePool bubbles;
 
   // 1. Walking Ant turns at ledge instead of falling off.
   {
@@ -281,7 +284,7 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
       .feedback = fb,
     };
     for (int i = 0; i < 40; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
     }
 
     REQUIRE(enemies.ActiveCount() == 1);
@@ -311,7 +314,7 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
     };
     bool leaped = false;
     for (int i = 0; i < 30; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
       if (enemies.ActiveEnemies()[0].body.vy_fp < 0) {
         leaped = true;
         break;
@@ -347,7 +350,7 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
     player.body.vy_fp = kFpOne;
     player.mode = AirborneMode{};
     fb = {};
-    enemies.Step(ctx, pool);
+    enemies.Step(ctx, hostile, bubbles);
 
     REQUIRE(enemies.ActiveCount() == 1);
     const auto* armored =
@@ -364,7 +367,7 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
     player.body.vy_fp = 0;
     player.mode = GroundedMode{};
     fb = {};
-    enemies.Step(ctx, pool);
+    enemies.Step(ctx, hostile, bubbles);
     REQUIRE(player.health == hp_before);
     REQUIRE_FALSE(fb.Has(WorldEvent::kPlayerHurt));
 
@@ -375,7 +378,7 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
     player.body.vy_fp = kFpOne;
     player.mode = AirborneMode{};
     fb = {};
-    enemies.Step(ctx, pool);
+    enemies.Step(ctx, hostile, bubbles);
 
     REQUIRE(enemies.ActiveCount() == 0);
     REQUIRE(enemies.DebrisCount() == 2);
@@ -410,7 +413,8 @@ TEST_CASE(
   CameraState cam{.x = 0, .y = 0};
   LevelInventory inv{};
   WorldFeedback fb{};
-  ProjectilePool pool;
+  HostileProjectilePool hostile;
+  WaterBubblePool bubbles;
 
   // 1. Flying Ant patrols ±128 px and bobs vertically.
   {
@@ -441,7 +445,7 @@ TEST_CASE(
     int min_y = 100;
     int max_y = 100;
     for (int i = 0; i < 140; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
       const int y = enemies.ActiveEnemies()[0].body.PixelY();
       min_y = std::min(min_y, y);
       max_y = std::max(max_y, y);
@@ -494,24 +498,37 @@ TEST_CASE(
     // Falling onto Snorkeling Ant does NOT stomp it; touching body hurts
     // Smacks.
     smacks.body.y_fp = FixedFromPx(150);
-    enemies.Step(ctx, pool);
+    enemies.Step(ctx, hostile, bubbles);
     REQUIRE(enemies.ActiveCount() == 1);
     REQUIRE(smacks.health == kPlayerMaxHealth - kEnemyContactDamageHp);
 
     // Move Smacks away and spawn a bubble right onto the Snorkeling Ant.
     smacks.body.x_fp = FixedFromPx(161);
     smacks.body.y_fp = FixedFromPx(165);
-    pool.SpawnBubble(smacks, fb);
-    REQUIRE(pool.ActiveBubbleCount() == 1);
+    bubbles.Spawn(smacks, fb, enemies.TrappedBubbleCount());
+    REQUIRE(bubbles.Count() == 1);
 
     fb = {};
     smacks.body.x_fp = FixedFromPx(20);
+    enemies.Step(ctx, hostile, bubbles);
+    bubbles.Step(ctx.env.water_world_y);
+    REQUIRE(enemies.TrappedBubbleCount() == 1);
+    REQUIRE(bubbles.Count() == 0);
+
+    // Trapped ant counts toward Smacks' shared 2-bubble cap (only 1 more free
+    // bubble can spawn while the ant is floating in a bubble).
+    bubbles.Spawn(smacks, fb, enemies.TrappedBubbleCount());
+    bubbles.Spawn(smacks, fb, enemies.TrappedBubbleCount());
+    REQUIRE(bubbles.Count() == 1);
+    bubbles.Clear();
+
     for (int i = 0; i < 60 && enemies.ActiveCount() > 0; ++i) {
-      enemies.Step(ctx, pool);
-      pool.Step(ctx);
+      enemies.Step(ctx, hostile, bubbles);
+      bubbles.Step(ctx.env.water_world_y);
     }
 
     REQUIRE(enemies.ActiveCount() == 0);
+    REQUIRE(enemies.TrappedBubbleCount() == 0);
     REQUIRE(fb.score_delta == kEnemyDefeatScorePoints);
     REQUIRE(fb.Has(WorldEvent::kEnemyDefeated));
   }
@@ -538,7 +555,8 @@ TEST_CASE(
       kPlayerMaxHealth
     );
     player.mode = GroundedMode{};
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityLobbingAntR, 120, 160));
     enemies.SyncSpawnWindow(cam, std::nullopt);
@@ -556,23 +574,21 @@ TEST_CASE(
       .feedback = fb,
     };
     for (int i = 0; i < 23; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
     }
 
-    REQUIRE(pool.HostileProjectileCount() == 1);
-    REQUIRE(
-      pool.HostileProjectiles()[0].kind == HostileProjectileKind::kBouncingArc
-    );
+    REQUIRE(hostile.Count() == 1);
+    REQUIRE(hostile.Items()[0].kind == HostileProjectileKind::kBouncingArc);
     // Exact START.EXE Code3:0x6b62 spawn offset: (x + facing*16, y - 34).
-    REQUIRE(pool.HostileProjectiles()[0].body.PixelX() == 136);
-    REQUIRE(pool.HostileProjectiles()[0].body.PixelY() == 126);
+    REQUIRE(hostile.Items()[0].body.PixelX() == 136);
+    REQUIRE(hostile.Items()[0].body.PixelY() == 126);
     const auto* lob =
       std::get_if<LobbingBehavior>(&enemies.ActiveEnemies()[0].behavior);
     REQUIRE(lob != nullptr);
     REQUIRE(lob->phase == LobPhase::kWindup);  // stays windup until frame 50
 
     for (int i = 0; i < 30; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
     }
 
     REQUIRE(lob->phase == LobPhase::kThrowCooldown);
@@ -589,7 +605,8 @@ TEST_CASE(
       kPlayerMaxHealth
     );
     player.mode = GroundedMode{};
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     enemies.PopulateFromArea(
       MakeAreaWithEnemy(kEntityStationaryShooterAntL, 120, 160)
@@ -609,17 +626,14 @@ TEST_CASE(
       .feedback = fb,
     };
     for (int i = 0; i < 16; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
     }
 
-    REQUIRE(pool.HostileProjectileCount() == 1);
-    REQUIRE(
-      pool.HostileProjectiles()[0].kind ==
-      HostileProjectileKind::kHorizontalShot
-    );
-    REQUIRE(pool.HostileProjectiles()[0].facing == 1);
+    REQUIRE(hostile.Count() == 1);
+    REQUIRE(hostile.Items()[0].kind == HostileProjectileKind::kHorizontalShot);
+    REQUIRE(hostile.Items()[0].facing == 1);
     // Exact START.EXE Code3:0x6a6d spawn offset: (x + facing*16, y - 25).
-    REQUIRE(pool.HostileProjectiles()[0].body.PixelY() == 135);
+    REQUIRE(hostile.Items()[0].body.PixelY() == 135);
   }
 
   // 3. Charging Ant dashes toward grounded player within ±100 px for 40 frames.
@@ -633,7 +647,8 @@ TEST_CASE(
       kPlayerMaxHealth
     );
     player.mode = GroundedMode{};
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityChargingAntL, 120, 160));
     enemies.SyncSpawnWindow(cam, std::nullopt);
@@ -650,9 +665,9 @@ TEST_CASE(
       .inventory = inv,
       .feedback = fb,
     };
-    enemies.Step(ctx, pool);  // triggers dash
+    enemies.Step(ctx, hostile, bubbles);  // triggers dash
     for (int i = 0; i < 10; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
     }
 
     REQUIRE(enemies.ActiveEnemies()[0].body.PixelX() > 130);
@@ -673,7 +688,8 @@ TEST_CASE(
       kPlayerMaxHealth
     );
     player.mode = GroundedMode{};
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityHoppingAntR, 120, 160));
     enemies.SyncSpawnWindow(cam, std::nullopt);
@@ -691,13 +707,13 @@ TEST_CASE(
       .feedback = fb,
     };
     for (int i = 0; i < 139; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
     }
 
     REQUIRE(enemies.ActiveEnemies()[0].body.PixelY() == 160);
 
-    enemies.Step(ctx, pool);  // frame 140 launches hop
-    enemies.Step(ctx, pool);  // moves upward
+    enemies.Step(ctx, hostile, bubbles);  // frame 140 launches hop
+    enemies.Step(ctx, hostile, bubbles);  // moves upward
     REQUIRE(enemies.ActiveEnemies()[0].body.PixelY() < 160);
     const auto* hopper =
       std::get_if<HoppingBehavior>(&enemies.ActiveEnemies()[0].behavior);
@@ -779,7 +795,8 @@ TEST_CASE(
       kPlayerMaxHealth
     );
     player.mode = GroundedMode{};
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntL, 140, 160));
     enemies.SyncSpawnWindow(cam, std::nullopt);
@@ -798,7 +815,7 @@ TEST_CASE(
     };
     int min_x = 140;
     for (int i = 0; i < 60; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
       min_x = std::min(min_x, enemies.ActiveEnemies()[0].body.PixelX());
     }
 
@@ -821,7 +838,8 @@ TEST_CASE(
       kPlayerMaxHealth
     );
     player.mode = GroundedMode{};
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 150, 160));
     enemies.SyncSpawnWindow(cam, std::nullopt);
@@ -840,7 +858,7 @@ TEST_CASE(
     };
     int max_x = 150;
     for (int i = 0; i < 60; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
       max_x = std::max(max_x, enemies.ActiveEnemies()[0].body.PixelX());
     }
 
@@ -867,7 +885,8 @@ TEST_CASE(
       kPlayerMaxHealth
     );
     player.mode = GroundedMode{};
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 132, 162));
     enemies.SyncSpawnWindow(cam, std::nullopt);
@@ -885,7 +904,7 @@ TEST_CASE(
       .feedback = fb,
     };
     for (int i = 0; i < 40; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
       // Never pogo-bounces upward while walking smoothly down the slope.
       REQUIRE(enemies.ActiveEnemies()[0].body.vy_fp == 0);
     }
@@ -911,7 +930,8 @@ TEST_CASE(
       kPlayerMaxHealth
     );
     player.mode = GroundedMode{};
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     // Drop enemy from 12 px above slope tile tx=8 (surface_y at x=132 is 162).
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 132, 150));
@@ -930,7 +950,7 @@ TEST_CASE(
       .feedback = fb,
     };
     for (int i = 0; i < 60; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
       REQUIRE(enemies.ActiveEnemies()[0].body.vy_fp >= 0);
     }
 
@@ -952,7 +972,8 @@ TEST_CASE(
       kPlayerMaxHealth
     );
     player.mode = GroundedMode{};
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 130, 160));
     enemies.SyncSpawnWindow(cam, std::nullopt);
@@ -970,7 +991,7 @@ TEST_CASE(
       .feedback = fb,
     };
     for (int i = 0; i < 40; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
     }
 
     REQUIRE(enemies.ActiveEnemies()[0].facing == -1);
@@ -998,7 +1019,8 @@ TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
     player.mode = AirborneMode{};
     player.body.vy_fp = kFpOne;
 
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 160, 160));
     enemies.SyncSpawnWindow(cam, std::nullopt);
@@ -1015,7 +1037,7 @@ TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
       .inventory = inv,
       .feedback = fb,
     };
-    enemies.Step(ctx, pool);
+    enemies.Step(ctx, hostile, bubbles);
 
     REQUIRE(enemies.ActiveCount() == 0);
     REQUIRE(enemies.DebrisCount() == 2);
@@ -1043,7 +1065,7 @@ TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
 
     // After 16 ticks, body holds 0x008B and helmet spins to 0x008D.
     for (int i = 0; i < 16; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
     }
 
     queue.Clear();
@@ -1063,7 +1085,7 @@ TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
 
     // Both tumble off-screen and despawn once y - cam.y >= 220.
     for (int i = 0; i < 250; ++i) {
-      enemies.Step(ctx, pool);
+      enemies.Step(ctx, hostile, bubbles);
     }
 
     REQUIRE(enemies.DebrisCount() == 0);
@@ -1081,7 +1103,8 @@ TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
     player.mode = AirborneMode{};
     player.body.vy_fp = kFpOne;
 
-    ProjectilePool pool;
+    HostileProjectilePool hostile;
+    WaterBubblePool bubbles;
     EnemySystem enemies;
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityFlyingAntR, 160, 120));
     enemies.SyncSpawnWindow(cam, std::nullopt);
@@ -1098,7 +1121,7 @@ TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
       .inventory = inv,
       .feedback = fb,
     };
-    enemies.Step(ctx, pool);
+    enemies.Step(ctx, hostile, bubbles);
 
     REQUIRE(enemies.ActiveCount() == 0);
     REQUIRE(enemies.DebrisCount() == 1);

@@ -1,9 +1,12 @@
 #ifndef KELLOGG_WORLD_ENEMIES_ENEMY_INTERNAL_H_
 #define KELLOGG_WORLD_ENEMIES_ENEMY_INTERNAL_H_
 
+#include <cstdint>
+
 #include "world/enemies/enemy_types.h"
-#include "world/projectiles.h"
+#include "world/hostile_projectiles.h"
 #include "world/render_queue.h"
+#include "world/water_bubbles.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world::enemies {
@@ -63,7 +66,7 @@ void StepFlyingAnt(
   EnemyInstance& enemy,
   SnorkelingBehavior& state,
   WorldStepContext& ctx,
-  ProjectilePool& projectiles
+  WaterBubblePool& bubbles
 ) noexcept;
 
 void EmitSnorkelingSprites(
@@ -77,14 +80,14 @@ void StepLobbingAnt(
   EnemyInstance& enemy,
   LobbingBehavior& state,
   const WorldStepContext& ctx,
-  ProjectilePool& projectiles
+  HostileProjectilePool& projectiles
 );
 
 void StepShooterAnt(
   EnemyInstance& enemy,
   ShooterBehavior& state,
   const WorldStepContext& ctx,
-  ProjectilePool& projectiles
+  HostileProjectilePool& projectiles
 );
 
 }  // namespace kellogg::world::enemies

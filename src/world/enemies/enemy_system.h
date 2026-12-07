@@ -7,40 +7,42 @@
 
 #include "assets/level.h"
 #include "world/camera.h"
+#include "world/enemies/enemy_debris.h"
 #include "world/enemies/enemy_types.h"
-#include "world/projectiles.h"
+#include "world/hostile_projectiles.h"
 #include "world/render_queue.h"
 #include "world/spawn_window.h"
+#include "world/water_bubbles.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world {
 
-// Owns all regular enemies for a loaded level: camera-driven .ARE spawning,
-// off-screen culling & respawn, 70 Hz per-archetype behavior updates, combat
-// resolution against PlayerState, and Layer 1 sprite emission.
+// Manages camera-windowed enemy spawning, 70 Hz AI/combat stepping, defeat
+// debris orchestration, and RenderQueue emission for all regular enemies.
 class EnemySystem {
  public:
   void PopulateFromArea(const assets::AreaData& area);
 
-  // Activates dormant spawn slots inside CameraSpawnRect(camera). Shared-loop
-  // enemies spawned at or below `water_world_y + 32` automatically convert into
-  // underwater Snorkeling Ants (Code3:0x67f5).
+  // Activates dormant enemies whose home lies inside CameraSpawnRect(camera).
   void SyncSpawnWindow(
     const CameraState& camera,
     std::optional<int> water_world_y
   );
 
-  // Steps all active enemies, resolves bubble capture and player combat, and
-  // culls living enemies outside CameraCullRect(ctx.env.camera) back to dormant
-  // so they respawn on return.
-  void Step(WorldStepContext& ctx, ProjectilePool& projectiles);
+  // Steps all active enemies, resolves player combat, spawns projectiles,
+  // culls off-screen enemies, and updates defeat debris.
+  void Step(
+    WorldStepContext& ctx,
+    HostileProjectilePool& hostile_projectiles,
+    WaterBubblePool& bubbles
+  );
 
-  // Despawns active enemies back to dormant while preserving defeated slots
-  // (used on intra-level door teleports).
+  // Clears live enemies and debris on warp/door teleport; undefeated slots
+  // return to dormant while defeated slots stay defeated.
   void OnTeleport() noexcept;
 
-  // Resets all spawn slots (including defeated) back to dormant and clears
-  // active enemies (used on player respawn / level restart).
+  // Resets all spawn slots to dormant and clears active enemies and debris
+  // (e.g., on full level respawn).
   void ResetAll() noexcept;
 
   void EmitSprites(RenderQueue& queue) const;
@@ -54,28 +56,30 @@ class EnemySystem {
     return active_.size();
   }
 
-  [[nodiscard]] const std::vector<EnemyDebris>& Debris() const noexcept {
-    return debris_;
-  }
-
-  [[nodiscard]] std::size_t DebrisCount() const noexcept {
-    return debris_.size();
+  [[nodiscard]] std::size_t TotalSpawnCount() const noexcept {
+    return spawns_.Size();
   }
 
   [[nodiscard]] const SpawnWindow& Spawns() const noexcept {
     return spawns_;
   }
 
+  [[nodiscard]] const std::vector<EnemyDebris>& Debris() const noexcept {
+    return debris_.Items();
+  }
+
+  [[nodiscard]] std::size_t DebrisCount() const noexcept {
+    return debris_.Count();
+  }
+
+  // Counts active Snorkeling Ants currently floating inside Smacks' bubbles
+  // so WaterBubblePool enforces START.EXE's shared 2-bubble cap.
+  [[nodiscard]] std::size_t TrappedBubbleCount() const noexcept;
+
  private:
-  static constexpr std::uint32_t kInitialDebrisRngSeed = 0x12345678U;
-
-  void SpawnDefeatDebris(const EnemyInstance& enemy);
-  void StepDebris(const CameraState& camera) noexcept;
-
   SpawnWindow spawns_;
   std::vector<EnemyInstance> active_;
-  std::vector<EnemyDebris> debris_;
-  std::uint32_t debris_rng_state_ = kInitialDebrisRngSeed;
+  EnemyDebrisPool debris_;
 };
 
 }  // namespace kellogg::world

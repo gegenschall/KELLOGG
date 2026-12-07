@@ -2,7 +2,7 @@
 #include "world/enemies/enemy_internal.h"
 #include "world/enemies/enemy_locomotion.h"
 #include "world/enemies/enemy_types.h"
-#include "world/projectiles.h"
+#include "world/hostile_projectiles.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world::enemies {
@@ -30,7 +30,7 @@ void StepLobbingAnt(
   EnemyInstance& enemy,
   LobbingBehavior& state,
   const WorldStepContext& ctx,
-  ProjectilePool& projectiles
+  HostileProjectilePool& projectiles
 ) {
   enemy.body.vx_fp = 0;
   (void)StepVerticalEnemyBody(enemy.body, ctx.env.map, ctx.env.collision);
@@ -65,7 +65,7 @@ void StepLobbingAnt(
     enemy.anim.Step();
 
     if (state.timer == kLobberFireFrame) {
-      projectiles.SpawnEnemyArcProjectile(
+      projectiles.SpawnArcProjectile(
         enemy.body.PixelX() + enemy.facing * kLobberSpawnOffsetX,
         enemy.body.PixelY() - kLobberSpawnOffsetY,
         enemy.facing
@@ -94,7 +94,7 @@ void StepShooterAnt(
   EnemyInstance& enemy,
   ShooterBehavior& state,
   const WorldStepContext& ctx,
-  ProjectilePool& projectiles
+  HostileProjectilePool& projectiles
 ) {
   if (state.phase == ShooterPhase::kPatrol) {
     if (state.stationary) {
@@ -148,7 +148,7 @@ void StepShooterAnt(
     enemy.anim.Step();
 
     if (state.timer == kShooterFireFrame) {
-      projectiles.SpawnEnemyHorizontalShot(
+      projectiles.SpawnHorizontalShot(
         enemy.body.PixelX() + enemy.facing * kShooterSpawnOffsetX,
         enemy.body.PixelY() - kShooterSpawnOffsetY,
         enemy.facing

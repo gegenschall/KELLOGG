@@ -98,7 +98,7 @@ WorldStepResult LevelWorld::Step(const WorldInput& input) {
   const PlayerStepEvents events = StepPlayerController(ctx, input);
 
   if (events.spawn_bubble) {
-    projectiles_.SpawnBubble(player_, result.feedback);
+    bubbles_.Spawn(player_, result.feedback, enemies_.TrappedBubbleCount());
   }
 
   if (events.head_bumped_tile.has_value()) {
@@ -135,9 +135,10 @@ WorldStepResult LevelWorld::Step(const WorldInput& input) {
   // projectiles.
   platforms_.ResolveRiding(ctx);
   tile_effects_.Step(ctx, map_);
-  interactables_.Step(ctx, projectiles_);
-  enemies_.Step(ctx, projectiles_);
-  projectiles_.Step(ctx);
+  interactables_.Step(ctx);
+  enemies_.Step(ctx, hostile_projectiles_, bubbles_);
+  bubbles_.Step(ctx.env.water_world_y);
+  hostile_projectiles_.Step(ctx);
 
   UpdateCamera(
     camera_,
@@ -156,8 +157,8 @@ WorldStepResult LevelWorld::Step(const WorldInput& input) {
 
 void LevelWorld::TeleportPlayer(int world_x, int world_y) {
   TeleportPlayerTo(player_, world_x, world_y);
-  projectiles_.ClearBubbles();
-  projectiles_.ClearHostileProjectiles();
+  bubbles_.Clear();
+  hostile_projectiles_.Clear();
   enemies_.OnTeleport();
   SnapCameraToPoint(camera_, player_.PixelX(), player_.PixelY(), map_);
   enemies_.SyncSpawnWindow(camera_, area_.WaterLine());
@@ -168,7 +169,9 @@ void LevelWorld::RespawnAtStart(int health) {
   const int spawn_y = static_cast<int>(area_.spawns[0].WorldY());
   ResetPlayerAt(player_, player_.character, spawn_x, spawn_y, health);
   platforms_.ResetAll();
-  projectiles_.ClearAll();
+  interactables_.ClearBouncingFlakes();
+  bubbles_.Clear();
+  hostile_projectiles_.Clear();
   enemies_.ResetAll();
   timer_seconds_ = initial_timer_seconds_;
   timer_ticks_ = 0;
@@ -186,7 +189,8 @@ void LevelWorld::EmitSprites(RenderQueue& queue) const {
   platforms_.EmitSprites(queue);
   interactables_.EmitSprites(queue);
   enemies_.EmitSprites(queue);
-  projectiles_.EmitSprites(queue);
+  bubbles_.EmitSprites(queue);
+  hostile_projectiles_.EmitSprites(queue);
   player_.EmitSprite(queue);
 }
 
