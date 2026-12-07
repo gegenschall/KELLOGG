@@ -2,8 +2,6 @@
 #define KELLOGG_WORLD_RENDER_QUEUE_H_
 
 #include <cstdint>
-#include <span>
-#include <vector>
 
 namespace kellogg::world {
 
@@ -36,42 +34,6 @@ struct SpriteDrawCmd {
   int world_x = 0;
   int world_y = 0;
   bool white_flash = false;
-};
-
-// Lightweight z-layered sprite descriptor list produced by world simulation
-// and resolved to SpriteFrames by GameplayScreen::Render().
-class RenderQueue {
- public:
-  void Clear() noexcept {
-    commands_.clear();
-  }
-
-  void Push(
-    RenderLayer layer,
-    SpriteBankId bank,
-    std::uint16_t sprite_id,
-    int world_x,
-    int world_y,
-    bool white_flash = false
-  ) {
-    commands_.push_back(
-      {
-        .layer = layer,
-        .bank = bank,
-        .sprite_id = sprite_id,
-        .world_x = world_x,
-        .world_y = world_y,
-        .white_flash = white_flash,
-      }
-    );
-  }
-
-  [[nodiscard]] std::span<const SpriteDrawCmd> Commands() const noexcept {
-    return commands_;
-  }
-
- private:
-  std::vector<SpriteDrawCmd> commands_;
 };
 
 }  // namespace kellogg::world

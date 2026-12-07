@@ -5,8 +5,8 @@
 
 #include "assets/asset_types.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "game/audio_controller.h"
-#include "game/input_state.h"
 #include "game/run_state.h"
 
 namespace kellogg::game {
@@ -26,7 +26,7 @@ class OverworldScreen {
   ) noexcept;
 
   engine::RgbaPalette Enter(bool animate_walk);
-  OverworldAction Tick(const InputState& input);
+  OverworldAction Tick(const engine::InputState& input);
   void Render(engine::Framebuffer& framebuffer) const;
 
   [[nodiscard]] const engine::RgbaPalette& ActivePalette() const noexcept {

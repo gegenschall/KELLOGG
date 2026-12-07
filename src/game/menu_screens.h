@@ -7,15 +7,14 @@
 #include <string_view>
 
 #include "assets/asset_types.h"
+#include "assets/pcc.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "game/audio_controller.h"
 #include "game/game_session.h"
 #include "game/game_strings.h"
 #include "game/hiscore_table.h"
-#include "game/input_state.h"
 #include "game/run_state.h"
-#include "presentation/large_font_renderer.h"
-#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 
@@ -32,8 +31,8 @@ class MenuScreens {
  public:
   MenuScreens(
     const assets::MenuAssets& menu_assets,
-    const presentation::SmallFontRenderer& small_font,
-    const presentation::LargeFontRenderer& large_font,
+    const assets::SmallFontAssets& small_font,
+    const assets::PccImage& large_font_sheet,
     const GameStrings& strings,
     const HiscoreTable& hiscores,
     AudioController& audio,
@@ -41,7 +40,7 @@ class MenuScreens {
   ) noexcept;
 
   engine::RgbaPalette EnterMainMenu();
-  MenuAction Tick(const InputState& input);
+  MenuAction Tick(const engine::InputState& input);
   void Render(engine::Framebuffer& framebuffer) const;
 
   [[nodiscard]] GameScreen CurrentScreen() const noexcept {
@@ -57,7 +56,6 @@ class MenuScreens {
   }
 
  private:
-  void EnterHighScores();
   void EnterManual();
   void EnterOptions();
   void EnterSoundTest();
@@ -69,17 +67,17 @@ class MenuScreens {
   void RenderSoundTest(engine::Framebuffer& framebuffer) const;
 
   void HandleCheatChar(char ch);
-  MenuAction TickMainMenu(const InputState& input);
-  MenuAction TickHighScores(const InputState& input);
-  MenuAction TickManual(const InputState& input);
-  MenuAction TickOptions(const InputState& input);
-  MenuAction TickSoundTest(const InputState& input);
+  MenuAction TickMainMenu(const engine::InputState& input);
+  MenuAction TickHighScores(const engine::InputState& input);
+  MenuAction TickManual(const engine::InputState& input);
+  MenuAction TickOptions(const engine::InputState& input);
+  MenuAction TickSoundTest(const engine::InputState& input);
 
   void AdvanceMenuTicks() noexcept;
 
   const assets::MenuAssets& menu_assets_;
-  const presentation::SmallFontRenderer& small_font_;
-  const presentation::LargeFontRenderer& large_font_;
+  const assets::SmallFontAssets& small_font_;
+  const assets::PccImage& large_font_sheet_;
   const GameStrings& strings_;
   const HiscoreTable& hiscores_;
   AudioController& audio_;

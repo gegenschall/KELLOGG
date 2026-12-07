@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <span>
 #include <stdexcept>
+#include <vector>
 
 namespace kellogg::assets {
 namespace {
@@ -14,7 +15,7 @@ constexpr unsigned kPlaneShift = 2;
 
 }  // namespace
 
-TileSet DecodeIco(std::span<const std::uint8_t> data) {
+std::vector<Tile> DecodeIco(std::span<const std::uint8_t> data) {
   if (data.empty() || (data.size() % kTilePixelCount) != 0U) {
     throw std::runtime_error(
       "ICO data size must be a positive multiple of 256"
@@ -22,12 +23,11 @@ TileSet DecodeIco(std::span<const std::uint8_t> data) {
   }
 
   const std::size_t tile_count = data.size() / kTilePixelCount;
-  TileSet set;
-  set.tiles.resize(tile_count);
+  std::vector<Tile> tiles(tile_count);
 
   for (std::size_t t = 0; t < tile_count; ++t) {
     const auto raw = data.subspan(t * kTilePixelCount, kTilePixelCount);
-    Tile& tile = set.tiles[t];
+    Tile& tile = tiles[t];
     for (std::size_t y = 0; y < kTileHeight; ++y) {
       const std::size_t row_offset = y * kTileWidth;
       for (std::size_t x = 0; x < kTileWidth; ++x) {
@@ -38,7 +38,7 @@ TileSet DecodeIco(std::span<const std::uint8_t> data) {
     }
   }
 
-  return set;
+  return tiles;
 }
 
 }  // namespace kellogg::assets

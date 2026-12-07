@@ -12,59 +12,60 @@
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "engine/palette_fader.h"
 #include "game/hiscore_table.h"
-#include "game/input_state.h"
 #include "game/overworld_data.h"
 #include "game/run_state.h"
 #include "game/screen_navigator.h"
 #include "support/original_data.h"
+#include "world/entity_ids.h"
 
 namespace kellogg::game {
 namespace {
 
-InputState PressConfirm() {
-  InputState in;
+engine::InputState PressConfirm() {
+  engine::InputState in;
   in.confirm = true;
   in.confirm_pressed = true;
   in.any_key_pressed = true;
   return in;
 }
 
-InputState PressBack() {
-  InputState in;
+engine::InputState PressBack() {
+  engine::InputState in;
   in.back = true;
   in.back_pressed = true;
   in.any_key_pressed = true;
   return in;
 }
 
-InputState PressUp() {
-  InputState in;
+engine::InputState PressUp() {
+  engine::InputState in;
   in.up = true;
   in.up_pressed = true;
   in.any_key_pressed = true;
   return in;
 }
 
-InputState PressDown() {
-  InputState in;
+engine::InputState PressDown() {
+  engine::InputState in;
   in.down = true;
   in.down_pressed = true;
   in.any_key_pressed = true;
   return in;
 }
 
-InputState PressLeft() {
-  InputState in;
+engine::InputState PressLeft() {
+  engine::InputState in;
   in.left = true;
   in.left_pressed = true;
   in.any_key_pressed = true;
   return in;
 }
 
-InputState PressRight() {
-  InputState in;
+engine::InputState PressRight() {
+  engine::InputState in;
   in.right = true;
   in.right_pressed = true;
   in.any_key_pressed = true;
@@ -72,7 +73,7 @@ InputState PressRight() {
 }
 
 bool AdvanceUntil(GameSession& session, GameScreen target, int max_ticks) {
-  const InputState idle;
+  const engine::InputState idle;
   for (int i = 0; i < max_ticks; ++i) {
     if (session.Screen() == target) {
       // Allow any remaining fade-in ticks to settle so subsequent input is not
@@ -91,7 +92,7 @@ bool AdvanceUntil(GameSession& session, GameScreen target, int max_ticks) {
 }
 
 void AdvanceTicks(GameSession& session, int ticks) {
-  const InputState idle;
+  const engine::InputState idle;
   for (int i = 0; i < ticks; ++i) {
     session.Tick(idle);
   }
@@ -99,7 +100,7 @@ void AdvanceTicks(GameSession& session, int ticks) {
 
 void TypeCode(GameSession& session, std::string_view code) {
   for (const char ch : code) {
-    InputState in;
+    engine::InputState in;
     in.PushTypedChar(ch);
     in.any_key_pressed = true;
     session.Tick(in);
@@ -204,7 +205,7 @@ TEST_CASE("ScreenNavigator drives FadeThroughBlack and skippable transitions") {
 }
 
 TEST_CASE("HiscoreTable round-trips HISCORE.DAT XOR encryption and checksum") {
-  HiscoreTable table = HiscoreTable::Defaults();
+  HiscoreTable table;
   REQUIRE(table.Entries()[0].name == "MATTHIAS");
   REQUIRE(table.Entries()[0].score == 100000U);
   REQUIRE(table.Entries()[7].name == "BORIS");
@@ -260,7 +261,9 @@ TEST_CASE("HiscoreTable round-trips HISCORE.DAT XOR encryption and checksum") {
 
 TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
   const auto nodes = AllOverworldNodes();
-  REQUIRE(nodes.size() == kOverworldLevelCount);
+  REQUIRE(
+    nodes.size() == static_cast<std::size_t>(assets::kCampaignLevelCount)
+  );
   REQUIRE(OverworldNode(1).code == "W1L1");
   REQUIRE(OverworldNode(1).forced_character == assets::CharacterId::kTony);
   REQUIRE(OverworldNode(7).forced_character == assets::CharacterId::kSmacks);
@@ -311,7 +314,7 @@ TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
   REQUIRE(run.level == 1);
   REQUIRE(run.character == assets::CharacterId::kTony);
   REQUIRE(run.lives == kCheatStartingLives);
-  REQUIRE(run.health == kPlayerMaxHealth);
+  REQUIRE(run.health == world::kPlayerMaxHealth);
   REQUIRE(run.score == 0U);
   REQUIRE(run.flakes == 0U);
   REQUIRE(run.unlocked_chars_mask == kInitialUnlockedCharactersMask);
@@ -412,7 +415,7 @@ TEST_CASE(
   cfg.enable_cheats = false;
   GameSession session(archive, synth, cfg);
 
-  REQUIRE_FALSE(session.CheatModeEnabled());
+  REQUIRE_FALSE(session.Run().cheats);
 
   REQUIRE(session.Screen() == GameScreen::kMainMenu);
   REQUIRE(session.SelectedMenuItem() == 3);
@@ -481,9 +484,9 @@ TEST_CASE(
   SECTION("Overworld disables level browsing without cheat mode") {
     session.Tick(PressConfirm());
     REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
-    REQUIRE(session.CurrentOverworldLevel() == 1);
+    REQUIRE(session.Run().level == 1);
     session.Tick(PressRight());
-    REQUIRE(session.CurrentOverworldLevel() == 1);
+    REQUIRE(session.Run().level == 1);
     session.Tick(PressBack());
     REQUIRE(AdvanceUntil(session, GameScreen::kMainMenu, 100));
   }
@@ -494,7 +497,7 @@ TEST_CASE(
     // Also exercise multiple typed characters queued in a single tick.
     const std::string_view cheat_code = "PCENGINEBYNEON";
     for (std::size_t pos = 0; pos < cheat_code.size(); pos += 4U) {
-      InputState burst;
+      engine::InputState burst;
       burst.any_key_pressed = true;
       for (std::size_t k = 0; k < 4U && pos + k < cheat_code.size(); ++k) {
         burst.PushTypedChar(cheat_code[pos + k]);
@@ -503,9 +506,9 @@ TEST_CASE(
       session.Tick(burst);
     }
 
-    REQUIRE(session.CheatModeEnabled());
+    REQUIRE(session.Run().cheats);
     TypeCode(session, "SMACKSAREGREAT");
-    REQUIRE(session.StartingLives() == 6);
+    REQUIRE(session.Run().starting_lives == 6);
     TypeCode(session, "ILOVEKELLOGGS");
     REQUIRE(session.Screen() == GameScreen::kSoundTest);
 
@@ -524,19 +527,19 @@ TEST_CASE(
     // derivation (Tony -> Coco -> Smacks -> Tony), then Back -> QUIT.
     session.Tick(PressConfirm());
     REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
-    REQUIRE(session.CurrentOverworldLevel() == 1);
+    REQUIRE(session.Run().level == 1);
     REQUIRE(session.Run().character == assets::CharacterId::kTony);
     for (int step = 0; step < 7; ++step) {
       session.Tick(PressRight());
     }
 
-    REQUIRE(session.CurrentOverworldLevel() == 8);
+    REQUIRE(session.Run().level == 8);
     REQUIRE(session.Run().character == assets::CharacterId::kCoco);
     session.Tick(PressLeft());
-    REQUIRE(session.CurrentOverworldLevel() == 7);
+    REQUIRE(session.Run().level == 7);
     REQUIRE(session.Run().character == assets::CharacterId::kSmacks);
     session.Tick(PressLeft());
-    REQUIRE(session.CurrentOverworldLevel() == 6);
+    REQUIRE(session.Run().level == 6);
     REQUIRE(session.Run().character == assets::CharacterId::kTony);
     session.Render();
 
@@ -571,14 +574,14 @@ TEST_CASE(
   GameSession session(archive, synth, cfg);
 
 #ifdef NDEBUG
-  REQUIRE_FALSE(session.CheatModeEnabled());
+  REQUIRE_FALSE(session.Run().cheats);
 #else
-  REQUIRE(session.CheatModeEnabled());
+  REQUIRE(session.Run().cheats);
   session.Tick(PressConfirm());
   REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
-  REQUIRE(session.CurrentOverworldLevel() == 1);
+  REQUIRE(session.Run().level == 1);
   session.Tick(PressRight());
-  REQUIRE(session.CurrentOverworldLevel() == 2);
+  REQUIRE(session.Run().level == 2);
 #endif
 }
 

@@ -137,10 +137,6 @@ HiscoreTable::HiscoreTable() {
   }
 }
 
-HiscoreTable HiscoreTable::Defaults() {
-  return HiscoreTable{};
-}
-
 std::optional<HiscoreTable> HiscoreTable::Deserialize(
   std::span<const std::uint8_t> bytes
 ) {
@@ -189,7 +185,7 @@ std::optional<HiscoreTable> HiscoreTable::Deserialize(
 HiscoreTable HiscoreTable::LoadOrDefault(const std::filesystem::path& path) {
   std::ifstream input(path, std::ios::binary);
   if (!input) {
-    return Defaults();
+    return HiscoreTable{};
   }
 
   std::array<std::uint8_t, kHiscoreFileSize> raw{};
@@ -198,11 +194,11 @@ HiscoreTable HiscoreTable::LoadOrDefault(const std::filesystem::path& path) {
     static_cast<std::streamsize>(raw.size())
   );
   if (input.gcount() != static_cast<std::streamsize>(raw.size())) {
-    return Defaults();
+    return HiscoreTable{};
   }
 
   const auto parsed = Deserialize(raw);
-  return parsed.has_value() ? *parsed : Defaults();
+  return parsed.has_value() ? *parsed : HiscoreTable{};
 }
 
 std::array<std::uint8_t, kHiscoreFileSize> HiscoreTable::Serialize() const {

@@ -55,7 +55,7 @@ class LevelInteractables {
 
   void Step(WorldStepContext& ctx);
 
-  void EmitSprites(RenderQueue& queue) const;
+  void EmitSprites(std::vector<SpriteDrawCmd>& queue) const;
 
   void SpawnBoxFlakes(int center_x, int center_y);
 
@@ -63,26 +63,9 @@ class LevelInteractables {
     bouncing_flakes_.clear();
   }
 
-  [[nodiscard]] const std::vector<PickupItem>& Pickups() const noexcept {
-    return pickups_;
-  }
-
-  [[nodiscard]] const std::vector<CerealBox>& CerealBoxes() const noexcept {
-    return cereal_boxes_;
-  }
-
   [[nodiscard]] const std::vector<BouncingFlake>&
   BouncingFlakes() const noexcept {
     return bouncing_flakes_;
-  }
-
-  [[nodiscard]] std::size_t BouncingFlakeCount() const noexcept {
-    return bouncing_flakes_.size();
-  }
-
-  [[nodiscard]] const std::vector<SpringFlower>&
-  SpringFlowers() const noexcept {
-    return spring_flowers_;
   }
 
   [[nodiscard]] const std::vector<VanishingCloud>&

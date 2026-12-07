@@ -2,6 +2,7 @@
 #define KELLOGG_WORLD_ENEMIES_ENEMY_INTERNAL_H_
 
 #include <cstdint>
+#include <vector>
 
 #include "world/enemies/enemy_types.h"
 #include "world/hostile_projectiles.h"
@@ -72,7 +73,7 @@ void StepFlyingAnt(
 void EmitSnorkelingSprites(
   const EnemyInstance& enemy,
   const SnorkelingBehavior& state,
-  RenderQueue& queue
+  std::vector<SpriteDrawCmd>& queue
 );
 
 // Ranged attacker family (enemy_shooters.cc).

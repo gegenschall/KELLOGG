@@ -23,11 +23,6 @@ template <typename T>
   return value;
 }
 
-template <typename T>
-[[nodiscard]] constexpr T ApproachZero(T value, T step) noexcept {
-  return Approach(value, T{0}, step);
-}
-
 }  // namespace kellogg::world
 
 #endif

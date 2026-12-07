@@ -32,7 +32,7 @@ class EnemyDebrisPool {
 
   void Step(const CameraState& camera) noexcept;
 
-  void EmitSprites(RenderQueue& queue) const;
+  void EmitSprites(std::vector<SpriteDrawCmd>& queue) const;
 
   void Clear() noexcept {
     debris_.clear();
@@ -40,10 +40,6 @@ class EnemyDebrisPool {
 
   [[nodiscard]] const std::vector<EnemyDebris>& Items() const noexcept {
     return debris_;
-  }
-
-  [[nodiscard]] std::size_t Count() const noexcept {
-    return debris_.size();
   }
 
  private:

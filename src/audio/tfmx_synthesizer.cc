@@ -167,11 +167,6 @@ TfmxSynthesizer::TfmxSynthesizer(int sample_rate)
 
 TfmxSynthesizer::~TfmxSynthesizer() = default;
 
-void TfmxSynthesizer::LoadBank(const assets::TfmxBank& bank) {
-  LoadMusicBank(bank);
-  LoadSfxBank(bank);
-}
-
 void TfmxSynthesizer::LoadMusicBank(const assets::TfmxBank& bank) {
   std::vector<std::uint8_t> music_tfhd = WrapMusicAsTfhd(bank);
   DecoderHandle new_active =

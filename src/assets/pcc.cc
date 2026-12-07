@@ -284,24 +284,4 @@ VgaPalette6 BuildGameplayPalette6(
   return pal;
 }
 
-Palette BuildGameplayPalette(const GameplayPaletteSources& sources) noexcept {
-  return Vga6PaletteToRgb8(BuildGameplayPalette6(sources));
-}
-
-VgaPalette6 ReadPccPalette6At(
-  BinaryReader& reader,
-  std::size_t palette_marker_offset
-) {
-  reader.Seek(palette_marker_offset + 1U);
-  VgaPalette6 palette6{};
-  for (std::size_t i = 0; i < kPaletteSize; ++i) {
-    const std::uint8_t r = reader.ReadU8() >> kVga6Shift;
-    const std::uint8_t g = reader.ReadU8() >> kVga6Shift;
-    const std::uint8_t b = reader.ReadU8() >> kVga6Shift;
-    palette6[i] = {r, g, b};
-  }
-
-  return palette6;
-}
-
 }  // namespace kellogg::assets

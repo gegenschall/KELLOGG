@@ -3,40 +3,37 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <stdexcept>
 
 #include "assets/ico.h"
 
 namespace kellogg::assets {
 
-void TileBank::Clear() noexcept {
-  std::fill(present_.begin(), present_.end(), std::uint8_t{0});
-}
-
 void TileBank::SetWorldTiles(
-  const TileSet& world_tiles,
-  const TileSet& animated_tiles
+  std::span<const Tile> world_tiles,
+  std::span<const Tile> animated_tiles
 ) {
-  Clear();
+  std::fill(present_.begin(), present_.end(), std::uint8_t{0});
   CopyRange(world_tiles, kWorldBaseSlot, kWorldSlotCount);
   CopyRange(animated_tiles, kAnimatedBaseSlot, kAnimatedSlotCount);
 }
 
-void TileBank::SetCharacterCollectibles(const TileSet& cereal_tiles) {
+void TileBank::SetCharacterCollectibles(std::span<const Tile> cereal_tiles) {
   SetRange(cereal_tiles, kCerealBaseSlot, kCerealSlotCount);
 }
 
-void TileBank::SetBossSnake(const TileSet& snake_tiles) {
+void TileBank::SetBossSnake(std::span<const Tile> snake_tiles) {
   SetRange(snake_tiles, kSnakeBaseSlot, kSnakeSlotCount);
 }
 
 void TileBank::SetRange(
-  const TileSet& tileset,
+  std::span<const Tile> tiles,
   std::size_t base_slot,
   std::size_t capacity
 ) {
   ClearRange(base_slot, capacity);
-  CopyRange(tileset, base_slot, capacity);
+  CopyRange(tiles, base_slot, capacity);
 }
 
 void TileBank::EnsureAllocated() {
@@ -50,25 +47,22 @@ void TileBank::EnsureAllocated() {
 }
 
 void TileBank::CopyRange(
-  const TileSet& tileset,
+  std::span<const Tile> tiles,
   std::size_t base_slot,
   std::size_t capacity
 ) {
-  if (
-    tileset.tiles.size() > capacity ||
-    base_slot > kSlotCount - tileset.tiles.size()
-  ) {
+  if (tiles.size() > capacity || base_slot > kSlotCount - tiles.size()) {
     throw std::runtime_error("ICO tileset exceeds tile bank range capacity");
   }
 
-  if (tileset.tiles.empty()) {
+  if (tiles.empty()) {
     return;
   }
 
   EnsureAllocated();
-  for (std::size_t i = 0; i < tileset.tiles.size(); ++i) {
+  for (std::size_t i = 0; i < tiles.size(); ++i) {
     const std::size_t slot = base_slot + i;
-    tiles_[slot] = tileset.tiles[i];
+    tiles_[slot] = tiles[i];
     present_[slot] = 1U;
   }
 }

@@ -96,7 +96,7 @@ void CopyQuadrant(PccImage& dst, const PccImage& src, int dst_x, int dst_y) {
 
 }  // namespace
 
-VgaPalette6 LoadWorldGameplayPalette6(
+Palette LoadWorldGameplayPalette(
   const FloppyArchive& archive,
   WorldId world,
   CharacterId character
@@ -113,7 +113,7 @@ VgaPalette6 LoadWorldGameplayPalette6(
   const auto gamebar_pal =
     DecodeAsset(archive, "GAMEBAR.PCC", DecodePccPalette6);
 
-  return BuildGameplayPalette6(
+  return Vga6PaletteToRgb8(BuildGameplayPalette6(
     {
       .character = char_pal,
       .ants = ants_pal,
@@ -121,17 +121,7 @@ VgaPalette6 LoadWorldGameplayPalette6(
       .chocos = chocos_pal,
       .gamebar = gamebar_pal,
     }
-  );
-}
-
-Palette LoadWorldGameplayPalette(
-  const FloppyArchive& archive,
-  WorldId world,
-  CharacterId character
-) {
-  return Vga6PaletteToRgb8(
-    LoadWorldGameplayPalette6(archive, world, character)
-  );
+  ));
 }
 
 PccImage LoadTitleScreen(const FloppyArchive& archive) {
@@ -173,18 +163,13 @@ SmallFontAssets LoadSmallFontAssets(const FloppyArchive& archive) {
   return assets_out;
 }
 
-LargeFontAssets LoadLargeFontAssets(const FloppyArchive& archive) {
-  LargeFontAssets assets_out{
-    .sheet = DecodeAsset(archive, "FON_2.PCC", DecodePcc),
-  };
-  if (
-    assets_out.sheet.width < kMinLargeFontWidth ||
-    assets_out.sheet.height < kMinLargeFontHeight
-  ) {
+PccImage LoadLargeFontSheet(const FloppyArchive& archive) {
+  PccImage sheet = DecodeAsset(archive, "FON_2.PCC", DecodePcc);
+  if (sheet.width < kMinLargeFontWidth || sheet.height < kMinLargeFontHeight) {
     throw std::runtime_error("Unexpected FON_2 dimensions");
   }
 
-  return assets_out;
+  return sheet;
 }
 
 HudAssets LoadHudAssets(const FloppyArchive& archive) {
@@ -268,17 +253,6 @@ SpriteSheet LoadCharacterSprites(
   CharacterId character
 ) {
   return DecodeAsset(archive, CharacterSpec(character).srb_file, DecodeSrb);
-}
-
-SpriteSheet LoadCharacterCerealSprites(
-  const FloppyArchive& archive,
-  CharacterId character
-) {
-  return DecodeAsset(
-    archive,
-    CharacterSpec(character).cereal_srb_file,
-    DecodeSrb
-  );
 }
 
 TfmxBank LoadAudioBank(const FloppyArchive& archive, AudioBankId bank) {

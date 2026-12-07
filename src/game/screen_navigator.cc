@@ -142,10 +142,4 @@ bool ScreenNavigator::Step(bool skip_requested) {
   return false;
 }
 
-void ScreenNavigator::Cancel() noexcept {
-  stage_ = Stage::kIdle;
-  on_swap_ = nullptr;
-  hold_remaining_ = 0;
-}
-
 }  // namespace kellogg::game

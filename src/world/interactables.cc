@@ -268,15 +268,18 @@ void LevelInteractables::Step(WorldStepContext& ctx) {
     };
     if (
       !BoxesOverlap(player.Hitbox(), bbox) ||
-      player.PixelY() > bbox.top + assets::kTilePx
+      player.body.PixelY() > bbox.top + assets::kTilePx
     ) {
       continue;
     }
 
     box.broken = true;
-    BouncePlayerStomp(player);
+    LaunchPlayerSpring(player, kPlayerStompReboundVy, false);
     feedback.Emit(WorldEvent::kBoxBroken);
-    SpawnBoxFlakes(bbox.CenterX(), bbox.CenterY());
+    SpawnBoxFlakes(
+      box.x + (kCerealBoxHitWidth / 2),
+      box.y + (kCerealBoxHitHeight / 2)
+    );
     break;
   }
 
@@ -331,7 +334,9 @@ void LevelInteractables::Step(WorldStepContext& ctx) {
       flower.x + kFlowerHitWidth,
       flower.y + kFlowerHitHeight,
     };
-    if (BoxesOverlap(player.Hitbox(), fbox) && player.PixelY() <= fbox.bottom) {
+    if (
+      BoxesOverlap(player.Hitbox(), fbox) && player.body.PixelY() <= fbox.bottom
+    ) {
       LaunchPlayerSpring(player, kPlayerSpringVy, true);
       flower.compress_offset = kSpringCompressPx;
       feedback.Emit(WorldEvent::kSpringBounce);
@@ -372,7 +377,7 @@ void LevelInteractables::Step(WorldStepContext& ctx) {
     };
     if (
       BoxesOverlap(player.Hitbox(), cbox) &&
-      player.PixelY() <= cbox.top + assets::kTilePx
+      player.body.PixelY() <= cbox.top + assets::kTilePx
     ) {
       LaunchPlayerSpring(player, kPlayerJumpVy, false);
       cloud.triggered = true;
@@ -381,18 +386,20 @@ void LevelInteractables::Step(WorldStepContext& ctx) {
   }
 }
 
-void LevelInteractables::EmitSprites(RenderQueue& queue) const {
+void LevelInteractables::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {
   for (const PickupItem& item : pickups_) {
     if (item.collected) {
       continue;
     }
 
-    queue.Push(
-      RenderLayer::kActors,
-      PickupSpriteBank(item.type_id),
-      PickupSpriteId(item.type_id),
-      item.x,
-      item.y
+    queue.push_back(
+      {
+        .layer = RenderLayer::kActors,
+        .bank = PickupSpriteBank(item.type_id),
+        .sprite_id = PickupSpriteId(item.type_id),
+        .world_x = item.x,
+        .world_y = item.y,
+      }
     );
   }
 
@@ -401,12 +408,14 @@ void LevelInteractables::EmitSprites(RenderQueue& queue) const {
       continue;
     }
 
-    queue.Push(
-      RenderLayer::kActors,
-      SpriteBankId::kVitamin,
-      kSpriteCerealBox,
-      box.x,
-      box.y
+    queue.push_back(
+      {
+        .layer = RenderLayer::kActors,
+        .bank = SpriteBankId::kVitamin,
+        .sprite_id = kSpriteCerealBox,
+        .world_x = box.x,
+        .world_y = box.y,
+      }
     );
   }
 
@@ -416,22 +425,26 @@ void LevelInteractables::EmitSprites(RenderQueue& queue) const {
       /*facing=*/1,
       /*mirrorable=*/false
     );
-    queue.Push(
-      RenderLayer::kActors,
-      SpriteBankId::kCereal,
-      sid,
-      flake.body.PixelX(),
-      flake.body.PixelY()
+    queue.push_back(
+      {
+        .layer = RenderLayer::kActors,
+        .bank = SpriteBankId::kCereal,
+        .sprite_id = sid,
+        .world_x = flake.body.PixelX(),
+        .world_y = flake.body.PixelY(),
+      }
     );
   }
 
   for (const SpringFlower& flower : spring_flowers_) {
-    queue.Push(
-      RenderLayer::kActors,
-      SpriteBankId::kFlower,
-      kSpriteSpringFlower,
-      flower.x,
-      flower.y + flower.compress_offset
+    queue.push_back(
+      {
+        .layer = RenderLayer::kActors,
+        .bank = SpriteBankId::kFlower,
+        .sprite_id = kSpriteSpringFlower,
+        .world_x = flower.x,
+        .world_y = flower.y + flower.compress_offset,
+      }
     );
   }
 
@@ -442,12 +455,15 @@ void LevelInteractables::EmitSprites(RenderQueue& queue) const {
 
     const std::uint32_t anim_tick =
       cloud.triggered ? static_cast<std::uint32_t>(cloud.timer) : 0U;
-    queue.Push(
-      RenderLayer::kActors,
-      SpriteBankId::kCloud,
-      kCloudDissolveClip.SpriteIdAtTick(anim_tick, /*facing=*/1, false),
-      cloud.x,
-      cloud.y
+    queue.push_back(
+      {
+        .layer = RenderLayer::kActors,
+        .bank = SpriteBankId::kCloud,
+        .sprite_id =
+          kCloudDissolveClip.SpriteIdAtTick(anim_tick, /*facing=*/1, false),
+        .world_x = cloud.x,
+        .world_y = cloud.y,
+      }
     );
   }
 }

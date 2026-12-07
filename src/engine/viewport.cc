@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "engine/blitter.h"
+
 namespace kellogg::engine {
 namespace {
 
@@ -10,21 +12,20 @@ constexpr int kCenterDivisor = 2;
 
 }  // namespace
 
-ViewportRect FitViewport(
-  int logical_width,
-  int logical_height,
+Rect FitViewport(
+  AspectRatio aspect,
   int output_width,
   int output_height
 ) noexcept {
   if (
-    logical_width <= 0 || logical_height <= 0 || output_width <= 0 ||
+    aspect.width <= 0 || aspect.height <= 0 || output_width <= 0 ||
     output_height <= 0
   ) {
     return {};
   }
 
-  const auto lw = static_cast<std::int64_t>(logical_width);
-  const auto lh = static_cast<std::int64_t>(logical_height);
+  const auto lw = static_cast<std::int64_t>(aspect.width);
+  const auto lh = static_cast<std::int64_t>(aspect.height);
   const auto ow = static_cast<std::int64_t>(output_width);
   const auto oh = static_cast<std::int64_t>(output_height);
 
@@ -45,14 +46,6 @@ ViewportRect FitViewport(
     dst_w,
     dst_h,
   };
-}
-
-ViewportRect FitAspectViewport(
-  AspectRatio aspect,
-  int output_width,
-  int output_height
-) noexcept {
-  return FitViewport(aspect.width, aspect.height, output_width, output_height);
 }
 
 }  // namespace kellogg::engine

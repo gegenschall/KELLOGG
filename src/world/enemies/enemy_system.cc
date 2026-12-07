@@ -202,7 +202,7 @@ std::size_t EnemySystem::TrappedBubbleCount() const noexcept {
   return count;
 }
 
-void EnemySystem::EmitSprites(RenderQueue& queue) const {
+void EnemySystem::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {
   for (const EnemyInstance& enemy : active_) {
     if (
       const auto* snorkel = std::get_if<SnorkelingBehavior>(&enemy.behavior)
@@ -213,12 +213,15 @@ void EnemySystem::EmitSprites(RenderQueue& queue) const {
 
     const enemies::EnemyTraits traits =
       enemies::DescribeEnemyTraits(enemy.behavior);
-    queue.Push(
-      RenderLayer::kActors,
-      SpriteBankId::kEnemies,
-      enemy.anim.CurrentSpriteId(enemy.facing, traits.sprite_mirrorable),
-      enemy.body.PixelX(),
-      enemy.body.PixelY()
+    queue.push_back(
+      {
+        .layer = RenderLayer::kActors,
+        .bank = SpriteBankId::kEnemies,
+        .sprite_id =
+          enemy.anim.CurrentSpriteId(enemy.facing, traits.sprite_mirrorable),
+        .world_x = enemy.body.PixelX(),
+        .world_y = enemy.body.PixelY(),
+      }
     );
   }
 

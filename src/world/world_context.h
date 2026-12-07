@@ -39,20 +39,16 @@ enum class WorldEvent : std::uint8_t {
   kEnemyDefeated = 13,
 };
 
-[[nodiscard]] constexpr std::uint32_t WorldEventBit(WorldEvent event) noexcept {
-  return 1U << static_cast<unsigned>(event);
-}
-
 struct WorldFeedback {
   std::uint32_t events_mask = 0;
   std::uint32_t score_delta = 0;
 
   void Emit(WorldEvent event) noexcept {
-    events_mask |= WorldEventBit(event);
+    events_mask |= (1U << static_cast<unsigned>(event));
   }
 
   [[nodiscard]] bool Has(WorldEvent event) const noexcept {
-    return (events_mask & WorldEventBit(event)) != 0U;
+    return (events_mask & (1U << static_cast<unsigned>(event))) != 0U;
   }
 };
 

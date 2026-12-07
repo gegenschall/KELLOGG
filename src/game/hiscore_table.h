@@ -32,7 +32,6 @@ class HiscoreTable {
  public:
   HiscoreTable();
 
-  [[nodiscard]] static HiscoreTable Defaults();
   [[nodiscard]] static std::optional<HiscoreTable> Deserialize(
     std::span<const std::uint8_t> bytes
   );

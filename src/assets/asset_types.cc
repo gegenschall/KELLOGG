@@ -92,6 +92,8 @@ constexpr std::array<AudioBankSpec, kAudioBankCount> kAudioBankSpecs = {{
   },
 }};
 
+}  // namespace
+
 bool AsciiEqualsIgnoreCase(std::string_view a, std::string_view b) noexcept {
   if (a.size() != b.size()) {
     return false;
@@ -107,8 +109,6 @@ bool AsciiEqualsIgnoreCase(std::string_view a, std::string_view b) noexcept {
 
   return true;
 }
-
-}  // namespace
 
 const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept {
   const auto index = static_cast<std::size_t>(id);

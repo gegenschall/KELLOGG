@@ -5,13 +5,13 @@
 
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "engine/input_state.h"
 #include "world/kinematic_body.h"
 #include "world/player/player_controller.h"
 #include "world/player/player_internal.h"
 #include "world/player/player_state.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
-#include "world/world_input.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world::detail {
@@ -38,7 +38,7 @@ void LandAtY(PlayerState& player, int world_y, int slope_state = 0) noexcept {
 
 bool StepVerticalCollision(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   PlayerStepEvents& events
 ) noexcept {
   PlayerState& player = ctx.player;
@@ -49,13 +49,13 @@ bool StepVerticalCollision(
   const CharacterTraits& traits = TraitsForCharacter(player.character);
   const std::int32_t prev_y_fp = player.body.y_fp;
   const std::int32_t next_y_fp = player.body.y_fp + player.body.vy_fp;
-  const int next_x = player.PixelX();
+  const int next_x = player.body.PixelX();
   const int next_y = PxFromFixed(next_y_fp);
 
   if (player.body.vy_fp < 0) {
     if (
       traits.can_climb && input.up &&
-      CanGrabClimbable(map, collision, next_x, next_y - player.StandingHeight())
+      CanGrabClimbable(map, collision, next_x, next_y - traits.standing_height)
     ) {
       player.body.y_fp = next_y_fp;
       player.body.vx_fp = 0;
@@ -84,7 +84,7 @@ bool StepVerticalCollision(
   }
 
   player.body.y_fp = next_y_fp;
-  const int cur_y = player.PixelY();
+  const int cur_y = player.body.PixelY();
   const int prev_y = PxFromFixed(prev_y_fp);
   const bool was_grounded = player.IsGrounded();
 
@@ -99,7 +99,7 @@ bool StepVerticalCollision(
     }
   }
 
-  if (player.IsOnPlatform()) {
+  if (player.RidingPlatformId().has_value()) {
     return false;
   }
 
@@ -139,7 +139,7 @@ void ResolveWaterInteraction(WorldStepContext& ctx, int water_y) noexcept {
   WorldFeedback& feedback = ctx.feedback;
   const CharacterTraits& traits = TraitsForCharacter(player.character);
   const int surface_y = water_y + traits.water_offset;
-  if (player.PixelY() < surface_y) {
+  if (player.body.PixelY() < surface_y) {
     return;
   }
 
@@ -159,7 +159,7 @@ void ResolveWaterInteraction(WorldStepContext& ctx, int water_y) noexcept {
       if (!ApplyPlayerDamage(
             player,
             kStandardDamageHp,
-            player.PixelX() + player.facing,
+            player.body.PixelX() + player.facing,
             feedback
           )) {
         LaunchPlayerSpring(player, kPlayerJumpVy, false);
@@ -173,7 +173,7 @@ void ResolveWaterInteraction(WorldStepContext& ctx, int water_y) noexcept {
 
 void StepKinematicsAndWorld(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   PlayerStepEvents& events
 ) noexcept {
   PlayerState& player = ctx.player;
@@ -221,14 +221,14 @@ void StepKinematicsAndWorld(
 
   // Matches START.EXE 1010:64c0: if climbing a slope pushed the player's head
   // into a ceiling, revert the step and stop horizontal motion.
-  if (player.IsOnSlope() && player.body.y_fp < prev_y_fp) {
+  if (player.SlopeState() != 0 && player.body.y_fp < prev_y_fp) {
     std::optional<TileCoord> slope_ceiling_tile;
     if (
       CheckCeilingCollision(
         map,
         collision,
-        player.PixelX(),
-        player.PixelY(),
+        player.body.PixelX(),
+        player.body.PixelY(),
         player.CurrentHeight(),
         false,
         slope_ceiling_tile

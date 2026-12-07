@@ -43,7 +43,7 @@ void AccelerateHorizontal(
       vx_fp = std::max(vx_fp - decel, max_vx);
     }
   } else {
-    vx_fp = ApproachZero(vx_fp, decel);
+    vx_fp = Approach(vx_fp, std::int32_t{0}, decel);
   }
 }
 

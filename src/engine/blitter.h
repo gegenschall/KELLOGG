@@ -50,8 +50,6 @@ class Blitter {
   // Returns a blitter on the same target clipped to ClipRect() ∩ rect.
   [[nodiscard]] Blitter Clipped(Rect rect) const noexcept;
 
-  void Plot(int x, int y, std::uint8_t color) noexcept;
-
   void FillRect(Rect rect, std::uint8_t color) noexcept;
 
   void BlitOpaque(SurfaceView src, int dst_x, int dst_y) noexcept;

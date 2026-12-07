@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "assets/asset_types.h"
 #include "assets/level_loader.h"
@@ -11,6 +12,7 @@
 #include "game/screen_helpers.h"
 #include "presentation/hud_renderer.h"
 #include "presentation/screen_layout.h"
+#include "presentation/small_font_renderer.h"
 #include "presentation/sprite_renderer.h"
 #include "presentation/tile_map_renderer.h"
 #include "presentation/water_line.h"
@@ -36,93 +38,7 @@ constexpr std::array<world::RenderLayer, 3> kRenderLayers = {
   world::RenderLayer::kPlayer,
 };
 
-void DrawPlayfieldSprites(
-  engine::Blitter& playfield,
-  const GameplayRenderView& view,
-  const world::CameraState& camera,
-  int water_screen_y
-) {
-  world::RenderQueue queue;
-  view.world.EmitSprites(queue);
-
-  for (const world::RenderLayer layer : kRenderLayers) {
-    for (const world::SpriteDrawCmd& cmd : queue.Commands()) {
-      if (cmd.layer != layer) {
-        continue;
-      }
-
-      const assets::SpriteFrame* frame = GameplayRenderer::ResolveSpriteFrame(
-        view.level_assets,
-        view.sprite_assets,
-        cmd.bank,
-        cmd.sprite_id
-      );
-      if (frame == nullptr) {
-        continue;
-      }
-
-      const presentation::SpriteDrawParams params{
-        .water_screen_y = water_screen_y,
-        .white_flash = cmd.white_flash,
-      };
-      presentation::DrawSprite(
-        playfield,
-        *frame,
-        cmd.world_x - camera.x,
-        cmd.world_y - camera.y,
-        params
-      );
-    }
-  }
-}
-
-void DrawOverlayBanner(
-  engine::Blitter& playfield,
-  const GameplayRenderView& view
-) noexcept {
-  if (!view.paused && !view.world.TimedOut()) {
-    return;
-  }
-
-  const int box_x = kScreenCenterX - (kBannerBoxWidth / kHalfDivisor);
-  const int box_y = kBannerCenterY - kBannerBoxPadY;
-  playfield.FillRect(
-    {box_x, box_y, kBannerBoxWidth, kBannerBoxHeight},
-    kBannerBgColor
-  );
-  view.small_font.DrawCentered(
-    playfield,
-    kScreenCenterX,
-    kBannerCenterY,
-    view.paused ? view.strings.pause_banner : view.strings.time_out_banner
-  );
-}
-
-void DrawHud(
-  engine::Blitter& blitter,
-  const GameplayRenderView& view
-) noexcept {
-  const world::LevelInventory& inv = view.world.Inventory();
-  const presentation::HudState hud{
-    .flakes = inv.collected_flakes,
-    .keys_mask = inv.keys_mask,
-    .score = view.run_state.score,
-    .health_half_hearts = view.world.Player().health,
-    .lives = view.run_state.lives,
-    .timer_seconds = view.world.TimerSeconds(),
-  };
-  presentation::DrawHudBar(
-    blitter,
-    view.hud_assets,
-    view.level_assets.character_sprites,
-    hud,
-    presentation::kPlayfieldHeight
-  );
-}
-
-}  // namespace
-
-const assets::SpriteFrame* GameplayRenderer::ResolveSpriteFrame(
+const assets::SpriteFrame* ResolveSpriteFrame(
   const assets::LevelAssets& level_assets,
   const assets::GameplaySpriteAssets& sprite_assets,
   world::SpriteBankId bank,
@@ -174,12 +90,95 @@ const assets::SpriteFrame* GameplayRenderer::ResolveSpriteFrame(
   return frame;
 }
 
-void GameplayRenderer::Render(
+void DrawPlayfieldSprites(
+  engine::Blitter& playfield,
+  const GameplayRenderView& view,
+  const world::CameraState& camera,
+  int water_screen_y
+) {
+  std::vector<world::SpriteDrawCmd> queue;
+  view.world.EmitSprites(queue);
+
+  for (const world::RenderLayer layer : kRenderLayers) {
+    for (const world::SpriteDrawCmd& cmd : queue) {
+      if (cmd.layer != layer) {
+        continue;
+      }
+
+      const assets::SpriteFrame* frame = ResolveSpriteFrame(
+        view.level_assets,
+        view.sprite_assets,
+        cmd.bank,
+        cmd.sprite_id
+      );
+      if (frame == nullptr) {
+        continue;
+      }
+
+      const presentation::SpriteDrawParams params{
+        .water_screen_y = water_screen_y,
+        .white_flash = cmd.white_flash,
+      };
+      presentation::DrawSprite(
+        playfield,
+        *frame,
+        cmd.world_x - camera.x,
+        cmd.world_y - camera.y,
+        params
+      );
+    }
+  }
+}
+
+void DrawOverlayBanner(
+  engine::Blitter& playfield,
+  const GameplayRenderView& view
+) noexcept {
+  if (!view.paused && !view.world.TimedOut()) {
+    return;
+  }
+
+  const int box_x = kScreenCenterX - (kBannerBoxWidth / kHalfDivisor);
+  const int box_y = kBannerCenterY - kBannerBoxPadY;
+  playfield.FillRect(
+    {box_x, box_y, kBannerBoxWidth, kBannerBoxHeight},
+    kBannerBgColor
+  );
+  presentation::DrawSmallTextCentered(
+    playfield,
+    view.small_font,
+    kScreenCenterX,
+    kBannerCenterY,
+    view.paused ? view.strings.pause_banner : view.strings.time_out_banner
+  );
+}
+
+void DrawHud(
   engine::Blitter& blitter,
   const GameplayRenderView& view
-) {
+) noexcept {
+  const world::LevelInventory& inv = view.world.Inventory();
+  const presentation::HudState hud{
+    .flakes = inv.collected_flakes,
+    .keys_mask = inv.keys_mask,
+    .score = view.run_state.score,
+    .health_half_hearts = view.world.Player().health,
+    .lives = view.run_state.lives,
+    .timer_seconds = view.world.TimerSeconds(),
+  };
+  presentation::DrawHudBar(
+    blitter,
+    view.hud_assets,
+    view.level_assets.character_sprites,
+    hud
+  );
+}
+
+}  // namespace
+
+void RenderGameplay(engine::Blitter& blitter, const GameplayRenderView& view) {
   const world::CameraState& camera = view.world.Camera();
-  const std::optional<int> water_world_y = view.world.WaterWorldY();
+  const std::optional<int> water_world_y = view.world.Area().WaterLine();
   const int water_screen_y = water_world_y.has_value()
                                ? (*water_world_y - camera.y)
                                : presentation::kNoWaterLine;

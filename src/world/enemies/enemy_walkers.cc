@@ -124,13 +124,13 @@ void StepChargingAnt(
       IsPlayerInAttackBand(
         enemy.body.PixelX(),
         enemy.body.PixelY(),
-        ctx.player.PixelX(),
-        ctx.player.PixelY(),
+        ctx.player.body.PixelX(),
+        ctx.player.body.PixelY(),
         kEnemyAttackTriggerRangePx,
         kChargerAttackDyPx
       )
     ) {
-      enemy.facing = ctx.player.PixelX() >= enemy.body.PixelX() ? 1 : -1;
+      enemy.facing = ctx.player.body.PixelX() >= enemy.body.PixelX() ? 1 : -1;
       state.phase = ChargePhase::kDashing;
       state.timer = 0;
       enemy.anim.Reset(kChargerDashClip);

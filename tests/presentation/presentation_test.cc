@@ -59,16 +59,15 @@ TEST_CASE(
   REQUIRE(fb.Pixels()[20U * 32U] == kBackgroundIndex);
 
   // Synthetic TileBank without FloppyArchive renders above/below water split.
-  assets::TileSet world_tiles;
   assets::Tile solid_tile{};
   solid_tile.pixels.fill(
     0x95U
   );  // high bit set -> masked above water, kept below
-  world_tiles.tiles.push_back(solid_tile);
+  const std::vector<assets::Tile> world_tiles = {solid_tile};
 
   assets::TileBank synthetic_bank;
-  synthetic_bank.SetWorldTiles(world_tiles, assets::TileSet{});
-  REQUIRE(synthetic_bank.HasSlot(0U));
+  synthetic_bank.SetWorldTiles(world_tiles, {});
+  REQUIRE(synthetic_bank.At(0U) != nullptr);
 
   engine::Framebuffer water_fb(16, 16);
   engine::Blitter water_blitter(water_fb);
@@ -79,9 +78,6 @@ TEST_CASE(
   DrawTileMap(water_blitter, single_map, synthetic_bank, {.x = 0, .y = 0}, 8);
   REQUIRE(water_fb.Pixels()[0U] == 0x15U);
   REQUIRE(water_fb.Pixels()[8U * 16U] == 0x95U);
-
-  REQUIRE(TileIndexMask(false) == kAboveWaterIndexMask);
-  REQUIRE(TileIndexMask(true) == kKeepAllIndexBits);
 
   // GameplayPlayfieldFadeMask sets 0..63 and 128..191 and preserves HUD bands.
   const engine::PaletteMask mask = GameplayPlayfieldFadeMask();
@@ -147,10 +143,10 @@ TEST_CASE(
     assets::WorldId::kWorld1,
     assets::CharacterId::kTony
   );
-  REQUIRE(bank.HasSlot(0));
-  REQUIRE(bank.HasSlot(assets::TileBank::kCerealBaseSlot));
-  REQUIRE(bank.HasSlot(assets::TileBank::kAnimatedBaseSlot));
-  REQUIRE_FALSE(bank.HasSlot(assets::TileBank::kSnakeBaseSlot));
+  REQUIRE(bank.At(0) != nullptr);
+  REQUIRE(bank.At(assets::TileBank::kCerealBaseSlot) != nullptr);
+  REQUIRE(bank.At(assets::TileBank::kAnimatedBaseSlot) != nullptr);
+  REQUIRE(bank.At(assets::TileBank::kSnakeBaseSlot) == nullptr);
 
   // Verify mid-level character collectible reload keeps world tiles intact.
   assets::LoadTileBankCharacterCollectibles(
@@ -159,8 +155,8 @@ TEST_CASE(
     assets::WorldId::kWorld1,
     assets::CharacterId::kSmacks
   );
-  REQUIRE(bank.HasSlot(0));
-  REQUIRE(bank.HasSlot(assets::TileBank::kCerealBaseSlot));
+  REQUIRE(bank.At(0) != nullptr);
+  REQUIRE(bank.At(assets::TileBank::kCerealBaseSlot) != nullptr);
 
   const auto hud_assets = assets::LoadHudAssets(archive);
   const auto tony_srb =
@@ -174,7 +170,7 @@ TEST_CASE(
   );
 
   const int cam_y = static_cast<int>(area.water_y) - 80;
-  engine::Framebuffer fb(kScreenWidth, kScreenHeight);
+  engine::Framebuffer fb(engine::kLogicalWidth, engine::kLogicalHeight);
   engine::Blitter playfield(fb, kPlayfieldRect);
   DrawTileMap(playfield, map, bank, {.x = 0, .y = cam_y}, area.WaterLine());
 
@@ -192,7 +188,7 @@ TEST_CASE(
   REQUIRE_FALSE(any_above_high_bit);
 
   int underwater_high_bit_count = 0;
-  for (int y = 80; y < kPlayfieldHeight; ++y) {
+  for (int y = 80; y < engine::kPlayfieldHeight; ++y) {
     for (int x = 0; x < fb.Width(); ++x) {
       if (
         (pixels[static_cast<std::size_t>(y * fb.Width() + x)] & 0x80U) != 0U
@@ -220,10 +216,16 @@ TEST_CASE(
     .lives = 4,
     .timer_seconds = 185,
   };
-  engine::Blitter hud_blitter(fb, kHudRect);
+  const engine::Rect hud_rect{
+    .x = 0,
+    .y = engine::kPlayfieldHeight,
+    .width = engine::kLogicalWidth,
+    .height = kHudHeight,
+  };
+  engine::Blitter hud_blitter(fb, hud_rect);
   DrawHudBar(hud_blitter, hud_assets, tony_srb, hud);
   const std::size_t hud_offset =
-    static_cast<std::size_t>(kPlayfieldHeight * fb.Width());
+    static_cast<std::size_t>(engine::kPlayfieldHeight * fb.Width());
   const auto hud_nonzero = std::count_if(
     pixels.begin() + static_cast<std::ptrdiff_t>(hud_offset),
     pixels.end(),
@@ -238,23 +240,21 @@ TEST_CASE(
 }
 
 TEST_CASE(
-  "SmallFontRenderer and LargeFontRenderer measure and render text",
+  "Small and large font renderers measure and render text",
   "[original_data]"
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const SmallFontRenderer small_font(assets::LoadSmallFontAssets(archive));
-  const LargeFontRenderer large_font(assets::LoadLargeFontAssets(archive));
-
-  REQUIRE(small_font.GlyphHeight() == SmallFontRenderer::kGlyphHeight);
-  REQUIRE(large_font.GlyphHeight() == LargeFontRenderer::kGlyphHeight);
+  const assets::SmallFontAssets small_font =
+    assets::LoadSmallFontAssets(archive);
+  const assets::PccImage large_font_sheet = assets::LoadLargeFontSheet(archive);
 
   engine::Framebuffer fb(320, 200);
   engine::Blitter blitter(fb);
 
   fb.Clear(0);
-  REQUIRE(small_font.MeasureWidth("ÄÖÜß 123!") == 9 * 9);
-  small_font.DrawCentered(blitter, 160, 8, "HALLO ÄÖÜß 123!");
+  REQUIRE(MeasureSmallFontWidth("ÄÖÜß 123!") == 9 * 9);
+  DrawSmallTextCentered(blitter, small_font, 160, 8, "HALLO ÄÖÜß 123!");
   const auto small_drawn =
     std::count_if(fb.Pixels().begin(), fb.Pixels().end(), [](std::uint8_t px) {
       return px != 0;
@@ -262,9 +262,9 @@ TEST_CASE(
   REQUIRE(small_drawn > 100);
   REQUIRE(assets::ComputeCrc32(fb.Pixels()) == 0x57C4D79FU);
 
-  // Explicit advance overload renders without copying the font.
+  // Explicit advance parameter renders without copying the font.
   fb.Clear(0);
-  small_font.Draw(blitter, 10, 8, "HALLO", 8);
+  DrawSmallText(blitter, small_font, 10, 8, "HALLO", 8);
   const auto compact_drawn =
     std::count_if(fb.Pixels().begin(), fb.Pixels().end(), [](std::uint8_t px) {
       return px != 0;
@@ -273,8 +273,8 @@ TEST_CASE(
   REQUIRE(assets::ComputeCrc32(fb.Pixels()) == 0x7C97A29DU);
 
   fb.Clear(0);
-  REQUIRE(large_font.MeasureWidth("START") == 5 * 16);
-  large_font.DrawCentered(blitter, 160, 40, "START");
+  REQUIRE(MeasureLargeFontWidth("START") == 5 * 16);
+  DrawLargeTextCentered(blitter, large_font_sheet, 160, 40, "START");
   const auto large_drawn =
     std::count_if(fb.Pixels().begin(), fb.Pixels().end(), [](std::uint8_t px) {
       return px != 0;

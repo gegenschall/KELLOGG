@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "platform/audio_output.h"
 
 namespace kellogg::platform {
@@ -36,7 +37,7 @@ TEST_CASE(
   config.window_height = 200;
 
   HostCallbacks callbacks{
-    .tick = [](const InputSnapshot&) {},
+    .tick = [](const engine::InputState&) {},
     .render_frame = [&]() -> FrameView {
       ++render_calls;
       return {.framebuffer = &fb, .palette = &pal};
@@ -67,7 +68,7 @@ TEST_CASE("Application routes keyboard input and honors should_quit") {
 
   HostCallbacks callbacks{
     .tick =
-      [&](const InputSnapshot& input) {
+      [&](const engine::InputState& input) {
         if (input.back_pressed) {
           saw_back = true;
         }
@@ -112,7 +113,7 @@ TEST_CASE(
   config.lock_to_display_refresh = true;
 
   HostCallbacks callbacks{
-    .tick = [](const InputSnapshot&) {},
+    .tick = [](const engine::InputState&) {},
     .render_frame = [&]() -> FrameView {
       ++render_calls;
       return {.framebuffer = &fb, .palette = &pal};

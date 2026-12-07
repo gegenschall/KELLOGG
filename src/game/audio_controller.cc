@@ -59,32 +59,8 @@ void AudioController::PlayBankSubsong(
   synthesizer_.PlaySubsong(subsong, loop);
 }
 
-void AudioController::StopMusic() noexcept {
-  synthesizer_.StopMusic();
-}
-
-void AudioController::TriggerSfx(std::size_t sfx_index) {
-  synthesizer_.TriggerSfx(sfx_index);
-}
-
 void AudioController::TriggerSfx(audio::SfxId sfx) {
-  TriggerSfx(static_cast<std::size_t>(sfx));
-}
-
-void AudioController::SetMusicEnabled(bool enabled) noexcept {
-  synthesizer_.SetMusicEnabled(enabled);
-}
-
-void AudioController::SetSfxEnabled(bool enabled) noexcept {
-  synthesizer_.SetSfxEnabled(enabled);
-}
-
-bool AudioController::MusicEnabled() const noexcept {
-  return synthesizer_.MusicEnabled();
-}
-
-bool AudioController::SfxEnabled() const noexcept {
-  return synthesizer_.SfxEnabled();
+  synthesizer_.TriggerSfx(static_cast<std::size_t>(sfx));
 }
 
 }  // namespace kellogg::game

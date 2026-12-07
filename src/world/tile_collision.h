@@ -43,18 +43,8 @@ class TileCollision {
  public:
   explicit TileCollision(assets::WorldId world) noexcept;
 
-  [[nodiscard]] assets::WorldId World() const noexcept {
-    return world_;
-  }
-
   [[nodiscard]] std::uint16_t FlagsForTile(
     std::uint16_t tile_index
-  ) const noexcept;
-
-  [[nodiscard]] std::uint16_t RawWordAtTile(
-    const assets::TileMap& map,
-    int tx,
-    int ty
   ) const noexcept;
 
   [[nodiscard]] std::uint16_t TileIndexAtPixel(
@@ -79,14 +69,6 @@ class TileCollision {
   // Returns exact surface Y and slope direction (+1 '/', -1 '\') if the tile
   // at (world_x, world_y) is a 1:2 slope; otherwise std::nullopt.
   [[nodiscard]] std::optional<SlopeHit> SlopeAt(
-    const assets::TileMap& map,
-    int world_x,
-    int world_y
-  ) const noexcept;
-
-  // Returns exact surface Y in world pixels if the tile at (world_x, world_y)
-  // is a 1:2 slope; otherwise std::nullopt.
-  [[nodiscard]] std::optional<int> SlopeSurfaceYAt(
     const assets::TileMap& map,
     int world_x,
     int world_y

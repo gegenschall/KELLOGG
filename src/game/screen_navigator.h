@@ -73,11 +73,6 @@ class ScreenNavigator {
   // transition is in progress (consuming normal screen input).
   bool Step(bool skip_requested);
 
-  // Aborts any active transition and drops the pending swap callback, leaving
-  // the fader at its current palette; the caller must enter the next screen
-  // and set its palette directly.
-  void Cancel() noexcept;
-
   [[nodiscard]] bool IsTransitioning() const noexcept {
     return stage_ != Stage::kIdle;
   }

@@ -77,10 +77,6 @@ struct SmallFontAssets {
   PccImage symbols;
 };
 
-struct LargeFontAssets {
-  PccImage sheet;
-};
-
 struct HudAssets {
   PccImage bar;         // GAMEBAR.PCC (320x25, bottom split-screen band)
   SpriteSheet sprites;  // GAMEBAR.SRB (digits, hearts, keys, sparkles)
@@ -136,6 +132,10 @@ struct SwitchBoothAssets {
 );
 [[nodiscard]] std::optional<WorldId> TryWorldFromStem(
   std::string_view stem
+) noexcept;
+[[nodiscard]] bool AsciiEqualsIgnoreCase(
+  std::string_view a,
+  std::string_view b
 ) noexcept;
 [[nodiscard]] bool LevelUsesBossSnake(std::string_view stem) noexcept;
 

@@ -8,6 +8,7 @@
 #include <optional>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "assets/ico.h"
 #include "assets/level.h"
@@ -377,7 +378,7 @@ void CarryRidingPlayer(
           env.map,
           env.collision,
           probe_x,
-          player.PixelY(),
+          player.body.PixelY(),
           player.CurrentHeight(),
           false
         )) {
@@ -396,7 +397,7 @@ void CarryRidingPlayer(
       CheckCeilingCollision(
         env.map,
         env.collision,
-        player.PixelX(),
+        player.body.PixelX(),
         PxFromFixed(next_y_fp),
         player.CurrentHeight(),
         false,
@@ -418,8 +419,8 @@ void DismountToGroundOrFall(const WorldEnv& env, PlayerState& player) noexcept {
   }
 
   grounded->riding_platform_id.reset();
-  const int px = player.PixelX();
-  const int py = player.PixelY();
+  const int px = player.body.PixelX();
+  const int py = player.body.PixelY();
 
   if (
     const auto slope = ProbeSlope(env.map, env.collision, px, py);
@@ -591,7 +592,7 @@ void MovingPlatforms::ResolveRiding(WorldStepContext& ctx) noexcept {
     const MovingPlatform& plat = platforms_[*riding_id];
     const int plat_x = PxFromFixed(plat.x_fp);
     const int plat_y = PxFromFixed(plat.y_fp);
-    const int px = player.PixelX();
+    const int px = player.body.PixelX();
 
     if (
       !player_can_stand || IsPlatformSubmerged(plat_y, ctx.env.water_world_y) ||
@@ -604,8 +605,8 @@ void MovingPlatforms::ResolveRiding(WorldStepContext& ctx) noexcept {
       active_ride = riding_id;
     }
   } else if (player_can_stand) {
-    const int px = player.PixelX();
-    const int py = player.PixelY();
+    const int px = player.body.PixelX();
+    const int py = player.body.PixelY();
 
     for (std::size_t i = 0; i < platforms_.size(); ++i) {
       MovingPlatform& plat = platforms_[i];
@@ -664,14 +665,16 @@ void MovingPlatforms::ResolveRiding(WorldStepContext& ctx) noexcept {
   }
 }
 
-void MovingPlatforms::EmitSprites(RenderQueue& queue) const {
+void MovingPlatforms::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {
   for (const MovingPlatform& plat : platforms_) {
-    queue.Push(
-      RenderLayer::kActors,
-      SpriteBankId::kPlatform,
-      plat.sprite_id,
-      PxFromFixed(plat.x_fp),
-      PxFromFixed(plat.y_fp)
+    queue.push_back(
+      {
+        .layer = RenderLayer::kActors,
+        .bank = SpriteBankId::kPlatform,
+        .sprite_id = plat.sprite_id,
+        .world_x = PxFromFixed(plat.x_fp),
+        .world_y = PxFromFixed(plat.y_fp),
+      }
     );
   }
 }

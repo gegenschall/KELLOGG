@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "assets/asset_types.h"
 #include "assets/binary_reader.h"
 #include "assets/zip_implode.h"
 
@@ -29,22 +30,6 @@ constexpr std::string_view kPreMemberName = "PCKELL.PRE";
 constexpr std::string_view kGameDataPrefix = "GAMEDATA\\";
 constexpr std::string_view kBobExtension = ".BOB";
 constexpr std::string_view kSrbExtension = ".SRB";
-
-bool AsciiEqualsIgnoreCase(std::string_view a, std::string_view b) noexcept {
-  if (a.size() != b.size()) {
-    return false;
-  }
-
-  for (std::size_t i = 0; i < a.size(); ++i) {
-    const auto ca = std::toupper(static_cast<unsigned char>(a[i]));
-    const auto cb = std::toupper(static_cast<unsigned char>(b[i]));
-    if (ca != cb) {
-      return false;
-    }
-  }
-
-  return true;
-}
 
 std::filesystem::path FindArchiveFileInDirectory(
   const std::filesystem::path& dir

@@ -3,8 +3,8 @@
 
 #include <optional>
 
+#include "engine/input_state.h"
 #include "world/kinematic_body.h"
-#include "world/world_input.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world {
@@ -19,7 +19,7 @@ struct PlayerStepEvents {
 
 PlayerStepEvents StepPlayerController(
   WorldStepContext& ctx,
-  const WorldInput& input
+  const engine::InputState& input
 ) noexcept;
 
 }  // namespace kellogg::world

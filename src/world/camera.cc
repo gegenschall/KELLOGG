@@ -4,13 +4,14 @@
 
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "engine/framebuffer.h"
 #include "world/world_utils.h"
 
 namespace kellogg::world {
 namespace {
 
-constexpr int kHalfWidth = kPlayfieldWidth / 2;
-constexpr int kHalfHeight = kPlayfieldHeight / 2;
+constexpr int kHalfWidth = engine::kLogicalWidth / 2;
+constexpr int kHalfHeight = engine::kPlayfieldHeight / 2;
 constexpr int kLookDownMaxPanPx = 32;
 constexpr int kLookDownPanStepPx = 2;
 constexpr int kCameraDeadzoneLeft = 129;
@@ -25,11 +26,11 @@ void ClampCameraToMap(
 ) noexcept {
   const int max_cam_x = std::max(
     0,
-    static_cast<int>(map.width) * assets::kTilePx - kPlayfieldWidth
+    static_cast<int>(map.width) * assets::kTilePx - engine::kLogicalWidth
   );
   const int max_cam_y = std::max(
     0,
-    static_cast<int>(map.height) * assets::kTilePx - kPlayfieldHeight
+    static_cast<int>(map.height) * assets::kTilePx - engine::kPlayfieldHeight
   );
   camera.x = std::clamp(camera.x, 0, max_cam_x);
   camera.y = std::clamp(camera.y, 0, max_cam_y);

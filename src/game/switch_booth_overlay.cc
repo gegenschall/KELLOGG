@@ -7,8 +7,8 @@
 #include "assets/asset_types.h"
 #include "assets/pcc.h"
 #include "engine/blitter.h"
+#include "engine/input_state.h"
 #include "game/game_strings.h"
-#include "game/input_state.h"
 #include "game/run_state.h"
 #include "game/screen_helpers.h"
 #include "presentation/palette.h"
@@ -60,7 +60,7 @@ void DrawOutlineRect(
 
 SwitchBoothOverlay::SwitchBoothOverlay(
   const assets::SwitchBoothAssets& assets,
-  const presentation::SmallFontRenderer& small_font,
+  const assets::SmallFontAssets& small_font,
   const GameStrings& strings
 ) noexcept
     : assets_(assets),
@@ -82,7 +82,7 @@ void SwitchBoothOverlay::Open(assets::CharacterId current) noexcept {
 }
 
 SwitchBoothStepResult SwitchBoothOverlay::Tick(
-  const InputState& input,
+  const engine::InputState& input,
   const RunState& run_state
 ) noexcept {
   if (!open_) {
@@ -116,8 +116,9 @@ void SwitchBoothOverlay::Render(
   engine::Blitter& blitter,
   const RunState& run_state
 ) const noexcept {
-  small_font_.DrawCentered(
+  presentation::DrawSmallTextCentered(
     blitter,
+    small_font_,
     kScreenCenterX,
     kSwitchPromptY,
     strings_.switch_character_prompt

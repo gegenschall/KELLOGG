@@ -187,19 +187,23 @@ void HostileProjectilePool::Step(WorldStepContext& ctx) noexcept {
   });
 }
 
-void HostileProjectilePool::EmitSprites(RenderQueue& queue) const {
+void HostileProjectilePool::EmitSprites(
+  std::vector<SpriteDrawCmd>& queue
+) const {
   for (const HostileProjectile& proj : projectiles_) {
     const std::uint16_t base =
       proj.kind == HostileProjectileKind::kHorizontalShot
         ? kSpriteHorizontalShotBase
         : kSpriteArcShotBase;
     const std::uint16_t sid = ApplyFacingMirror(base, proj.facing, true);
-    queue.Push(
-      RenderLayer::kActors,
-      SpriteBankId::kEnemies,
-      sid,
-      proj.body.PixelX(),
-      proj.body.PixelY()
+    queue.push_back(
+      {
+        .layer = RenderLayer::kActors,
+        .bank = SpriteBankId::kEnemies,
+        .sprite_id = sid,
+        .world_x = proj.body.PixelX(),
+        .world_y = proj.body.PixelY(),
+      }
     );
   }
 }

@@ -5,24 +5,23 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/level_loader.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "game/audio_controller.h"
 #include "game/game_strings.h"
 #include "game/gameplay_screen.h"
-#include "game/input_state.h"
 #include "game/run_state.h"
-#include "presentation/small_font_renderer.h"
 #include "support/original_data.h"
 #include "world/enemies/enemy_types.h"
 #include "world/entity_ids.h"
 #include "world/level_world.h"
 #include "world/render_queue.h"
-#include "world/world_input.h"
 
 namespace kellogg::game {
 namespace {
@@ -38,9 +37,7 @@ TEST_CASE(
     assets::LoadGameplaySpriteAssets(archive);
   const assets::SwitchBoothAssets switch_booth_assets =
     assets::LoadSwitchBoothAssets(archive);
-  const presentation::SmallFontRenderer font(
-    assets::LoadSmallFontAssets(archive)
-  );
+  const assets::SmallFontAssets font = assets::LoadSmallFontAssets(archive);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
   RunState run_state;
@@ -59,22 +56,23 @@ TEST_CASE(
 
   (void)screen.Enter(1);
   REQUIRE(screen.LevelNumber() == 1);
-  REQUIRE(screen.ActiveCharacter() == assets::CharacterId::kTony);
-  REQUIRE(screen.TimerSeconds() == 599);
+  REQUIRE(screen.World() != nullptr);
+  REQUIRE(screen.World()->Player().character == assets::CharacterId::kTony);
+  REQUIRE(screen.World()->TimerSeconds() == 599);
 
-  const int start_x = screen.PlayerX();
+  const int start_x = screen.World()->Player().body.PixelX();
 
   // Walk right for 70 ticks (1 second): player moves right and timer
   // decrements.
-  InputState walk_right;
+  engine::InputState walk_right;
   walk_right.right = true;
   for (int i = 0; i < 70; ++i) {
     const GameplayStepResult res = screen.Tick(walk_right);
     REQUIRE(res.action == GameplayAction::kNone);
   }
 
-  REQUIRE(screen.PlayerX() > start_x);
-  REQUIRE(screen.TimerSeconds() == 598);
+  REQUIRE(screen.World()->Player().body.PixelX() > start_x);
+  REQUIRE(screen.World()->TimerSeconds() == 598);
 
   // Render() populates the 320x200 framebuffer independently of Tick().
   engine::Framebuffer fb(engine::kLogicalWidth, engine::kLogicalHeight);
@@ -83,27 +81,27 @@ TEST_CASE(
   REQUIRE(fb.Height() == engine::kLogicalHeight);
 
   // Pause toggle freezes timer and movement.
-  InputState toggle_pause;
+  engine::InputState toggle_pause;
   toggle_pause.pause_pressed = true;
   (void)screen.Tick(toggle_pause);
   REQUIRE(screen.IsPaused());
 
-  const int paused_x = screen.PlayerX();
+  const int paused_x = screen.World()->Player().body.PixelX();
   for (int i = 0; i < 75; ++i) {
     (void)screen.Tick(walk_right);
   }
 
-  REQUIRE(screen.PlayerX() == paused_x);
-  REQUIRE(screen.TimerSeconds() == 598);
+  REQUIRE(screen.World()->Player().body.PixelX() == paused_x);
+  REQUIRE(screen.World()->TimerSeconds() == 598);
 
   // Unpause and test cheat character switch ('2' -> Smacks).
   (void)screen.Tick(toggle_pause);
   REQUIRE_FALSE(screen.IsPaused());
 
-  InputState swap_smacks;
+  engine::InputState swap_smacks;
   swap_smacks.digit_pressed = '2';
   (void)screen.Tick(swap_smacks);
-  REQUIRE(screen.ActiveCharacter() == assets::CharacterId::kSmacks);
+  REQUIRE(screen.World()->Player().character == assets::CharacterId::kSmacks);
   REQUIRE(run_state.character == assets::CharacterId::kSmacks);
 }
 
@@ -129,15 +127,15 @@ TEST_CASE(
       world::kPlayerMaxHealth
     );
 
-    REQUIRE(world.Enemies().Spawns().Size() > 0);
+    REQUIRE_FALSE(world.Enemies().Spawns().Slots().empty());
 
     // Step 120 ticks and verify every emitted enemy sprite resolves cleanly.
-    world::WorldInput idle{};
+    const engine::InputState idle{};
     for (int t = 0; t < 120; ++t) {
       (void)world.Step(idle);
-      world::RenderQueue queue;
+      std::vector<world::SpriteDrawCmd> queue;
       world.EmitSprites(queue);
-      for (const world::SpriteDrawCmd& cmd : queue.Commands()) {
+      for (const world::SpriteDrawCmd& cmd : queue) {
         if (cmd.bank == world::SpriteBankId::kEnemies) {
           REQUIRE(sprites.enemy_sprites.Find(cmd.sprite_id) != nullptr);
         }

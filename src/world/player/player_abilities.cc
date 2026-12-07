@@ -5,13 +5,13 @@
 
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "engine/input_state.h"
 #include "world/kinematic_body.h"
 #include "world/player/player_controller.h"
 #include "world/player/player_internal.h"
 #include "world/player/player_state.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
-#include "world/world_input.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world::detail {
@@ -48,15 +48,17 @@ void StepClimbingMode(WorldStepContext& ctx) noexcept {
     return;
   }
 
+  const int standing_height =
+    TraitsForCharacter(player.character).standing_height;
   const int dir = climb->dir;
   if (dir > 0) {
     int target_y = std::max(
       0,
-      ((player.PixelY() - player.StandingHeight()) / assets::kTilePx) *
+      ((player.body.PixelY() - standing_height) / assets::kTilePx) *
         assets::kTilePx
     );
     if (
-      (collision.FlagsAtPixel(map, player.PixelX(), target_y) &
+      (collision.FlagsAtPixel(map, player.body.PixelX(), target_y) &
         kTileQuadMask) == kSolidBottomHalf
     ) {
       target_y += assets::kTileHalfPx;
@@ -67,14 +69,17 @@ void StepClimbingMode(WorldStepContext& ctx) noexcept {
     player.body.vy_fp = 0;
     player.mode = GroundedMode{};
   } else {
-    player.body.y_fp = FixedFromPx(player.PixelY() + player.StandingHeight());
+    player.body.y_fp = FixedFromPx(player.body.PixelY() + standing_height);
     player.body.vx_fp = 0;
     player.body.vy_fp = 0;
     player.mode = HangingMode{};
   }
 }
 
-void StepHangingMode(WorldStepContext& ctx, const WorldInput& input) noexcept {
+void StepHangingMode(
+  WorldStepContext& ctx,
+  const engine::InputState& input
+) noexcept {
   PlayerState& player = ctx.player;
   const assets::TileMap& map = ctx.env.map;
   const TileCollision& collision = ctx.env.collision;
@@ -107,9 +112,11 @@ void StepHangingMode(WorldStepContext& ctx, const WorldInput& input) noexcept {
     return;
   }
 
+  const int standing_height =
+    TraitsForCharacter(player.character).standing_height;
   const std::int32_t next_x_fp = player.body.x_fp + player.body.vx_fp;
   const int next_x = PxFromFixed(next_x_fp);
-  const int head_y = player.PixelY() - player.StandingHeight();
+  const int head_y = player.body.PixelY() - standing_height;
   const int wall_x =
     next_x + (player.body.vx_fp > 0 ? kPlayerHalfWidth : -kPlayerHalfWidth);
   if (
@@ -117,8 +124,8 @@ void StepHangingMode(WorldStepContext& ctx, const WorldInput& input) noexcept {
       map,
       collision,
       wall_x,
-      player.PixelY(),
-      player.StandingHeight()
+      player.body.PixelY(),
+      standing_height
     ) &&
     CanGrabClimbable(map, collision, next_x, head_y)
   ) {
@@ -130,7 +137,7 @@ void StepHangingMode(WorldStepContext& ctx, const WorldInput& input) noexcept {
 
 void StepSwimmingMode(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   int water_y,
   bool jump_down,
   PlayerStepEvents& events
@@ -159,7 +166,7 @@ void StepSwimmingMode(
   if (input.down) {
     player.body.vy_fp = kSmacksDiveVy;
   } else if (jump_down) {
-    if (player.PixelY() <= surface_y + kWaterSurfaceTolerance) {
+    if (player.body.PixelY() <= surface_y + kWaterSurfaceTolerance) {
       player.body.vy_fp = kPlayerJumpVy;
       player.jump_held_frames = kCoyoteJumpBufferFrames;
       player.mode = AirborneMode{.jumped_since_grounded = true};
@@ -167,7 +174,7 @@ void StepSwimmingMode(
     } else {
       player.body.vy_fp = kSmacksSwimUpVy;
     }
-  } else if (player.PixelY() > surface_y) {
+  } else if (player.body.PixelY() > surface_y) {
     player.body.vy_fp = kSmacksBuoyancyVy;
   } else {
     player.body.vy_fp = 0;
@@ -186,7 +193,9 @@ void StepSwimmingMode(
   const int next_y = PxFromFixed(next_y_fp);
   if (player.body.vy_fp > 0) {
     std::optional<TileCoord> floor_tile;
-    if (ProbeSolidFloor(map, collision, player.PixelX(), next_y, floor_tile)) {
+    if (
+      ProbeSolidFloor(map, collision, player.body.PixelX(), next_y, floor_tile)
+    ) {
       player.body.y_fp = FixedFromPx(next_y & kSnapFloorMask);
       player.body.vy_fp = 0;
     } else {
@@ -196,7 +205,7 @@ void StepSwimmingMode(
     if (!CheckCeilingCollision(
           map,
           collision,
-          player.PixelX(),
+          player.body.PixelX(),
           next_y,
           player.CurrentHeight(),
           true,
@@ -232,7 +241,7 @@ void TryStartToucanFlight(WorldStepContext& ctx, bool jump_pressed) noexcept {
 
 void StepToucanGlideControl(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   bool jump_pressed
 ) noexcept {
   PlayerState& player = ctx.player;

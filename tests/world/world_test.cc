@@ -14,6 +14,7 @@
 #include "assets/floppy_archive.h"
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "engine/input_state.h"
 #include "support/original_data.h"
 #include "world/camera.h"
 #include "world/doors.h"
@@ -29,7 +30,6 @@
 #include "world/tile_effects.h"
 #include "world/water_bubbles.h"
 #include "world/world_context.h"
-#include "world/world_input.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world {
@@ -103,14 +103,14 @@ TEST_CASE(
   REQUIRE(w1.IsSolidFloorAt(map, 34, 87));
   REQUIRE_FALSE(w1.IsSolidFloorAt(map, 34, 88));
 
-  REQUIRE(w1.SlopeSurfaceYAt(map, 3 * 16 + 0, 88) == 95);
-  REQUIRE(w1.SlopeSurfaceYAt(map, 3 * 16 + 15, 88) == 88);
-  REQUIRE(w1.SlopeSurfaceYAt(map, 4 * 16 + 0, 84) == 87);
-  REQUIRE(w1.SlopeSurfaceYAt(map, 4 * 16 + 15, 84) == 80);
-  REQUIRE(w1.SlopeSurfaceYAt(map, 5 * 16 + 0, 84) == 80);
-  REQUIRE(w1.SlopeSurfaceYAt(map, 5 * 16 + 15, 84) == 87);
-  REQUIRE(w1.SlopeSurfaceYAt(map, 6 * 16 + 0, 88) == 88);
-  REQUIRE(w1.SlopeSurfaceYAt(map, 6 * 16 + 15, 88) == 95);
+  REQUIRE(w1.SlopeAt(map, 3 * 16 + 0, 88).value().surface_y == 95);
+  REQUIRE(w1.SlopeAt(map, 3 * 16 + 15, 88).value().surface_y == 88);
+  REQUIRE(w1.SlopeAt(map, 4 * 16 + 0, 84).value().surface_y == 87);
+  REQUIRE(w1.SlopeAt(map, 4 * 16 + 15, 84).value().surface_y == 80);
+  REQUIRE(w1.SlopeAt(map, 5 * 16 + 0, 84).value().surface_y == 80);
+  REQUIRE(w1.SlopeAt(map, 5 * 16 + 15, 84).value().surface_y == 87);
+  REQUIRE(w1.SlopeAt(map, 6 * 16 + 0, 88).value().surface_y == 88);
+  REQUIRE(w1.SlopeAt(map, 6 * 16 + 15, 88).value().surface_y == 95);
 
   map.SetWord(1, 2, assets::kTileMetaBit);
   map.SetWord(2, 2, 0U);
@@ -137,7 +137,7 @@ TEST_CASE(
   ResetPlayerAt(player, assets::CharacterId::kTony, 64, 160, kPlayerMaxHealth);
   player.mode = GroundedMode{};
 
-  WorldInput walk_right;
+  engine::InputState walk_right;
   walk_right.right = true;
   TestWorldContext test_ctx;
   WorldStepContext ctx = test_ctx.Bind(map, w1, player);
@@ -149,7 +149,7 @@ TEST_CASE(
   REQUIRE(player.body.vx_fp == kPlayerNormalMaxVx);
   REQUIRE_FALSE(player.IsSprinting());
 
-  WorldInput sprint_right = walk_right;
+  engine::InputState sprint_right = walk_right;
   sprint_right.special = true;
   for (int i = 0; i < 20; ++i) {
     (void)StepPlayerController(ctx, sprint_right);
@@ -162,14 +162,14 @@ TEST_CASE(
     (void)StepPlayerController(ctx, sprint_right);
   }
 
-  REQUIRE(player.PixelX() <= 230);
+  REQUIRE(player.body.PixelX() <= 230);
   REQUIRE(player.body.vx_fp == 0);
 
   // Jump liftoff, variable jump release clamp, and no mid-air double jump.
   ResetPlayerAt(player, assets::CharacterId::kTony, 80, 160, kPlayerMaxHealth);
   player.mode = GroundedMode{};
 
-  WorldInput jump_press;
+  engine::InputState jump_press;
   jump_press.confirm = true;
   jump_press.confirm_pressed = true;
   test_ctx.feedback = {};
@@ -179,7 +179,7 @@ TEST_CASE(
   REQUIRE(std::holds_alternative<AirborneMode>(player.mode));
   REQUIRE(player.body.vy_fp < kPlayerJumpReleaseClampVy);
 
-  const WorldInput idle;
+  const engine::InputState idle;
   (void)StepPlayerController(ctx, idle);
   REQUIRE(player.body.vy_fp >= kPlayerJumpReleaseClampVy);
 
@@ -197,7 +197,7 @@ TEST_CASE(
   // Ground jump buffer triggers jump on landing.
   ResetPlayerAt(player, assets::CharacterId::kTony, 80, 152, kPlayerMaxHealth);
   player.body.vy_fp = FixedFromPx(2);
-  WorldInput hold_jump;
+  engine::InputState hold_jump;
   hold_jump.confirm = true;
   bool buffered_jumped = false;
   for (int i = 0; i < 10; ++i) {
@@ -249,10 +249,10 @@ TEST_CASE(
     (void)StepPlayerController(hill_ctx, walk_right);
   }
 
-  REQUIRE(player.PixelX() > 112);
-  REQUIRE(player.PixelY() == 112);
+  REQUIRE(player.body.PixelX() > 112);
+  REQUIRE(player.body.PixelY() == 112);
   REQUIRE(player.IsGrounded());
-  REQUIRE_FALSE(player.IsOnSlope());
+  REQUIRE(player.SlopeState() == 0);
 }
 
 TEST_CASE("PlayerController FSM handles Smacks, Toucan Sam, and Coco modes") {
@@ -271,14 +271,14 @@ TEST_CASE("PlayerController FSM handles Smacks, Toucan Sam, and Coco modes") {
     145,
     kPlayerMaxHealth
   );
-  const WorldInput idle;
+  const engine::InputState idle;
   TestWorldContext test_ctx;
   WorldStepContext smacks_ctx = test_ctx.Bind(map, w2, smacks, 120);
   (void)StepPlayerController(smacks_ctx, idle);
   REQUIRE(smacks.IsInWater());
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kWaterSplash));
 
-  WorldInput dive_and_bubble;
+  engine::InputState dive_and_bubble;
   dive_and_bubble.down = true;
   dive_and_bubble.special = true;
   dive_and_bubble.special_pressed = true;
@@ -290,19 +290,19 @@ TEST_CASE("PlayerController FSM handles Smacks, Toucan Sam, and Coco modes") {
   // Toucan Sam enters GlidingMode after >= 20 fall frames.
   PlayerState toucan;
   ResetPlayerAt(toucan, assets::CharacterId::kToucan, 80, 40, kPlayerMaxHealth);
-  REQUIRE(toucan.StandingHeight() == 32);
+  REQUIRE(TraitsForCharacter(toucan.character).standing_height == 32);
   WorldStepContext toucan_ctx = test_ctx.Bind(map, w2, toucan, 220);
   for (int i = 0; i < 22; ++i) {
     (void)StepPlayerController(toucan_ctx, idle);
   }
 
-  WorldInput flap;
+  engine::InputState flap;
   flap.confirm = true;
   flap.confirm_pressed = true;
   test_ctx.feedback = {};
   (void)StepPlayerController(toucan_ctx, flap);
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kWingFlap));
-  REQUIRE(toucan.IsGliding());
+  REQUIRE(std::holds_alternative<GlidingMode>(toucan.mode));
   REQUIRE(toucan.body.vy_fp < 0);
 
   // Coco grabs climbable branch into HangingMode and climbs into GroundedMode.
@@ -318,22 +318,22 @@ TEST_CASE("PlayerController FSM handles Smacks, Toucan Sam, and Coco modes") {
   ResetPlayerAt(coco, assets::CharacterId::kCoco, 96, 142, kPlayerMaxHealth);
   coco.body.vy_fp = -kFpOne;
   WorldStepContext coco_ctx = test_ctx.Bind(map, w2, coco);
-  WorldInput hold_up;
+  engine::InputState hold_up;
   hold_up.up = true;
   (void)StepPlayerController(coco_ctx, hold_up);
-  REQUIRE(coco.IsHanging());
+  REQUIRE(std::holds_alternative<HangingMode>(coco.mode));
 
-  WorldInput climb_up;
+  engine::InputState climb_up;
   climb_up.confirm = true;
   climb_up.confirm_pressed = true;
   (void)StepPlayerController(coco_ctx, climb_up);
-  REQUIRE(coco.IsClimbing());
+  REQUIRE(std::holds_alternative<ClimbingMode>(coco.mode));
   for (int i = 0; i < 40; ++i) {
     (void)StepPlayerController(coco_ctx, idle);
   }
 
-  REQUIRE_FALSE(coco.IsClimbing());
-  REQUIRE_FALSE(coco.IsHanging());
+  REQUIRE_FALSE(std::holds_alternative<ClimbingMode>(coco.mode));
+  REQUIRE_FALSE(std::holds_alternative<HangingMode>(coco.mode));
   REQUIRE(coco.IsGrounded());
 }
 
@@ -400,7 +400,7 @@ TEST_CASE(
   // Key 1 unlocks Door 1 and returns teleport to spawn 3.
   ResetPlayerAt(player, assets::CharacterId::kTony, 104, 80, kPlayerMaxHealth);
   player.mode = GroundedMode{};
-  WorldInput press_alt;
+  engine::InputState press_alt;
   press_alt.special = true;
   press_alt.special_pressed = true;
   test_ctx.feedback = {};
@@ -431,13 +431,13 @@ TEST_CASE(
   interactables.Step(ctx);
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kSpringBounce));
   REQUIRE(player.body.vy_fp == kPlayerSpringVy);
-  REQUIRE_FALSE(player.IsOnPlatform());
+  REQUIRE_FALSE(player.RidingPlatformId().has_value());
   const auto* spring_air = std::get_if<AirborneMode>(&player.mode);
   REQUIRE(spring_air != nullptr);
   REQUIRE(spring_air->uninterruptible_spring);
 
   // Grounded player cannot stomp a cereal box; falling airborne player breaks
-  // it, rebounds via BouncePlayerStomp, and spawns 5 bouncing flakes.
+  // it, rebounds via LaunchPlayerSpring, and spawns 5 bouncing flakes.
   ResetPlayerAt(player, assets::CharacterId::kTony, 270, 130, kPlayerMaxHealth);
   player.mode = GroundedMode{.riding_platform_id = 0U};
   player.body.vy_fp = FixedFromPx(2);
@@ -451,8 +451,8 @@ TEST_CASE(
   interactables.Step(ctx);
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kBoxBroken));
   REQUIRE(player.body.vy_fp == kPlayerStompReboundVy);
-  REQUIRE_FALSE(player.IsOnPlatform());
-  REQUIRE(interactables.BouncingFlakeCount() == 5U);
+  REQUIRE_FALSE(player.RidingPlatformId().has_value());
+  REQUIRE(interactables.BouncingFlakes().size() == 5U);
 
   // Milk invincibility stays solid (no hurt blink) until timer expires.
   GrantMilkInvincibility(player);
@@ -480,11 +480,11 @@ TEST_CASE(
     first_flake.body.PixelY() + 10,
     kPlayerMaxHealth
   );
-  const std::size_t before_collect = interactables.BouncingFlakeCount();
+  const std::size_t before_collect = interactables.BouncingFlakes().size();
   const int flakes_before = test_ctx.inventory.collected_flakes;
   interactables.Step(ctx);
   REQUIRE(test_ctx.inventory.collected_flakes > flakes_before);
-  REQUIRE(interactables.BouncingFlakeCount() < before_collect);
+  REQUIRE(interactables.BouncingFlakes().size() < before_collect);
 
   // Smacks bubbles enforce max 2 active and clear cleanly.
   test_ctx.feedback = {};
@@ -492,9 +492,9 @@ TEST_CASE(
   bubbles.Spawn(player, test_ctx.feedback);
   bubbles.Spawn(player, test_ctx.feedback);
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kBubbleSpawned));
-  REQUIRE(bubbles.Count() == kMaxActiveBubbles);
+  REQUIRE(bubbles.Items().size() == kMaxActiveBubbles);
   bubbles.Clear();
-  REQUIRE(bubbles.Count() == 0U);
+  REQUIRE(bubbles.Items().empty());
 
   // Camera snaps and clamps cleanly inside map bounds.
   CameraState cam;
@@ -502,23 +502,33 @@ TEST_CASE(
   REQUIRE(cam.x == 40);
   REQUIRE(cam.y == 12);
 
-  // RenderQueue preserves pushed layer and sprite bank metadata.
-  RenderQueue queue;
-  queue.Push(RenderLayer::kDoors, SpriteBankId::kDoors, 0x03A7U, 10, 20);
-  queue.Push(
-    RenderLayer::kPlayer,
-    SpriteBankId::kCharacter,
-    0x0001U,
-    30,
-    40,
-    true
+  // SpriteDrawCmd preserves pushed layer and sprite bank metadata.
+  std::vector<SpriteDrawCmd> queue;
+  queue.push_back(
+    {
+      .layer = RenderLayer::kDoors,
+      .bank = SpriteBankId::kDoors,
+      .sprite_id = 0x03A7U,
+      .world_x = 10,
+      .world_y = 20,
+    }
   );
-  REQUIRE(queue.Commands().size() == 2U);
-  REQUIRE(queue.Commands()[0].layer == RenderLayer::kDoors);
-  REQUIRE(queue.Commands()[0].bank == SpriteBankId::kDoors);
-  REQUIRE(queue.Commands()[1].layer == RenderLayer::kPlayer);
-  REQUIRE(queue.Commands()[1].bank == SpriteBankId::kCharacter);
-  REQUIRE(queue.Commands()[1].white_flash);
+  queue.push_back(
+    {
+      .layer = RenderLayer::kPlayer,
+      .bank = SpriteBankId::kCharacter,
+      .sprite_id = 0x0001U,
+      .world_x = 30,
+      .world_y = 40,
+      .white_flash = true,
+    }
+  );
+  REQUIRE(queue.size() == 2U);
+  REQUIRE(queue[0].layer == RenderLayer::kDoors);
+  REQUIRE(queue[0].bank == SpriteBankId::kDoors);
+  REQUIRE(queue[1].layer == RenderLayer::kPlayer);
+  REQUIRE(queue[1].bank == SpriteBankId::kCharacter);
+  REQUIRE(queue[1].white_flash);
 }
 
 TEST_CASE(
@@ -548,7 +558,7 @@ TEST_CASE(
 
   // Standing still for 70 ticks decrements timer to 0 and triggers timeout
   // death.
-  const WorldInput idle;
+  const engine::InputState idle;
   bool hurt_on_timeout = false;
   for (int i = 0; i < 70; ++i) {
     const WorldStepResult step = world.Step(idle);
@@ -575,7 +585,7 @@ TEST_CASE(
   }
 
   REQUIRE(world.Player().IsGrounded());
-  WorldInput enter_door;
+  engine::InputState enter_door;
   enter_door.special = true;
   enter_door.special_pressed = true;
   const WorldStepResult door_step = world.Step(enter_door);
@@ -614,9 +624,9 @@ TEST_CASE(
   REQUIRE(pit_hurt);
 
   // EmitSprites emits descriptors for doors and player without SpriteSheets.
-  RenderQueue queue;
+  std::vector<SpriteDrawCmd> queue;
   world.EmitSprites(queue);
-  REQUIRE_FALSE(queue.Commands().empty());
+  REQUIRE_FALSE(queue.empty());
 }
 
 TEST_CASE(
@@ -763,7 +773,7 @@ TEST_CASE(
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kPlayerHurt));
   REQUIRE(player.health == kPlayerMaxHealth - 1);
   REQUIRE(player.body.vy_fp == kPlayerJumpVy);
-  REQUIRE_FALSE(player.IsOnPlatform());
+  REQUIRE_FALSE(player.RidingPlatformId().has_value());
 
   // Platform submerged below water_y + 16 cannot be ridden.
   ResetPlayerAt(
@@ -777,7 +787,7 @@ TEST_CASE(
   const int shallow_water = PxFromFixed(platforms.Platforms()[1].y_fp) - 32;
   WorldStepContext water_ctx = test_ctx.Bind(map, w1, player, shallow_water);
   platforms.ResolveRiding(water_ctx);
-  REQUIRE_FALSE(player.IsOnPlatform());
+  REQUIRE_FALSE(player.RidingPlatformId().has_value());
 
   // Moving camera far away resets non-ridden active platforms to spawn.
   test_ctx.camera = {.x = 2000, .y = 2000};
@@ -830,8 +840,8 @@ TEST_CASE(
     player.body.x_fp = FixedFromPx(7 * 16 - 4);  // now over solid tile (6, 10)
     platforms.ResolveRiding(ctx);
     REQUIRE(player.IsGrounded());
-    REQUIRE_FALSE(player.IsOnPlatform());
-    REQUIRE(player.PixelY() == 10 * 16);
+    REQUIRE_FALSE(player.RidingPlatformId().has_value());
+    REQUIRE(player.body.PixelY() == 10 * 16);
 
     // Re-board near the wall at x = 10*16 (160) and step right: carry must not
     // push player's right edge (px + 10) past the wall at x = 160.
@@ -851,7 +861,7 @@ TEST_CASE(
       platforms.StepAndCarry(ctx);
     }
 
-    REQUIRE(player.PixelX() + kPlayerHalfWidth < 10 * 16);
+    REQUIRE(player.body.PixelX() + kPlayerHalfWidth < 10 * 16);
   }
 
   // 2) Upward vertical carry respects 0x1000 ceilings and dismounts rather than
@@ -886,8 +896,8 @@ TEST_CASE(
     REQUIRE(player.RidingPlatformId() == std::optional<std::size_t>{0U});
 
     platforms.StepAndCarry(ctx);
-    REQUIRE_FALSE(player.IsOnPlatform());
-    REQUIRE(player.PixelY() == 10 * 16);
+    REQUIRE_FALSE(player.RidingPlatformId().has_value());
+    REQUIRE(player.body.PixelY() == 10 * 16);
   }
 
   // 3) Linear platform on a map with no turnaround markers resets at map edge

@@ -207,7 +207,8 @@ TEST_CASE(
 ) {
   const assets::TfmxBank bank = BuildMinimalSyntheticBank();
   TfmxSynthesizer synth(kDefaultSampleRate);
-  synth.LoadBank(bank);
+  synth.LoadMusicBank(bank);
+  synth.LoadSfxBank(bank);
   REQUIRE(synth.SubsongCount() >= 1);
   REQUIRE(synth.SfxCount() == 1U);
   REQUIRE(synth.PlaySubsong(0, true));
@@ -272,7 +273,9 @@ TEST_CASE(
   );
 
   for (const auto& entry : kBanks) {
-    synth.LoadBank(assets::LoadAudioBank(archive, entry.id));
+    const auto bank = assets::LoadAudioBank(archive, entry.id);
+    synth.LoadMusicBank(bank);
+    synth.LoadSfxBank(bank);
     REQUIRE(synth.SubsongCount() == entry.expected_subsongs);
 
     for (int subsong = 0; subsong < entry.expected_subsongs; ++subsong) {
@@ -373,7 +376,8 @@ TEST_CASE(
   const auto bank =
     assets::LoadAudioBank(archive, assets::AudioBankId::kTitel2);
   TfmxSynthesizer synth(kDefaultSampleRate);
-  synth.LoadBank(bank);
+  synth.LoadMusicBank(bank);
+  synth.LoadSfxBank(bank);
 
   REQUIRE(synth.PlaySubsong(0, true));
   synth.SetMusicLoop(false);
@@ -397,7 +401,8 @@ TEST_CASE(
   const auto bank =
     assets::LoadAudioBank(archive, assets::AudioBankId::kTitel2);
   TfmxSynthesizer synth(kDefaultSampleRate);
-  synth.LoadBank(bank);
+  synth.LoadMusicBank(bank);
+  synth.LoadSfxBank(bank);
 
   REQUIRE(synth.PlaySubsong(1, false));
   std::vector<std::int16_t> pcm(
@@ -436,7 +441,8 @@ TEST_CASE(
   auto render_crc = [&](assets::AudioBankId bank_id, int subsong) {
     const auto bank = assets::LoadAudioBank(archive, bank_id);
     TfmxSynthesizer synth(kDefaultSampleRate);
-    synth.LoadBank(bank);
+    synth.LoadMusicBank(bank);
+    synth.LoadSfxBank(bank);
     REQUIRE(synth.PlaySubsong(subsong, true));
 
     // Render 0.5 s of stereo S16 PCM and serialize little-endian for a

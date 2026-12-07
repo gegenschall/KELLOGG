@@ -31,10 +31,6 @@ struct SpawnSlot {
 // Camera-driven spawn & off-screen respawn registry for .ARE entities.
 class SpawnWindow {
  public:
-  void Clear() noexcept {
-    slots_.clear();
-  }
-
   void AddSlot(int spawn_x, int spawn_y, std::uint8_t type_id);
 
   template <typename Predicate>
@@ -82,10 +78,6 @@ class SpawnWindow {
 
   [[nodiscard]] const std::vector<SpawnSlot>& Slots() const noexcept {
     return slots_;
-  }
-
-  [[nodiscard]] std::size_t Size() const noexcept {
-    return slots_.size();
   }
 
   [[nodiscard]] std::size_t CountInState(SpawnSlotState state) const noexcept;

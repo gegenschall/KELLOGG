@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "assets/ico.h"
@@ -27,25 +28,18 @@ class TileBank {
   static constexpr std::size_t kSnakeBaseSlot = 460;
   static constexpr std::size_t kSnakeSlotCount = 32;
 
-  void Clear() noexcept;
-
   // Replaces the entire bank with world terrain (0..399) and animated blocks
   // (427..459).
-  void SetWorldTiles(const TileSet& world_tiles, const TileSet& animated_tiles);
+  void SetWorldTiles(
+    std::span<const Tile> world_tiles,
+    std::span<const Tile> animated_tiles
+  );
 
   // Replaces slots 400..426 with the active character's cereal collectibles.
-  void SetCharacterCollectibles(const TileSet& cereal_tiles);
+  void SetCharacterCollectibles(std::span<const Tile> cereal_tiles);
 
   // Replaces slots 460..491 with World 2 boss snake tiles.
-  void SetBossSnake(const TileSet& snake_tiles);
-
-  // Copies a tileset into [base_slot, base_slot + capacity), clearing unused
-  // slots in that range.
-  void SetRange(
-    const TileSet& tileset,
-    std::size_t base_slot,
-    std::size_t capacity
-  );
+  void SetBossSnake(std::span<const Tile> snake_tiles);
 
   [[nodiscard]] const Tile* At(std::size_t slot) const noexcept {
     if (slot >= present_.size() || present_[slot] == 0U) {
@@ -55,18 +49,15 @@ class TileBank {
     return &tiles_[slot];
   }
 
-  [[nodiscard]] bool HasSlot(std::size_t slot) const noexcept {
-    return slot < present_.size() && present_[slot] != 0U;
-  }
-
-  [[nodiscard]] std::size_t Size() const noexcept {
-    return kSlotCount;
-  }
-
  private:
+  void SetRange(
+    std::span<const Tile> tiles,
+    std::size_t base_slot,
+    std::size_t capacity
+  );
   void EnsureAllocated();
   void CopyRange(
-    const TileSet& tileset,
+    std::span<const Tile> tiles,
     std::size_t base_slot,
     std::size_t capacity
   );

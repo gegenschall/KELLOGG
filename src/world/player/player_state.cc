@@ -85,12 +85,8 @@ bool PlayerState::WantLookDown() const noexcept {
   return g != nullptr && g->look_down_frames >= kLookDownHoldFrames;
 }
 
-int PlayerState::StandingHeight() const noexcept {
-  return TraitsForCharacter(character).standing_height;
-}
-
 int PlayerState::CurrentHeight() const noexcept {
-  const int base = StandingHeight();
+  const int base = TraitsForCharacter(character).standing_height;
   const auto* g = std::get_if<GroundedMode>(&mode);
   return (g != nullptr && g->ducking) ? (base / kDuckHeightDivisor) : base;
 }
@@ -181,7 +177,7 @@ bool ApplyPlayerDamage(
     return true;
   }
 
-  const int push_dir = player.PixelX() >= source_x ? 1 : -1;
+  const int push_dir = player.body.PixelX() >= source_x ? 1 : -1;
   player.body.vx_fp = push_dir * kKnockbackVx;
   player.body.vy_fp = kKnockbackVy;
   player.invuln_timer = kPlayerHurtInvulnFrames;
@@ -201,10 +197,6 @@ void LaunchPlayerSpring(
     .uninterruptible_spring = uninterruptible,
     .air_frames = 0,
   };
-}
-
-void BouncePlayerStomp(PlayerState& player) noexcept {
-  LaunchPlayerSpring(player, kPlayerStompReboundVy, false);
 }
 
 void StartPlayerDeath(PlayerState& player) noexcept {

@@ -1,6 +1,8 @@
 #ifndef KELLOGG_ENGINE_VIEWPORT_H_
 #define KELLOGG_ENGINE_VIEWPORT_H_
 
+#include "engine/blitter.h"
+
 namespace kellogg::engine {
 
 struct AspectRatio {
@@ -12,23 +14,7 @@ struct AspectRatio {
 // Mode 12h (640x480), and Mode X (320x480 / 360x480).
 inline constexpr AspectRatio kCrtAspectRatio{4, 3};
 
-struct ViewportRect {
-  int x = 0;
-  int y = 0;
-  int width = 0;
-  int height = 0;
-
-  bool operator==(const ViewportRect&) const = default;
-};
-
-[[nodiscard]] ViewportRect FitViewport(
-  int logical_width,
-  int logical_height,
-  int output_width,
-  int output_height
-) noexcept;
-
-[[nodiscard]] ViewportRect FitAspectViewport(
+[[nodiscard]] Rect FitViewport(
   AspectRatio aspect,
   int output_width,
   int output_height

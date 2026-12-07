@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <variant>
+#include <vector>
 
 #include "assets/asset_types.h"
 #include "world/entity_ids.h"
@@ -120,14 +121,6 @@ struct PlayerState {
   int jump_held_frames = 0;
   std::uint32_t anim_tick = 0;
 
-  [[nodiscard]] int PixelX() const noexcept {
-    return body.PixelX();
-  }
-
-  [[nodiscard]] int PixelY() const noexcept {
-    return body.PixelY();
-  }
-
   [[nodiscard]] bool IsGrounded() const noexcept {
     return std::holds_alternative<GroundedMode>(mode);
   }
@@ -137,17 +130,9 @@ struct PlayerState {
     return g != nullptr ? g->riding_platform_id : std::nullopt;
   }
 
-  [[nodiscard]] bool IsOnPlatform() const noexcept {
-    return RidingPlatformId().has_value();
-  }
-
   [[nodiscard]] int SlopeState() const noexcept {
     const auto* g = std::get_if<GroundedMode>(&mode);
     return g != nullptr ? g->slope_state : 0;
-  }
-
-  [[nodiscard]] bool IsOnSlope() const noexcept {
-    return SlopeState() != 0;
   }
 
   [[nodiscard]] bool IsSprinting() const noexcept {
@@ -162,20 +147,8 @@ struct PlayerState {
     return false;
   }
 
-  [[nodiscard]] bool IsGliding() const noexcept {
-    return std::holds_alternative<GlidingMode>(mode);
-  }
-
   [[nodiscard]] bool IsInWater() const noexcept {
     return std::holds_alternative<SwimmingMode>(mode);
-  }
-
-  [[nodiscard]] bool IsHanging() const noexcept {
-    return std::holds_alternative<HangingMode>(mode);
-  }
-
-  [[nodiscard]] bool IsClimbing() const noexcept {
-    return std::holds_alternative<ClimbingMode>(mode);
   }
 
   [[nodiscard]] bool IsDying() const noexcept {
@@ -199,13 +172,12 @@ struct PlayerState {
   }
 
   [[nodiscard]] bool WantLookDown() const noexcept;
-  [[nodiscard]] int StandingHeight() const noexcept;
   [[nodiscard]] int CurrentHeight() const noexcept;
   [[nodiscard]] Box Hitbox() const noexcept;
   [[nodiscard]] std::uint16_t SpriteId() const noexcept;
   [[nodiscard]] bool IsVisible() const noexcept;
 
-  void EmitSprite(RenderQueue& queue) const;
+  void EmitSprite(std::vector<SpriteDrawCmd>& queue) const;
 };
 
 void ResetPlayerAt(
@@ -241,8 +213,6 @@ void LaunchPlayerSpring(
   std::int32_t impulse_vy_fp,
   bool uninterruptible
 ) noexcept;
-
-void BouncePlayerStomp(PlayerState& player) noexcept;
 
 void StartPlayerDeath(PlayerState& player) noexcept;
 void StartPlayerExitDoor(PlayerState& player) noexcept;

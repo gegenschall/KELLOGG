@@ -6,10 +6,9 @@
 #include "assets/asset_types.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "game/game_strings.h"
-#include "game/input_state.h"
 #include "game/run_state.h"
-#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 
@@ -30,7 +29,7 @@ class SwitchBoothOverlay {
  public:
   SwitchBoothOverlay(
     const assets::SwitchBoothAssets& assets,
-    const presentation::SmallFontRenderer& small_font,
+    const assets::SmallFontAssets& small_font,
     const GameStrings& strings
   ) noexcept;
 
@@ -49,7 +48,7 @@ class SwitchBoothOverlay {
   }
 
   [[nodiscard]] SwitchBoothStepResult Tick(
-    const InputState& input,
+    const engine::InputState& input,
     const RunState& run_state
   ) noexcept;
 
@@ -60,7 +59,7 @@ class SwitchBoothOverlay {
 
  private:
   const assets::SwitchBoothAssets& assets_;
-  const presentation::SmallFontRenderer& small_font_;
+  const assets::SmallFontAssets& small_font_;
   const GameStrings& strings_;
 
   engine::RgbaPalette palette_{};
