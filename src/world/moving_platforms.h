@@ -60,7 +60,7 @@ class MovingPlatforms {
 
   void ResolveRiding(WorldStepContext& ctx) noexcept;
 
-  void EmitSprites(RenderQueue& queue) const;
+  void EmitSprites(std::vector<SpriteDrawCmd>& queue) const;
 
   [[nodiscard]] const std::vector<MovingPlatform>& Platforms() const noexcept {
     return platforms_;

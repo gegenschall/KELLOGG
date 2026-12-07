@@ -5,10 +5,10 @@
 #include <vector>
 
 #include "assets/level.h"
+#include "engine/input_state.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
-#include "world/world_input.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world {
@@ -35,15 +35,11 @@ class DoorSystem {
 
   [[nodiscard]] DoorInteraction TryInteract(
     WorldStepContext& ctx,
-    const WorldInput& input,
+    const engine::InputState& input,
     const assets::AreaData& area
   ) noexcept;
 
-  void EmitSprites(RenderQueue& queue) const;
-
-  [[nodiscard]] const std::vector<Door>& Doors() const noexcept {
-    return doors_;
-  }
+  void EmitSprites(std::vector<SpriteDrawCmd>& queue) const;
 
  private:
   std::vector<Door> doors_;

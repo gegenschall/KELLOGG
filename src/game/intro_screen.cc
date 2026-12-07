@@ -9,14 +9,13 @@
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "game/audio_controller.h"
 #include "game/game_session.h"
 #include "game/game_strings.h"
-#include "game/input_state.h"
 #include "game/screen_helpers.h"
 #include "game/screen_navigator.h"
 #include "presentation/palette.h"
-#include "presentation/small_font_renderer.h"
 #include "presentation/surface_views.h"
 
 namespace kellogg::game {
@@ -73,12 +72,18 @@ constexpr engine::RgbaColor kWhiteRgba{
   kChannelMax,
 };
 
+engine::RgbaPalette MakeSolidPalette(engine::RgbaColor color) noexcept {
+  engine::RgbaPalette pal{};
+  pal.fill(color);
+  return pal;
+}
+
 }  // namespace
 
 IntroSequence::IntroSequence(
   const assets::IntroAssets& intro_assets,
   const assets::MenuAssets& menu_assets,
-  const presentation::SmallFontRenderer& small_font,
+  const assets::SmallFontAssets& small_font,
   const GameStrings& strings,
   const BootOptions& boot,
   AudioController& audio,
@@ -286,7 +291,7 @@ void IntroSequence::RenderNotice(engine::Framebuffer& framebuffer) const {
   DrawCompactLines(blitter, small_font_, strings_.freeware_notice);
 }
 
-bool IntroSequence::Tick(const InputState& input) {
+bool IntroSequence::Tick(const engine::InputState& input) {
   switch (screen_) {
     case GameScreen::kIntroRauser:
       if (input.confirm_pressed) {

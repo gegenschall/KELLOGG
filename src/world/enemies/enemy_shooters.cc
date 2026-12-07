@@ -43,13 +43,13 @@ void StepLobbingAnt(
       ctx.player.IsActive() && IsPlayerInAttackBand(
                                  enemy.body.PixelX(),
                                  enemy.body.PixelY(),
-                                 ctx.player.PixelX(),
-                                 ctx.player.PixelY(),
+                                 ctx.player.body.PixelX(),
+                                 ctx.player.body.PixelY(),
                                  kEnemyAttackTriggerRangePx,
                                  kRangedAttackDyPx
                                )
     ) {
-      enemy.facing = ctx.player.PixelX() >= enemy.body.PixelX() ? 1 : -1;
+      enemy.facing = ctx.player.body.PixelX() >= enemy.body.PixelX() ? 1 : -1;
       state.phase = LobPhase::kWindup;
       state.timer = 0;
       enemy.anim.Reset(kLobberWindupClip);
@@ -122,13 +122,13 @@ void StepShooterAnt(
       ctx.player.IsActive() && IsPlayerInAttackBand(
                                  enemy.body.PixelX(),
                                  enemy.body.PixelY(),
-                                 ctx.player.PixelX(),
-                                 ctx.player.PixelY(),
+                                 ctx.player.body.PixelX(),
+                                 ctx.player.body.PixelY(),
                                  kEnemyAttackTriggerRangePx,
                                  kRangedAttackDyPx
                                )
     ) {
-      enemy.facing = ctx.player.PixelX() >= enemy.body.PixelX() ? 1 : -1;
+      enemy.facing = ctx.player.body.PixelX() >= enemy.body.PixelX() ? 1 : -1;
       state.phase = ShooterPhase::kAim;
       state.timer = 0;
       enemy.body.vx_fp = 0;

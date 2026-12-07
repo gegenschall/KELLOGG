@@ -8,8 +8,8 @@
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "game/audio_controller.h"
-#include "game/input_state.h"
 #include "game/overworld_data.h"
 #include "game/run_state.h"
 #include "game/screen_helpers.h"
@@ -136,7 +136,7 @@ void OverworldScreen::Render(engine::Framebuffer& framebuffer) const {
   }
 }
 
-OverworldAction OverworldScreen::Tick(const InputState& input) {
+OverworldAction OverworldScreen::Tick(const engine::InputState& input) {
   if (input.back_pressed) {
     return OverworldAction::kReturnToMenu;
   }
@@ -146,10 +146,7 @@ OverworldAction OverworldScreen::Tick(const InputState& input) {
   }
 
   if (run_state_.cheats) {
-    if (
-      input.right_pressed &&
-      run_state_.level < static_cast<int>(kOverworldLevelCount)
-    ) {
+    if (input.right_pressed && run_state_.level < assets::kCampaignLevelCount) {
       ++run_state_.level;
       run_state_.character = CharacterForLevel(run_state_.level);
       Enter(true);

@@ -64,7 +64,6 @@ constexpr float kPaletteSwatchGap = 2.0F;
 constexpr int kPaletteGridCols = 16;
 constexpr int kPaletteGridRows = 16;
 constexpr int kTileSheetCols = 16;
-constexpr int kTilePx = static_cast<int>(assets::kTileWidth);
 constexpr int kMaxZoomPcc = 4;
 constexpr int kMaxZoomSrb = 6;
 constexpr int kMaxZoomIco = 4;
@@ -220,10 +219,6 @@ enum class InspectorTab {
   kAudio,
 };
 
-ImTextureID ToImTextureId(SDL_Texture* texture) noexcept {
-  return static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(texture));
-}
-
 void DrawPixelArtImage(SDL_Texture* texture, ImVec2 size) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
@@ -231,7 +226,10 @@ void DrawPixelArtImage(SDL_Texture* texture, ImVec2 size) {
     dl->AddCallback(platform_io.DrawCallback_SetSamplerNearest, nullptr);
   }
 
-  ImGui::Image(ToImTextureId(texture), size);
+  ImGui::Image(
+    static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(texture)),
+    size
+  );
   if (platform_io.DrawCallback_ResetRenderState != nullptr) {
     dl->AddCallback(platform_io.DrawCallback_ResetRenderState, nullptr);
   }
@@ -271,11 +269,6 @@ void DrawCheckerboard(
       );
     }
   }
-}
-
-bool EndsWith(std::string_view value, std::string_view suffix) noexcept {
-  return value.size() >= suffix.size() &&
-         value.substr(value.size() - suffix.size()) == suffix;
 }
 
 bool ContainsCaseInsensitive(
@@ -522,8 +515,8 @@ struct AssetInspector::State {
   bool fonts_loaded = false;
   bool fonts_dirty = true;
   bool hud_dirty = true;
-  presentation::SmallFontRenderer small_font;
-  presentation::LargeFontRenderer large_font;
+  assets::SmallFontAssets small_font;
+  assets::PccImage large_font_sheet;
   assets::HudAssets hud_assets;
   int hud_cached_char = -1;
   assets::SpriteSheet hud_char_srb;
@@ -646,13 +639,13 @@ struct AssetInspector::State {
   void PopulateIndex() {
     all_files = archive->ListNames();
     for (const std::string& name : all_files) {
-      if (EndsWith(name, ".PCC")) {
+      if (name.ends_with(".PCC")) {
         pcc_files.push_back(name);
-      } else if (EndsWith(name, ".SRB")) {
+      } else if (name.ends_with(".SRB")) {
         srb_files.push_back(name);
-      } else if (EndsWith(name, ".ICO")) {
+      } else if (name.ends_with(".ICO")) {
         ico_files.push_back(name);
-      } else if (EndsWith(name, ".MAP")) {
+      } else if (name.ends_with(".MAP")) {
         const std::string stem = name.substr(0, name.size() - kExtensionLength);
         if (archive->Contains(stem + ".ARE")) {
           level_stems.push_back(stem);
@@ -677,7 +670,7 @@ struct AssetInspector::State {
       return -1;
     };
 
-    if (EndsWith(name, ".PCC")) {
+    if (name.ends_with(".PCC")) {
       const int idx = find_in(pcc_files, name);
       if (idx >= 0) {
         pcc_index = idx;
@@ -686,7 +679,7 @@ struct AssetInspector::State {
         requested_tab = InspectorTab::kPcc;
         has_tab_request = true;
       }
-    } else if (EndsWith(name, ".SRB")) {
+    } else if (name.ends_with(".SRB")) {
       const int idx = find_in(srb_files, name);
       if (idx >= 0) {
         srb_index = idx;
@@ -696,7 +689,7 @@ struct AssetInspector::State {
         requested_tab = InspectorTab::kSrb;
         has_tab_request = true;
       }
-    } else if (EndsWith(name, ".ICO")) {
+    } else if (name.ends_with(".ICO")) {
       const int idx = find_in(ico_files, name);
       if (idx >= 0) {
         ico_index = idx;
@@ -705,7 +698,7 @@ struct AssetInspector::State {
         requested_tab = InspectorTab::kIco;
         has_tab_request = true;
       }
-    } else if (EndsWith(name, ".MAP") || EndsWith(name, ".ARE")) {
+    } else if (name.ends_with(".MAP") || name.ends_with(".ARE")) {
       const std::string stem = name.substr(0, name.size() - kExtensionLength);
       const int idx = find_in(level_stems, stem);
       if (idx >= 0) {
@@ -715,7 +708,7 @@ struct AssetInspector::State {
         requested_tab = InspectorTab::kLevel;
         has_tab_request = true;
       }
-    } else if (EndsWith(name, ".TFX") || EndsWith(name, ".SAM")) {
+    } else if (name.ends_with(".TFX") || name.ends_with(".SAM")) {
       const std::string stem = name.substr(0, name.size() - kExtensionLength);
       for (std::size_t i = 0; i < assets::kAudioBankCount; ++i) {
         const auto bank_id = static_cast<assets::AudioBankId>(i);
@@ -839,19 +832,18 @@ struct AssetInspector::State {
         character,
         ico_include_boss_snake
       );
-      tiles.resize(bank.Size());
-      present.resize(bank.Size(), false);
-      for (std::size_t slot = 0; slot < bank.Size(); ++slot) {
+      tiles.resize(assets::TileBank::kSlotCount);
+      present.resize(assets::TileBank::kSlotCount, false);
+      for (std::size_t slot = 0; slot < assets::TileBank::kSlotCount; ++slot) {
         if (const assets::Tile* tile = bank.At(slot); tile != nullptr) {
           tiles[slot] = *tile;
           present[slot] = true;
         }
       }
     } else {
-      const auto set = assets::DecodeIco(
+      tiles = assets::DecodeIco(
         archive->Require(ico_files[static_cast<std::size_t>(ico_index)])
       );
-      tiles = set.tiles;
       present.assign(tiles.size(), true);
     }
 
@@ -862,19 +854,21 @@ struct AssetInspector::State {
     }
 
     const int rows = (ico_tile_count + kTileSheetCols - 1) / kTileSheetCols;
-    const int sheet_w = kTileSheetCols * kTilePx;
-    const int sheet_h = rows * kTilePx;
+    const int sheet_w = kTileSheetCols * assets::kTilePx;
+    const int sheet_h = rows * assets::kTilePx;
 
     engine::Framebuffer fb(sheet_w, sheet_h);
     engine::Blitter blitter(fb);
-    const std::uint8_t mask = presentation::TileIndexMask(ico_underwater);
+    const std::uint8_t mask = ico_underwater
+                                ? presentation::kKeepAllIndexBits
+                                : presentation::kAboveWaterIndexMask;
     for (int t = 0; t < ico_tile_count; ++t) {
       if (!present[static_cast<std::size_t>(t)]) {
         continue;
       }
 
-      const int tx0 = (t % kTileSheetCols) * kTilePx;
-      const int ty0 = (t / kTileSheetCols) * kTilePx;
+      const int tx0 = (t % kTileSheetCols) * assets::kTilePx;
+      const int ty0 = (t / kTileSheetCols) * assets::kTilePx;
       const engine::SurfaceView src =
         presentation::AsSurface(tiles[static_cast<std::size_t>(t)]);
       blitter.BlitOpaqueMasked(src, src.Bounds(), tx0, ty0, mask, 0);
@@ -886,15 +880,15 @@ struct AssetInspector::State {
           continue;
         }
 
-        const int tx0 = (t % kTileSheetCols) * kTilePx;
-        const int ty0 = (t / kTileSheetCols) * kTilePx;
-        for (int y = 0; y < kTilePx; ++y) {
+        const int tx0 = (t % kTileSheetCols) * assets::kTilePx;
+        const int ty0 = (t / kTileSheetCols) * assets::kTilePx;
+        for (int y = 0; y < assets::kTilePx; ++y) {
           const std::size_t dst_row = static_cast<std::size_t>(ty0 + y) *
                                         static_cast<std::size_t>(sheet_w) +
                                       static_cast<std::size_t>(tx0);
           std::fill_n(
             rgba.begin() + static_cast<std::ptrdiff_t>(dst_row),
-            kTilePx,
+            assets::kTilePx,
             0U
           );
         }
@@ -918,10 +912,14 @@ struct AssetInspector::State {
     level_bank = std::move(loaded.tiles);
     level_pal = presentation::ToRgbaPalette(loaded.palette);
 
-    const int max_cam_x =
-      std::max(0, static_cast<int>(level_map.width) * kTilePx - level_view_w);
-    const int max_cam_y =
-      std::max(0, static_cast<int>(level_map.height) * kTilePx - level_view_h);
+    const int max_cam_x = std::max(
+      0,
+      static_cast<int>(level_map.width) * assets::kTilePx - level_view_w
+    );
+    const int max_cam_y = std::max(
+      0,
+      static_cast<int>(level_map.height) * assets::kTilePx - level_view_h
+    );
     const int spawn_x = static_cast<int>(level_area.spawns[0].WorldX());
     const int spawn_y = static_cast<int>(level_area.spawns[0].WorldY());
     level_cam_x =
@@ -959,10 +957,8 @@ struct AssetInspector::State {
       return;
     }
 
-    small_font =
-      presentation::SmallFontRenderer(assets::LoadSmallFontAssets(*archive));
-    large_font =
-      presentation::LargeFontRenderer(assets::LoadLargeFontAssets(*archive));
+    small_font = assets::LoadSmallFontAssets(*archive);
+    large_font_sheet = assets::LoadLargeFontSheet(*archive);
     hud_assets = assets::LoadHudAssets(*archive);
     fonts_loaded = true;
   }
@@ -977,9 +973,14 @@ struct AssetInspector::State {
       engine::Framebuffer fb(kFontPreviewW, kSmallFontPreviewH);
       fb.Clear(0);
       engine::Blitter blitter(fb);
-      small_font
-        .Draw(blitter, kFontPaddingX, kSmallFontPreviewY, small_text.data());
-      const auto pal = presentation::ToRgbaPalette(small_font.Palette());
+      presentation::DrawSmallText(
+        blitter,
+        small_font,
+        kFontPaddingX,
+        kSmallFontPreviewY,
+        small_text.data()
+      );
+      const auto pal = presentation::ToRgbaPalette(small_font.letters.palette);
       small_font_tex.Upload(renderer.get(), fb, pal);
     }
 
@@ -987,13 +988,14 @@ struct AssetInspector::State {
       engine::Framebuffer fb(kFontPreviewW, kLargeFontPreviewH);
       fb.Clear(0);
       engine::Blitter blitter(fb);
-      large_font.DrawCentered(
+      presentation::DrawLargeTextCentered(
         blitter,
+        large_font_sheet,
         kFontCenterX,
         kLargeFontPreviewY,
         large_text.data()
       );
-      const auto pal = presentation::ToRgbaPalette(large_font.Palette());
+      const auto pal = presentation::ToRgbaPalette(large_font_sheet.palette);
       large_font_tex.Upload(renderer.get(), fb, pal);
     }
 
@@ -1031,10 +1033,7 @@ struct AssetInspector::State {
       .timer_seconds = hud_timer,
     };
 
-    engine::Framebuffer fb(
-      presentation::kScreenWidth,
-      presentation::kHudHeight
-    );
+    engine::Framebuffer fb(engine::kLogicalWidth, presentation::kHudHeight);
     engine::Blitter blitter(fb);
     presentation::DrawHudBar(blitter, hud_assets, hud_char_srb, hud, 0);
     hud_tex.Upload(renderer.get(), fb, hud_pal);
@@ -1048,7 +1047,8 @@ struct AssetInspector::State {
 
     const auto bank_id = static_cast<assets::AudioBankId>(audio_index);
     audio_bank = assets::LoadAudioBank(*archive, bank_id);
-    audio_synth.LoadBank(audio_bank);
+    audio_synth.LoadMusicBank(audio_bank);
+    audio_synth.LoadSfxBank(audio_bank);
     pcm_offset = 0;
     audio_dirty = false;
   }
@@ -1082,22 +1082,22 @@ struct AssetInspector::State {
         bool matches_type = true;
         switch (archive_filter) {
           case kArchiveFilterPcc:
-            matches_type = EndsWith(name, ".PCC");
+            matches_type = name.ends_with(".PCC");
             break;
           case kArchiveFilterSrb:
-            matches_type = EndsWith(name, ".SRB");
+            matches_type = name.ends_with(".SRB");
             break;
           case kArchiveFilterIco:
-            matches_type = EndsWith(name, ".ICO");
+            matches_type = name.ends_with(".ICO");
             break;
           case kArchiveFilterMap:
-            matches_type = EndsWith(name, ".MAP");
+            matches_type = name.ends_with(".MAP");
             break;
           case kArchiveFilterAre:
-            matches_type = EndsWith(name, ".ARE");
+            matches_type = name.ends_with(".ARE");
             break;
           case kArchiveFilterAudio:
-            matches_type = EndsWith(name, ".TFX") || EndsWith(name, ".SAM");
+            matches_type = name.ends_with(".TFX") || name.ends_with(".SAM");
             break;
           default:
             break;
@@ -1429,9 +1429,9 @@ struct AssetInspector::State {
       if (ImGui::IsItemHovered()) {
         const ImVec2 mouse = ImGui::GetMousePos();
         const int col =
-          static_cast<int>(mouse.x - pos.x) / (kTilePx * ico_zoom);
+          static_cast<int>(mouse.x - pos.x) / (assets::kTilePx * ico_zoom);
         const int row =
-          static_cast<int>(mouse.y - pos.y) / (kTilePx * ico_zoom);
+          static_cast<int>(mouse.y - pos.y) / (assets::kTilePx * ico_zoom);
         const int tile_idx = row * kTileSheetCols + col;
         if (
           col >= 0 && col < kTileSheetCols && tile_idx >= 0 &&
@@ -1497,8 +1497,8 @@ struct AssetInspector::State {
       RebuildLevelData();
     }
 
-    const int map_px_w = static_cast<int>(level_map.width) * kTilePx;
-    const int map_px_h = static_cast<int>(level_map.height) * kTilePx;
+    const int map_px_w = static_cast<int>(level_map.width) * assets::kTilePx;
+    const int map_px_h = static_cast<int>(level_map.height) * assets::kTilePx;
     const int max_cam_x = std::max(0, map_px_w - level_view_w);
     const int max_cam_y = std::max(0, map_px_h - level_view_h);
     level_cam_x = std::clamp(level_cam_x, 0, max_cam_x);
@@ -1627,15 +1627,15 @@ struct AssetInspector::State {
       }
 
       if (ov_walls || ov_ceilings || ov_climbable || ov_turnaround || ov_meta) {
-        const int tx0 = std::max(0, level_cam_x / kTilePx);
-        const int ty0 = std::max(0, level_cam_y / kTilePx);
+        const int tx0 = std::max(0, level_cam_x / assets::kTilePx);
+        const int ty0 = std::max(0, level_cam_y / assets::kTilePx);
         const int tx1 = std::min(
           static_cast<int>(level_map.width),
-          (level_cam_x + level_view_w) / kTilePx + 1
+          (level_cam_x + level_view_w) / assets::kTilePx + 1
         );
         const int ty1 = std::min(
           static_cast<int>(level_map.height),
-          (level_cam_y + level_view_h) / kTilePx + 1
+          (level_cam_y + level_view_h) / assets::kTilePx + 1
         );
         for (int ty = ty0; ty < ty1; ++ty) {
           for (int tx = tx0; tx < tx1; ++tx) {
@@ -1645,11 +1645,11 @@ struct AssetInspector::State {
             );
             const float sx =
               origin.x +
-              static_cast<float>(tx * kTilePx - level_cam_x) * zoom_f;
+              static_cast<float>(tx * assets::kTilePx - level_cam_x) * zoom_f;
             const float sy =
               origin.y +
-              static_cast<float>(ty * kTilePx - level_cam_y) * zoom_f;
-            const float side = static_cast<float>(kTilePx) * zoom_f;
+              static_cast<float>(ty * assets::kTilePx - level_cam_y) * zoom_f;
+            const float side = static_cast<float>(assets::kTilePx) * zoom_f;
             if (ov_walls && (word & assets::kTileWallBit) != 0U) {
               dl->AddRect(
                 ImVec2(sx, sy),

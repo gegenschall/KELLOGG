@@ -43,15 +43,6 @@ class TileEffects {
   // Accepts a mutable TileMap explicitly because WorldEnv::map is read-only.
   void Step(WorldStepContext& ctx, assets::TileMap& map);
 
-  [[nodiscard]] const std::vector<FlakeTile>& FlakeTiles() const noexcept {
-    return flake_tiles_;
-  }
-
-  [[nodiscard]] const std::vector<AnimatedBlock>&
-  AnimatedBlocks() const noexcept {
-    return animated_blocks_;
-  }
-
  private:
   int flake_anim_tick_ = 0;
   int flake_anim_frame_ = 0;

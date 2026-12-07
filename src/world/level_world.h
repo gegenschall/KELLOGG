@@ -1,11 +1,11 @@
 #ifndef KELLOGG_WORLD_LEVEL_WORLD_H_
 #define KELLOGG_WORLD_LEVEL_WORLD_H_
 
-#include <cstdint>
-#include <optional>
+#include <vector>
 
 #include "assets/asset_types.h"
 #include "assets/level.h"
+#include "engine/input_state.h"
 #include "world/camera.h"
 #include "world/doors.h"
 #include "world/enemies/enemy_system.h"
@@ -19,7 +19,6 @@
 #include "world/tile_effects.h"
 #include "world/water_bubbles.h"
 #include "world/world_context.h"
-#include "world/world_input.h"
 
 namespace kellogg::world {
 
@@ -45,17 +44,13 @@ class LevelWorld {
     int initial_timer_seconds = kInitialTimerSeconds
   );
 
-  [[nodiscard]] WorldStepResult Step(const WorldInput& input);
+  [[nodiscard]] WorldStepResult Step(const engine::InputState& input);
 
   void TeleportPlayer(int world_x, int world_y);
   void RespawnAtStart(int health);
   void SwitchCharacter(assets::CharacterId next_character) noexcept;
 
-  void EmitSprites(RenderQueue& queue) const;
-
-  [[nodiscard]] assets::WorldId WorldId() const noexcept {
-    return world_id_;
-  }
+  void EmitSprites(std::vector<SpriteDrawCmd>& queue) const;
 
   [[nodiscard]] const assets::TileMap& Map() const noexcept {
     return map_;
@@ -77,37 +72,8 @@ class LevelWorld {
     return inventory_;
   }
 
-  [[nodiscard]] const MovingPlatforms& Platforms() const noexcept {
-    return platforms_;
-  }
-
-  [[nodiscard]] const TileEffects& Effects() const noexcept {
-    return tile_effects_;
-  }
-
-  [[nodiscard]] const DoorSystem& Doors() const noexcept {
-    return doors_;
-  }
-
-  [[nodiscard]] const LevelInteractables& Interactables() const noexcept {
-    return interactables_;
-  }
-
   [[nodiscard]] const EnemySystem& Enemies() const noexcept {
     return enemies_;
-  }
-
-  [[nodiscard]] const WaterBubblePool& Bubbles() const noexcept {
-    return bubbles_;
-  }
-
-  [[nodiscard]] const HostileProjectilePool&
-  HostileProjectiles() const noexcept {
-    return hostile_projectiles_;
-  }
-
-  [[nodiscard]] std::uint32_t TickCount() const noexcept {
-    return tick_;
   }
 
   [[nodiscard]] int TimerSeconds() const noexcept {
@@ -118,12 +84,7 @@ class LevelWorld {
     return timed_out_;
   }
 
-  [[nodiscard]] std::optional<int> WaterWorldY() const noexcept {
-    return area_.WaterLine();
-  }
-
  private:
-  assets::WorldId world_id_ = assets::WorldId::kWorld1;
   assets::TileMap map_;
   assets::AreaData area_;
   TileCollision collision_;
@@ -139,7 +100,6 @@ class LevelWorld {
   WaterBubblePool bubbles_;
   HostileProjectilePool hostile_projectiles_;
 
-  std::uint32_t tick_ = 0;
   int initial_timer_seconds_ = kInitialTimerSeconds;
   int timer_seconds_ = kInitialTimerSeconds;
   int timer_ticks_ = 0;

@@ -4,13 +4,13 @@
 #include <variant>
 
 #include "assets/level.h"
+#include "engine/input_state.h"
 #include "world/kinematic_body.h"
 #include "world/player/player_controller.h"
 #include "world/player/player_internal.h"
 #include "world/player/player_state.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
-#include "world/world_input.h"
 #include "world/world_step_context.h"
 #include "world/world_utils.h"
 
@@ -29,15 +29,16 @@ bool TryJumpLiftoff(WorldStepContext& ctx) noexcept {
   WorldFeedback& feedback = ctx.feedback;
 
   const int head_check_y =
-    player.PixelY() - player.StandingHeight() - kJumpHeadroomMargin;
+    player.body.PixelY() -
+    TraitsForCharacter(player.character).standing_height - kJumpHeadroomMargin;
   const bool blocked_above = collision.IsCeilingAt(
                                map,
-                               player.PixelX() - kFootProbeHalfSpan,
+                               player.body.PixelX() - kFootProbeHalfSpan,
                                head_check_y
                              ) ||
                              collision.IsCeilingAt(
                                map,
-                               player.PixelX() + kFootProbeHalfSpan,
+                               player.body.PixelX() + kFootProbeHalfSpan,
                                head_check_y
                              );
   if (blocked_above) {
@@ -90,7 +91,7 @@ void StepDyingMode(
 
 void StepGroundedMode(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   PlayerStepEvents& events
 ) noexcept {
   PlayerState& player = ctx.player;
@@ -113,7 +114,7 @@ void StepGroundedMode(
 
   if (
     traits.can_climb && input.down && input.confirm_pressed &&
-    collision.IsClimbableAt(map, player.PixelX(), player.PixelY() + 1)
+    collision.IsClimbableAt(map, player.body.PixelX(), player.body.PixelY() + 1)
   ) {
     player.mode = ClimbingMode{.timer = detail::kCocoClimbFrames, .dir = -1};
     return;
@@ -152,7 +153,7 @@ void StepGroundedMode(
 
 void StepAirborneMode(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   bool jump_down,
   bool jump_pressed,
   PlayerStepEvents& events
@@ -203,7 +204,7 @@ void StepAirborneMode(
 
 void StepGlidingMode(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   bool jump_pressed,
   PlayerStepEvents& events
 ) noexcept {
@@ -227,7 +228,7 @@ void StepGlidingMode(
 
 PlayerStepEvents StepPlayerController(
   WorldStepContext& ctx,
-  const WorldInput& input
+  const engine::InputState& input
 ) noexcept {
   PlayerState& player = ctx.player;
   PlayerStepEvents events{};

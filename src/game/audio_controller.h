@@ -29,15 +29,16 @@ class AudioController {
     int subsong,
     bool loop = true
   );
-  void StopMusic() noexcept;
 
-  void TriggerSfx(std::size_t sfx_index);
   void TriggerSfx(audio::SfxId sfx);
 
-  void SetMusicEnabled(bool enabled) noexcept;
-  void SetSfxEnabled(bool enabled) noexcept;
-  [[nodiscard]] bool MusicEnabled() const noexcept;
-  [[nodiscard]] bool SfxEnabled() const noexcept;
+  [[nodiscard]] audio::TfmxSynthesizer& Synthesizer() noexcept {
+    return synthesizer_;
+  }
+
+  [[nodiscard]] const audio::TfmxSynthesizer& Synthesizer() const noexcept {
+    return synthesizer_;
+  }
 
  private:
   audio::TfmxSynthesizer& synthesizer_;

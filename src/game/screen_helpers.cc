@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "assets/asset_types.h"
+#include "assets/pcc.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "game/game_strings.h"
@@ -13,12 +14,6 @@
 #include "presentation/surface_views.h"
 
 namespace kellogg::game {
-
-engine::RgbaPalette MakeSolidPalette(engine::RgbaColor color) noexcept {
-  engine::RgbaPalette pal{};
-  pal.fill(color);
-  return pal;
-}
 
 void EnsureFramebufferSize(
   engine::Framebuffer& framebuffer,
@@ -55,18 +50,25 @@ void DrawMenuBackdrop(
 
 void DrawCompactLines(
   engine::Blitter& blitter,
-  const presentation::SmallFontRenderer& font,
+  const assets::SmallFontAssets& font,
   std::span<const PositionedLine> lines,
   int x
 ) noexcept {
   for (const PositionedLine& line : lines) {
-    font.Draw(blitter, x, line.y, line.text, kCompactFontAdvance);
+    presentation::DrawSmallText(
+      blitter,
+      font,
+      x,
+      line.y,
+      line.text,
+      kCompactFontAdvance
+    );
   }
 }
 
 void DrawBlinkingMenu(
   engine::Blitter& blitter,
-  const presentation::LargeFontRenderer& font,
+  const assets::PccImage& font_sheet,
   std::span<const std::string_view> labels,
   std::span<const int> item_ys,
   int selected_index,
@@ -82,13 +84,19 @@ void DrawBlinkingMenu(
       continue;
     }
 
-    font.DrawCentered(blitter, kScreenCenterX, item_ys[i], labels[i]);
+    presentation::DrawLargeTextCentered(
+      blitter,
+      font_sheet,
+      kScreenCenterX,
+      item_ys[i],
+      labels[i]
+    );
   }
 }
 
 void DrawRollingCredits(
   engine::Blitter& blitter,
-  const presentation::SmallFontRenderer& font,
+  const assets::SmallFontAssets& font,
   const GameStrings& strings,
   int credit_tick
 ) noexcept {
@@ -100,10 +108,14 @@ void DrawRollingCredits(
   const std::size_t block_idx =
     static_cast<std::size_t>(credit_tick / kCreditCycleFrames) %
     strings.rolling_credits.size();
-  const CreditBlock& block = strings.rolling_credits[block_idx];
-
-  for (const PositionedLine& line : block.lines) {
-    font.DrawCentered(blitter, kCreditCenterX, line.y, line.text);
+  for (const PositionedLine& line : strings.rolling_credits[block_idx]) {
+    presentation::DrawSmallTextCentered(
+      blitter,
+      font,
+      kCreditCenterX,
+      line.y,
+      line.text
+    );
   }
 }
 

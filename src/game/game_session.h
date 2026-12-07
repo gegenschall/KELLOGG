@@ -8,9 +8,8 @@
 #include "assets/floppy_archive.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "game/game_strings.h"
-#include "game/hiscore_table.h"
-#include "game/input_state.h"
 #include "game/run_state.h"
 
 namespace kellogg::game {
@@ -68,7 +67,7 @@ class GameSession {
   GameSession& operator=(GameSession&&) = delete;
 
   // Advances simulation state by one 70 Hz tick without rendering.
-  void Tick(const InputState& input);
+  void Tick(const engine::InputState& input);
 
   // Renders the active screen into Framebuffer(). Call once per present.
   void Render();
@@ -80,12 +79,6 @@ class GameSession {
   [[nodiscard]] GameScreen Screen() const noexcept;
   [[nodiscard]] int SelectedMenuItem() const noexcept;
   [[nodiscard]] const RunState& Run() const noexcept;
-  [[nodiscard]] int CurrentOverworldLevel() const noexcept;
-  [[nodiscard]] bool CheatModeEnabled() const noexcept;
-  [[nodiscard]] int StartingLives() const noexcept;
-  [[nodiscard]] const HiscoreTable& HighScores() const noexcept;
-  [[nodiscard]] int PlayerX() const noexcept;
-  [[nodiscard]] int PlayerY() const noexcept;
 
  private:
   struct State;

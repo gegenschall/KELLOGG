@@ -13,21 +13,20 @@
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/level_loader.h"
+#include "assets/pcc.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "game/audio_controller.h"
 #include "game/game_strings.h"
 #include "game/gameplay_screen.h"
 #include "game/hiscore_table.h"
-#include "game/input_state.h"
 #include "game/intro_screen.h"
 #include "game/menu_screens.h"
 #include "game/overworld_data.h"
 #include "game/overworld_screen.h"
 #include "game/run_state.h"
 #include "game/screen_navigator.h"
-#include "presentation/large_font_renderer.h"
-#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 namespace {
@@ -45,7 +44,10 @@ enum class Mode {
 };
 
 void ValidateAllGameLevelAssets(const assets::FloppyArchive& archive) {
-  std::array<std::string_view, kOverworldLevelCount + 1U> stems{};
+  std::array<
+    std::string_view,
+    static_cast<std::size_t>(assets::kCampaignLevelCount) + 1U>
+    stems{};
   stems[0] = kTutorialLevelStem;
   const auto nodes = AllOverworldNodes();
   for (std::size_t i = 0; i < nodes.size(); ++i) {
@@ -67,8 +69,8 @@ struct GameSession::State {
   assets::HudAssets hud_assets;
   assets::GameplaySpriteAssets gameplay_sprites;
   assets::SwitchBoothAssets switch_booth_assets;
-  presentation::SmallFontRenderer small_font;
-  presentation::LargeFontRenderer large_font;
+  assets::SmallFontAssets small_font;
+  assets::PccImage large_font_sheet;
 
   AudioController audio;
   engine::Framebuffer framebuffer;
@@ -98,12 +100,12 @@ struct GameSession::State {
         gameplay_sprites(assets::LoadGameplaySpriteAssets(archive)),
         switch_booth_assets(assets::LoadSwitchBoothAssets(archive)),
         small_font(assets::LoadSmallFontAssets(archive)),
-        large_font(assets::LoadLargeFontAssets(archive)),
+        large_font_sheet(assets::LoadLargeFontSheet(archive)),
         audio(archive, synthesizer),
         framebuffer(engine::kLogicalWidth, engine::kLogicalHeight),
         hiscores(
           config.hiscore_path.empty()
-            ? HiscoreTable::Defaults()
+            ? HiscoreTable{}
             : HiscoreTable::LoadOrDefault(config.hiscore_path)
         ),
         run_state{.cheats = config.enable_cheats},
@@ -119,7 +121,7 @@ struct GameSession::State {
         menus(
           menu_assets,
           small_font,
-          large_font,
+          large_font_sheet,
           strings,
           hiscores,
           audio,
@@ -139,8 +141,8 @@ struct GameSession::State {
     ValidateAllGameLevelAssets(archive);
 
     if (config.boot.disable_sound) {
-      audio.SetMusicEnabled(false);
-      audio.SetSfxEnabled(false);
+      synthesizer.SetMusicEnabled(false);
+      synthesizer.SetSfxEnabled(false);
     }
 
     if (config.boot.skip_intro) {
@@ -190,13 +192,12 @@ struct GameSession::State {
     return menus.ActivePalette();
   }
 
-  void Tick(const InputState& input) {
+  void Tick(const engine::InputState& input) {
     if (should_quit) {
       return;
     }
 
     if (mode == Mode::kIntro && input.back_pressed) {
-      navigator.Cancel();
       const engine::RgbaPalette pal = menus.EnterMainMenu();
       mode = Mode::kMenu;
       navigator.SetImmediatePalette(pal);
@@ -287,7 +288,7 @@ struct GameSession::State {
               Mode::kOverworld,
               TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
               [this]() {
-                if (run_state.level < static_cast<int>(kOverworldLevelCount)) {
+                if (run_state.level < assets::kCampaignLevelCount) {
                   ++run_state.level;
                 }
 
@@ -297,11 +298,8 @@ struct GameSession::State {
             );
           }
         } else if (res.action == GameplayAction::kSecretWarp) {
-          const int target_level = std::clamp(
-            res.secret_warp_level,
-            1,
-            static_cast<int>(kOverworldLevelCount)
-          );
+          const int target_level =
+            std::clamp(res.secret_warp_level, 1, assets::kCampaignLevelCount);
           Go(
             Mode::kGameplay,
             TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
@@ -372,7 +370,7 @@ GameSession::GameSession(
 
 GameSession::~GameSession() = default;
 
-void GameSession::Tick(const InputState& input) {
+void GameSession::Tick(const engine::InputState& input) {
   state_->Tick(input);
 }
 
@@ -404,30 +402,6 @@ int GameSession::SelectedMenuItem() const noexcept {
 
 const RunState& GameSession::Run() const noexcept {
   return state_->run_state;
-}
-
-int GameSession::CurrentOverworldLevel() const noexcept {
-  return state_->run_state.level;
-}
-
-bool GameSession::CheatModeEnabled() const noexcept {
-  return state_->run_state.cheats;
-}
-
-int GameSession::StartingLives() const noexcept {
-  return state_->run_state.starting_lives;
-}
-
-const HiscoreTable& GameSession::HighScores() const noexcept {
-  return state_->hiscores;
-}
-
-int GameSession::PlayerX() const noexcept {
-  return state_->gameplay.PlayerX();
-}
-
-int GameSession::PlayerY() const noexcept {
-  return state_->gameplay.PlayerY();
 }
 
 }  // namespace kellogg::game

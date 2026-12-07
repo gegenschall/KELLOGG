@@ -1,6 +1,7 @@
 #include <array>
 #include <cstdint>
 #include <variant>
+#include <vector>
 
 #include "world/anim_sequence.h"
 #include "world/player/player_state.h"
@@ -176,17 +177,19 @@ std::uint16_t PlayerState::SpriteId() const noexcept {
   );
 }
 
-void PlayerState::EmitSprite(RenderQueue& queue) const {
+void PlayerState::EmitSprite(std::vector<SpriteDrawCmd>& queue) const {
   if (!IsVisible()) {
     return;
   }
 
-  queue.Push(
-    RenderLayer::kPlayer,
-    SpriteBankId::kCharacter,
-    SpriteId(),
-    PixelX(),
-    PixelY()
+  queue.push_back(
+    {
+      .layer = RenderLayer::kPlayer,
+      .bank = SpriteBankId::kCharacter,
+      .sprite_id = SpriteId(),
+      .world_x = body.PixelX(),
+      .world_y = body.PixelY(),
+    }
   );
 }
 

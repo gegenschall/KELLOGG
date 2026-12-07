@@ -84,10 +84,6 @@ void Blitter::ForEachClippedRow(
   }
 }
 
-void Blitter::Plot(int x, int y, std::uint8_t color) noexcept {
-  FillRect({x, y, 1, 1}, color);
-}
-
 void Blitter::FillRect(Rect rect, std::uint8_t color) noexcept {
   const Rect dst = Intersect(rect, clip_);
   if (dst.Empty()) {

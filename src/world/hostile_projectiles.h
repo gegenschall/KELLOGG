@@ -31,14 +31,10 @@ class HostileProjectilePool {
 
   void Step(WorldStepContext& ctx) noexcept;
 
-  void EmitSprites(RenderQueue& queue) const;
+  void EmitSprites(std::vector<SpriteDrawCmd>& queue) const;
 
   void Clear() noexcept {
     projectiles_.clear();
-  }
-
-  [[nodiscard]] std::size_t Count() const noexcept {
-    return projectiles_.size();
   }
 
   [[nodiscard]] const std::vector<HostileProjectile>& Items() const noexcept {

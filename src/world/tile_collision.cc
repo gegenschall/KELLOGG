@@ -44,14 +44,6 @@ std::uint16_t TileCollision::FlagsForTile(
   return flags_[tile_index];
 }
 
-std::uint16_t TileCollision::RawWordAtTile(
-  const assets::TileMap& map,
-  int tx,
-  int ty
-) const noexcept {
-  return map.TryAt(tx, ty);
-}
-
 std::uint16_t TileCollision::TileIndexAtPixel(
   const assets::TileMap& map,
   int world_x,
@@ -145,15 +137,6 @@ std::optional<SlopeHit> TileCollision::SlopeAt(
     default:
       return std::nullopt;
   }
-}
-
-std::optional<int> TileCollision::SlopeSurfaceYAt(
-  const assets::TileMap& map,
-  int world_x,
-  int world_y
-) const noexcept {
-  const auto hit = SlopeAt(map, world_x, world_y);
-  return hit.has_value() ? std::optional<int>{hit->surface_y} : std::nullopt;
 }
 
 bool TileCollision::IsWallAt(

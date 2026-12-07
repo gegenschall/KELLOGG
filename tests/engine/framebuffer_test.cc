@@ -21,9 +21,9 @@ TEST_CASE(
   REQUIRE(fb.Pixels()[0] == 3);
 
   Blitter blitter(fb);
-  blitter.Plot(-1, 0, 9);
-  blitter.Plot(8, 0, 9);
-  blitter.Plot(2, 1, 7);
+  blitter.FillRect({-1, 0, 1, 1}, 9);
+  blitter.FillRect({8, 0, 1, 1}, 9);
+  blitter.FillRect({2, 1, 1, 1}, 7);
   REQUIRE(fb.Pixels()[1 * 8 + 2] == 7);
 
   blitter.FillRect({6, 4, 5, 5}, 11);
@@ -75,25 +75,25 @@ TEST_CASE(
 }
 
 TEST_CASE("FitViewport preserves aspect ratio") {
-  const auto fit_wide = FitViewport(320, 200, 1920, 1080);
+  const auto fit_wide = FitViewport({320, 200}, 1920, 1080);
   REQUIRE(fit_wide.height == 1080);
   REQUIRE(fit_wide.width == 1728);
   REQUIRE(fit_wide.x == 96);
   REQUIRE(fit_wide.y == 0);
 
-  const auto fit_tall = FitViewport(320, 480, 960, 600);
+  const auto fit_tall = FitViewport({320, 480}, 960, 600);
   REQUIRE(fit_tall.height == 600);
   REQUIRE(fit_tall.width == 400);
   REQUIRE(fit_tall.x == 280);
   REQUIRE(fit_tall.y == 0);
 
-  const auto crt_fit = FitAspectViewport(kCrtAspectRatio, 1920, 1080);
+  const auto crt_fit = FitViewport(kCrtAspectRatio, 1920, 1080);
   REQUIRE(crt_fit.width == 1440);
   REQUIRE(crt_fit.height == 1080);
   REQUIRE(crt_fit.x == 240);
   REQUIRE(crt_fit.y == 0);
 
-  const auto crt_exact = FitAspectViewport(kCrtAspectRatio, 960, 720);
+  const auto crt_exact = FitViewport(kCrtAspectRatio, 960, 720);
   REQUIRE(crt_exact.width == 960);
   REQUIRE(crt_exact.height == 720);
   REQUIRE(crt_exact.x == 0);

@@ -52,14 +52,10 @@ class WaterBubblePool {
 
   void Step(std::optional<int> water_world_y) noexcept;
 
-  void EmitSprites(RenderQueue& queue) const;
+  void EmitSprites(std::vector<SpriteDrawCmd>& queue) const;
 
   void Clear() noexcept {
     bubbles_.clear();
-  }
-
-  [[nodiscard]] std::size_t Count() const noexcept {
-    return bubbles_.size();
   }
 
   [[nodiscard]] const std::vector<WaterBubble>& Items() const noexcept {

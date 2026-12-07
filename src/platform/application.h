@@ -15,10 +15,6 @@ namespace kellogg::platform {
 
 inline constexpr int kDefaultWindowWidth = 960;
 inline constexpr int kDefaultWindowHeight = 720;
-inline constexpr std::size_t kMaxTypedCharsPerTick =
-  engine::kMaxTypedCharsPerTick;
-
-using InputSnapshot = engine::InputState;
 
 struct FrameView {
   const engine::Framebuffer* framebuffer = nullptr;
@@ -27,7 +23,7 @@ struct FrameView {
 
 struct HostCallbacks {
   // Called once per simulation tick with the latest input snapshot.
-  std::function<void(const InputSnapshot&)> tick;
+  std::function<void(const engine::InputState&)> tick;
   // Called once per video present (after catch-up ticks) to render and return
   // the indexed framebuffer and RGBA palette to upload. Required.
   std::function<FrameView()> render_frame;

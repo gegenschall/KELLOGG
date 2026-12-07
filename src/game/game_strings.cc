@@ -160,20 +160,21 @@ constexpr GameStrings kGermanStrings{
     {128, "FÜR FRAGEN: HOTLINE 07121-930983"},
   }},
 
-  .rolling_credits = {{
-    {kCredit1De},
-    {kCredit2De},
-    {kCredit3De},
-    {kCredit4De},
-    {kCredit5De},
-    {kCredit6De},
-    {kCredit7De},
-    {kCredit8De},
-    {kCredit9De},
-    {kCredit10De},
-    {kCredit11De},
-    {kCredit12De},
-  }},
+  .rolling_credits =
+    {
+      kCredit1De,
+      kCredit2De,
+      kCredit3De,
+      kCredit4De,
+      kCredit5De,
+      kCredit6De,
+      kCredit7De,
+      kCredit8De,
+      kCredit9De,
+      kCredit10De,
+      kCredit11De,
+      kCredit12De,
+    },
 
   .manual_pages =
     {
@@ -184,7 +185,6 @@ constexpr GameStrings kGermanStrings{
 
   .cheat_enabled_banner = "CHEAT-MODE AKTIV",
   .extra_lives_banner = "6 LEBEN AKTIV",
-  .tutorial_title = "TUTORIAL (W1L0)",
   .pause_banner = "PAUSE",
   .time_out_banner = "TIME OUT",
   .switch_character_prompt = "FIGUR WÄHLEN",

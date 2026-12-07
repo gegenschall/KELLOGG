@@ -14,10 +14,6 @@ class BinaryReader {
  public:
   explicit BinaryReader(std::span<const std::uint8_t> data) : data_(data) {}
 
-  [[nodiscard]] std::size_t Size() const noexcept {
-    return data_.size();
-  }
-
   [[nodiscard]] std::size_t Position() const noexcept {
     return position_;
   }

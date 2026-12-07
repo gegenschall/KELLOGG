@@ -59,10 +59,6 @@ struct GameplayPaletteSources {
   const GameplayPaletteSources& sources
 ) noexcept;
 
-[[nodiscard]] Palette BuildGameplayPalette(
-  const GameplayPaletteSources& sources
-) noexcept;
-
 }  // namespace kellogg::assets
 
 #endif

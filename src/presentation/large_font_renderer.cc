@@ -3,9 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
-#include <utility>
 
-#include "assets/asset_types.h"
+#include "assets/pcc.h"
 #include "engine/blitter.h"
 #include "presentation/surface_views.h"
 #include "presentation/text_encoding.h"
@@ -19,49 +18,48 @@ constexpr std::string_view kFon2Chars =
 
 }  // namespace
 
-LargeFontRenderer::LargeFontRenderer(assets::LargeFontAssets assets)
-    : assets_(std::move(assets)) {}
-
-int LargeFontRenderer::MeasureWidth(std::string_view text) const noexcept {
-  return CountNormalizedChars(text) * kGlyphWidth;
+int MeasureLargeFontWidth(std::string_view text) noexcept {
+  return CountNormalizedChars(text) * kLargeFontGlyphWidth;
 }
 
-void LargeFontRenderer::Draw(
+void DrawLargeText(
   engine::Blitter& blitter,
+  const assets::PccImage& sheet,
   int x,
   int y,
   std::string_view text
-) const noexcept {
-  const engine::SurfaceView surface = AsSurface(assets_.sheet);
+) noexcept {
+  const engine::SurfaceView surface = AsSurface(sheet);
   int cursor_x = x;
   std::size_t pos = 0;
   while (pos < text.size()) {
     const std::uint8_t ch = NextNormalizedChar(text, pos);
     const std::size_t idx = kFon2Chars.find(static_cast<char>(ch));
     if (idx != std::string_view::npos) {
-      const int col = static_cast<int>(idx) % kColumns;
-      const int row = static_cast<int>(idx) / kColumns;
+      const int col = static_cast<int>(idx) % kLargeFontColumns;
+      const int row = static_cast<int>(idx) / kLargeFontColumns;
       const engine::Rect src_rect{
-        .x = col * kGlyphWidth,
-        .y = row * kGlyphHeight,
-        .width = kGlyphWidth,
-        .height = kGlyphHeight,
+        .x = col * kLargeFontGlyphWidth,
+        .y = row * kLargeFontGlyphHeight,
+        .width = kLargeFontGlyphWidth,
+        .height = kLargeFontGlyphHeight,
       };
       blitter.BlitOpaque(surface, src_rect, cursor_x, y);
     }
 
-    cursor_x += kGlyphWidth;
+    cursor_x += kLargeFontGlyphWidth;
   }
 }
 
-void LargeFontRenderer::DrawCentered(
+void DrawLargeTextCentered(
   engine::Blitter& blitter,
+  const assets::PccImage& sheet,
   int center_x,
   int y,
   std::string_view text
-) const noexcept {
-  const int width = MeasureWidth(text);
-  Draw(blitter, center_x - (width / kCenterDivisor), y, text);
+) noexcept {
+  const int width = MeasureLargeFontWidth(text);
+  DrawLargeText(blitter, sheet, center_x - (width / kCenterDivisor), y, text);
 }
 
 }  // namespace kellogg::presentation

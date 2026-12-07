@@ -3,13 +3,12 @@
 
 #include "assets/asset_types.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "engine/palette_fader.h"
 #include "game/audio_controller.h"
 #include "game/game_session.h"
 #include "game/game_strings.h"
-#include "game/input_state.h"
 #include "game/screen_navigator.h"
-#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 
@@ -18,7 +17,7 @@ class IntroSequence {
   IntroSequence(
     const assets::IntroAssets& intro_assets,
     const assets::MenuAssets& menu_assets,
-    const presentation::SmallFontRenderer& small_font,
+    const assets::SmallFontAssets& small_font,
     const GameStrings& strings,
     const BootOptions& boot,
     AudioController& audio,
@@ -28,7 +27,7 @@ class IntroSequence {
   void Start();
 
   // Returns true when the intro sequence completes.
-  bool Tick(const InputState& input);
+  bool Tick(const engine::InputState& input);
 
   void Render(engine::Framebuffer& framebuffer) const;
 
@@ -55,7 +54,7 @@ class IntroSequence {
 
   const assets::IntroAssets& intro_assets_;
   const assets::MenuAssets& menu_assets_;
-  const presentation::SmallFontRenderer& small_font_;
+  const assets::SmallFontAssets& small_font_;
   const GameStrings& strings_;
   const BootOptions& boot_;
   AudioController& audio_;

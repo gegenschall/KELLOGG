@@ -122,14 +122,17 @@ void EnemyDebrisPool::Step(const CameraState& camera) noexcept {
   });
 }
 
-void EnemyDebrisPool::EmitSprites(RenderQueue& queue) const {
+void EnemyDebrisPool::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {
   for (const EnemyDebris& item : debris_) {
-    queue.Push(
-      item.is_helmet ? RenderLayer::kPlayer : RenderLayer::kActors,
-      SpriteBankId::kEnemies,
-      item.anim.CurrentSpriteId(/*facing=*/1, /*mirrorable=*/false),
-      item.body.PixelX(),
-      item.body.PixelY()
+    queue.push_back(
+      {
+        .layer = item.is_helmet ? RenderLayer::kPlayer : RenderLayer::kActors,
+        .bank = SpriteBankId::kEnemies,
+        .sprite_id =
+          item.anim.CurrentSpriteId(/*facing=*/1, /*mirrorable=*/false),
+        .world_x = item.body.PixelX(),
+        .world_y = item.body.PixelY(),
+      }
     );
   }
 }

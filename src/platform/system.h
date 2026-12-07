@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <string_view>
+#include <vector>
 
 namespace kellogg::platform {
 
@@ -21,6 +22,13 @@ void ShowErrorMessageBox(
 // Returns the per-user application data directory for (org, app), or an empty
 // path if unavailable.
 [[nodiscard]] std::filesystem::path PreferencesDirectory(
+  std::string_view org,
+  std::string_view app
+);
+
+// Returns the standard search directories for the external original floppy
+// files (<exe>/original, ./original, ../original, and user prefs dir).
+[[nodiscard]] std::vector<std::filesystem::path> DefaultDataCandidates(
   std::string_view org,
   std::string_view app
 );

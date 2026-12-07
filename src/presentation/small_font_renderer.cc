@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
-#include <utility>
 
 #include "assets/asset_types.h"
 #include "assets/pcc.h"
@@ -73,32 +72,18 @@ GlyphRef LookupGlyph(std::uint8_t ch) noexcept {
 
 }  // namespace
 
-SmallFontRenderer::SmallFontRenderer(
-  assets::SmallFontAssets assets,
-  int advance
-)
-    : assets_(std::move(assets)), advance_(advance) {}
-
-int SmallFontRenderer::MeasureWidth(std::string_view text) const noexcept {
-  return CountNormalizedChars(text) * advance_;
+int MeasureSmallFontWidth(std::string_view text, int advance) noexcept {
+  return CountNormalizedChars(text) * advance;
 }
 
-void SmallFontRenderer::Draw(
+void DrawSmallText(
   engine::Blitter& blitter,
-  int x,
-  int y,
-  std::string_view text
-) const noexcept {
-  Draw(blitter, x, y, text, advance_);
-}
-
-void SmallFontRenderer::Draw(
-  engine::Blitter& blitter,
+  const assets::SmallFontAssets& font,
   int x,
   int y,
   std::string_view text,
   int advance
-) const noexcept {
+) noexcept {
   int cursor_x = x;
   std::size_t pos = 0;
   while (pos < text.size()) {
@@ -106,12 +91,12 @@ void SmallFontRenderer::Draw(
     const GlyphRef glyph = LookupGlyph(ch);
     if (glyph.sheet != SheetKind::kNone) {
       const assets::PccImage& sheet =
-        glyph.sheet == SheetKind::kLetters ? assets_.letters : assets_.symbols;
+        glyph.sheet == SheetKind::kLetters ? font.letters : font.symbols;
       const engine::Rect src_rect{
-        .x = glyph.index * kSheetStride,
+        .x = glyph.index * kSmallFontSheetStride,
         .y = 0,
-        .width = kGlyphWidth,
-        .height = kGlyphHeight,
+        .width = kSmallFontGlyphWidth,
+        .height = kSmallFontGlyphHeight,
       };
       blitter.BlitTransparent(
         AsSurface(sheet),
@@ -126,14 +111,23 @@ void SmallFontRenderer::Draw(
   }
 }
 
-void SmallFontRenderer::DrawCentered(
+void DrawSmallTextCentered(
   engine::Blitter& blitter,
+  const assets::SmallFontAssets& font,
   int center_x,
   int y,
-  std::string_view text
-) const noexcept {
-  const int width = MeasureWidth(text);
-  Draw(blitter, center_x - (width / kCenterDivisor), y, text);
+  std::string_view text,
+  int advance
+) noexcept {
+  const int width = MeasureSmallFontWidth(text, advance);
+  DrawSmallText(
+    blitter,
+    font,
+    center_x - (width / kCenterDivisor),
+    y,
+    text,
+    advance
+  );
 }
 
 }  // namespace kellogg::presentation

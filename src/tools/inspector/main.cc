@@ -6,7 +6,6 @@
 #include <iostream>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "assets/floppy_archive.h"
 #include "platform/system.h"
@@ -29,28 +28,6 @@ void PrintUsage(std::ostream& out) {
     << "                (searches <exe>/original, ./original, ../original,\n"
     << "                and user preferences dir by default).\n"
     << "  -h, --help    Show this help message and exit.\n";
-}
-
-std::vector<std::filesystem::path> DefaultDataCandidates() {
-  std::vector<std::filesystem::path> candidates;
-  if (
-    const auto exe_dir = kellogg::platform::ExecutableDirectory();
-    !exe_dir.empty()
-  ) {
-    candidates.push_back(exe_dir / "original");
-  }
-
-  candidates.emplace_back("original");
-  candidates.emplace_back("../original");
-  if (
-    const auto pref_dir =
-      kellogg::platform::PreferencesDirectory(kPrefOrg, kPrefApp);
-    !pref_dir.empty()
-  ) {
-    candidates.push_back(pref_dir / "original");
-  }
-
-  return candidates;
 }
 
 }  // namespace
@@ -98,7 +75,8 @@ int main(int argc, char* argv[]) {
     }
 
     if (!explicit_data) {
-      const auto candidates = DefaultDataCandidates();
+      const auto candidates =
+        kellogg::platform::DefaultDataCandidates(kPrefOrg, kPrefApp);
       config.data_dir =
         kellogg::assets::FloppyArchive::FindDefaultDataDir(candidates);
     }

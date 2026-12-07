@@ -35,14 +35,6 @@ struct Box {
   int top = 0;
   int right = 0;
   int bottom = 0;
-
-  [[nodiscard]] constexpr int CenterX() const noexcept {
-    return (left + right) / 2;
-  }
-
-  [[nodiscard]] constexpr int CenterY() const noexcept {
-    return (top + bottom) / 2;
-  }
 };
 
 [[nodiscard]] constexpr bool BoxesOverlap(const Box& a, const Box& b) noexcept {

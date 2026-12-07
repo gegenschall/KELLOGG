@@ -11,7 +11,9 @@
 #include <utility>
 #include <vector>
 
+#include "engine/blitter.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "engine/tick_clock.h"
 #include "engine/viewport.h"
 #include "platform/sdl_session.h"
@@ -32,7 +34,7 @@ bool IsModifierKey(SDL_Scancode scancode) noexcept {
 }
 
 void ApplyKeyDownEdge(
-  InputSnapshot& input,
+  engine::InputState& input,
   const SDL_KeyboardEvent& key_event
 ) noexcept {
   if (key_event.repeat) {
@@ -84,7 +86,7 @@ void ApplyKeyDownEdge(
   }
 }
 
-void SyncHeldKeys(InputSnapshot& input) noexcept {
+void SyncHeldKeys(engine::InputState& input) noexcept {
   int num_keys = 0;
   const bool* keys = SDL_GetKeyboardState(&num_keys);
   if (keys == nullptr || num_keys <= 0) {
@@ -119,7 +121,7 @@ struct Application::State {
   std::vector<std::uint32_t> rgba_scratch;
 
   HostCallbacks callbacks;
-  InputSnapshot input;
+  engine::InputState input;
   engine::TickClock clock;
   bool lock_to_display_refresh = false;
   std::uint64_t last_time_ns = 0;
@@ -472,9 +474,9 @@ bool Application::Iterate() {
 
       state_->UploadFramebuffer(fb, pal);
 
-      const engine::ViewportRect rect =
-        engine::FitAspectViewport(engine::kCrtAspectRatio, out_w, out_h);
-      if (rect.width > 0 && rect.height > 0) {
+      const engine::Rect rect =
+        engine::FitViewport(engine::kCrtAspectRatio, out_w, out_h);
+      if (!rect.Empty()) {
         const SDL_FRect dst{
           static_cast<float>(rect.x),
           static_cast<float>(rect.y),

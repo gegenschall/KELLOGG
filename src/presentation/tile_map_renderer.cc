@@ -17,8 +17,6 @@
 namespace kellogg::presentation {
 namespace {
 
-constexpr int kTileSize = assets::kTilePx;
-
 constexpr int FloorDiv(int value, int divisor) noexcept {
   const int q = value / divisor;
   return (value % divisor != 0 && value < 0) ? q - 1 : q;
@@ -61,15 +59,15 @@ void DrawTileMap(
   engine::Blitter above = blitter.Clipped(split.above);
   engine::Blitter below = blitter.Clipped(split.below);
 
-  const int tx0 = std::max(0, FloorDiv(camera.x, kTileSize));
-  const int ty0 = std::max(0, FloorDiv(camera.y, kTileSize));
+  const int tx0 = std::max(0, FloorDiv(camera.x, assets::kTilePx));
+  const int ty0 = std::max(0, FloorDiv(camera.y, assets::kTilePx));
   const int tx1 = std::min(
     static_cast<int>(map.width),
-    FloorDiv(camera.x + view.width - 1, kTileSize) + 1
+    FloorDiv(camera.x + view.width - 1, assets::kTilePx) + 1
   );
   const int ty1 = std::min(
     static_cast<int>(map.height),
-    FloorDiv(camera.y + view.height - 1, kTileSize) + 1
+    FloorDiv(camera.y + view.height - 1, assets::kTilePx) + 1
   );
 
   for (int ty = ty0; ty < ty1; ++ty) {
@@ -83,11 +81,11 @@ void DrawTileMap(
       }
 
       const engine::SurfaceView src = AsSurface(*tile);
-      const int sx = origin_x + tx * kTileSize;
-      const int sy = origin_y + ty * kTileSize;
+      const int sx = origin_x + tx * assets::kTilePx;
+      const int sy = origin_y + ty * assets::kTilePx;
       above
-        .BlitOpaqueMasked(src, src.Bounds(), sx, sy, TileIndexMask(false), 0);
-      below.BlitOpaqueMasked(src, src.Bounds(), sx, sy, TileIndexMask(true), 0);
+        .BlitOpaqueMasked(src, src.Bounds(), sx, sy, kAboveWaterIndexMask, 0);
+      below.BlitOpaqueMasked(src, src.Bounds(), sx, sy, kKeepAllIndexBits, 0);
     }
   }
 }

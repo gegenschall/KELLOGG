@@ -3,27 +3,23 @@
 
 #include <cstdint>
 #include <optional>
-#include <string>
 
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/level_loader.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "game/audio_controller.h"
 #include "game/game_strings.h"
-#include "game/input_state.h"
 #include "game/run_state.h"
 #include "game/screen_navigator.h"
 #include "game/switch_booth_overlay.h"
-#include "presentation/small_font_renderer.h"
-#include "world/entity_ids.h"
 #include "world/level_world.h"
 #include "world/world_context.h"
 
 namespace kellogg::game {
 
 inline constexpr int kTutorialLevelNumber = 0;
-inline constexpr int kInitialTimerSeconds = world::kInitialTimerSeconds;
 
 enum class GameplayAction : std::uint8_t {
   kNone,
@@ -44,7 +40,7 @@ struct GameplayStepResult {
 // Thin screen coordinator for 70 Hz gameplay: owns level loading, pause,
 // door warp fade transitions, RunState sync, and audio feedback dispatch.
 // Delegates character-switch UI to SwitchBoothOverlay, frame rendering to
-// GameplayRenderer, and gameplay simulation to world::LevelWorld.
+// RenderGameplay, and gameplay simulation to world::LevelWorld.
 class GameplayScreen {
  public:
   GameplayScreen(
@@ -52,14 +48,14 @@ class GameplayScreen {
     const assets::HudAssets& hud_assets,
     const assets::GameplaySpriteAssets& sprite_assets,
     const assets::SwitchBoothAssets& switch_booth_assets,
-    const presentation::SmallFontRenderer& small_font,
+    const assets::SmallFontAssets& small_font,
     const GameStrings& strings,
     AudioController& audio,
     RunState& run_state
   ) noexcept;
 
   engine::RgbaPalette Enter(int level_number);
-  GameplayStepResult Tick(const InputState& input);
+  GameplayStepResult Tick(const engine::InputState& input);
   void Render(engine::Framebuffer& framebuffer) const;
 
   [[nodiscard]] const engine::RgbaPalette& ActivePalette() const noexcept;
@@ -68,25 +64,8 @@ class GameplayScreen {
     return data_.has_value() ? data_->level_number : 1;
   }
 
-  [[nodiscard]] assets::CharacterId ActiveCharacter() const noexcept {
-    return data_.has_value() ? data_->world.Player().character
-                             : assets::CharacterId::kTony;
-  }
-
-  [[nodiscard]] int PlayerX() const noexcept {
-    return data_.has_value() ? data_->world.Player().PixelX() : 0;
-  }
-
-  [[nodiscard]] int PlayerY() const noexcept {
-    return data_.has_value() ? data_->world.Player().PixelY() : 0;
-  }
-
-  [[nodiscard]] int CollectedFlakes() const noexcept {
-    return data_.has_value() ? data_->world.Inventory().collected_flakes : 0;
-  }
-
-  [[nodiscard]] int TimerSeconds() const noexcept {
-    return data_.has_value() ? data_->world.TimerSeconds() : 0;
+  [[nodiscard]] const world::LevelWorld* World() const noexcept {
+    return data_.has_value() ? &data_->world : nullptr;
   }
 
   [[nodiscard]] bool IsPaused() const noexcept {
@@ -96,7 +75,6 @@ class GameplayScreen {
  private:
   struct Data {
     int level_number = 1;
-    std::string title;
 
     // map and area are moved into `world`; `level_assets` retains tiles,
     // character/cereal sprites, palette, world id, and active character.
@@ -120,7 +98,7 @@ class GameplayScreen {
   const assets::FloppyArchive& archive_;
   const assets::HudAssets& hud_assets_;
   const assets::GameplaySpriteAssets& sprite_assets_;
-  const presentation::SmallFontRenderer& small_font_;
+  const assets::SmallFontAssets& small_font_;
   const GameStrings& strings_;
   AudioController& audio_;
   RunState& run_state_;

@@ -19,11 +19,7 @@ struct Tile {
   std::array<std::uint8_t, kTilePixelCount> pixels{};
 };
 
-struct TileSet {
-  std::vector<Tile> tiles;
-};
-
-[[nodiscard]] TileSet DecodeIco(std::span<const std::uint8_t> data);
+[[nodiscard]] std::vector<Tile> DecodeIco(std::span<const std::uint8_t> data);
 
 }  // namespace kellogg::assets
 

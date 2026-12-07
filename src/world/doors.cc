@@ -1,16 +1,17 @@
 #include "world/doors.h"
 
 #include <cstdint>
+#include <vector>
 
 #include "assets/asset_types.h"
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "engine/input_state.h"
 #include "world/entity_ids.h"
 #include "world/player/player_state.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
-#include "world/world_input.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world {
@@ -69,7 +70,7 @@ void DoorSystem::PopulateFromArea(
 
 DoorInteraction DoorSystem::TryInteract(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   const assets::AreaData& area
 ) noexcept {
   const PlayerState& player = ctx.player;
@@ -83,8 +84,8 @@ DoorInteraction DoorSystem::TryInteract(
     return {};
   }
 
-  const int px = player.PixelX();
-  const int py = player.PixelY();
+  const int px = player.body.PixelX();
+  const int py = player.body.PixelY();
 
   for (Door& door : doors_) {
     if (
@@ -145,7 +146,7 @@ DoorInteraction DoorSystem::TryInteract(
   return {};
 }
 
-void DoorSystem::EmitSprites(RenderQueue& queue) const {
+void DoorSystem::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {
   for (const Door& door : doors_) {
     std::uint16_t sid = kSpriteDoorUnlocked;
     if (door.type_id == kEntitySwitchDoor) {
@@ -161,7 +162,15 @@ void DoorSystem::EmitSprites(RenderQueue& queue) const {
       sid = kSpriteDoorSwitchOpen;
     }
 
-    queue.Push(RenderLayer::kDoors, SpriteBankId::kDoors, sid, door.x, door.y);
+    queue.push_back(
+      {
+        .layer = RenderLayer::kDoors,
+        .bank = SpriteBankId::kDoors,
+        .sprite_id = sid,
+        .world_x = door.x,
+        .world_y = door.y,
+      }
+    );
   }
 }
 

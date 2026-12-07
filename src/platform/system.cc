@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace kellogg::platform {
 namespace {
@@ -80,6 +81,24 @@ std::filesystem::path PreferencesDirectory(
   std::filesystem::path result = PathFromUtf8Internal(pref_path);
   SDL_free(pref_path);
   return result;
+}
+
+std::vector<std::filesystem::path> DefaultDataCandidates(
+  std::string_view org,
+  std::string_view app
+) {
+  std::vector<std::filesystem::path> candidates;
+  if (const auto exe_dir = ExecutableDirectory(); !exe_dir.empty()) {
+    candidates.push_back(exe_dir / "original");
+  }
+
+  candidates.emplace_back("original");
+  candidates.emplace_back("../original");
+  if (const auto pref_dir = PreferencesDirectory(org, app); !pref_dir.empty()) {
+    candidates.push_back(pref_dir / "original");
+  }
+
+  return candidates;
 }
 
 }  // namespace kellogg::platform

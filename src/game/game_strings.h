@@ -24,10 +24,6 @@ struct PositionedLine {
   std::string_view text;
 };
 
-struct CreditBlock {
-  std::span<const PositionedLine> lines;
-};
-
 struct GameStrings {
   std::array<std::string_view, kMainMenuItemCount> main_menu_items;
   std::string_view options_music_on;
@@ -44,12 +40,12 @@ struct GameStrings {
   std::array<std::string_view, kSoundTestMusicCount> sound_test_tracks;
 
   std::array<PositionedLine, kNoticeLineCount> freeware_notice;
-  std::array<CreditBlock, kRollingCreditCount> rolling_credits;
+  std::array<std::span<const PositionedLine>, kRollingCreditCount>
+    rolling_credits;
   std::array<std::span<const PositionedLine>, kManualPageCount> manual_pages;
 
   std::string_view cheat_enabled_banner;
   std::string_view extra_lives_banner;
-  std::string_view tutorial_title;
   std::string_view pause_banner;
   std::string_view time_out_banner;
   std::string_view switch_character_prompt;

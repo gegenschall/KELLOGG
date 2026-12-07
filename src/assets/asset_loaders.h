@@ -30,12 +30,6 @@ template <typename DecodeFn>
   }
 }
 
-[[nodiscard]] VgaPalette6 LoadWorldGameplayPalette6(
-  const FloppyArchive& archive,
-  WorldId world,
-  CharacterId character
-);
-
 [[nodiscard]] Palette LoadWorldGameplayPalette(
   const FloppyArchive& archive,
   WorldId world,
@@ -47,7 +41,7 @@ template <typename DecodeFn>
 [[nodiscard]] PccImage LoadTitleScreen(const FloppyArchive& archive);
 
 [[nodiscard]] SmallFontAssets LoadSmallFontAssets(const FloppyArchive& archive);
-[[nodiscard]] LargeFontAssets LoadLargeFontAssets(const FloppyArchive& archive);
+[[nodiscard]] PccImage LoadLargeFontSheet(const FloppyArchive& archive);
 [[nodiscard]] HudAssets LoadHudAssets(const FloppyArchive& archive);
 [[nodiscard]] IntroAssets LoadIntroAssets(const FloppyArchive& archive);
 [[nodiscard]] MenuAssets LoadMenuAssets(const FloppyArchive& archive);
@@ -59,10 +53,6 @@ template <typename DecodeFn>
   const FloppyArchive& archive
 );
 [[nodiscard]] SpriteSheet LoadCharacterSprites(
-  const FloppyArchive& archive,
-  CharacterId character
-);
-[[nodiscard]] SpriteSheet LoadCharacterCerealSprites(
   const FloppyArchive& archive,
   CharacterId character
 );

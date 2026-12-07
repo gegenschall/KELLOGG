@@ -1,10 +1,13 @@
 #include "world/level_world.h"
 
 #include <utility>
+#include <vector>
 
 #include "assets/asset_types.h"
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "engine/tick_clock.h"
 #include "world/camera.h"
 #include "world/player/player_controller.h"
@@ -12,7 +15,6 @@
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
 #include "world/world_context.h"
-#include "world/world_input.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world {
@@ -30,8 +32,7 @@ LevelWorld::LevelWorld(
   int initial_health,
   int initial_timer_seconds
 )
-    : world_id_(world_id),
-      map_(std::move(map)),
+    : map_(std::move(map)),
       area_(std::move(area)),
       collision_(world_id),
       initial_timer_seconds_(initial_timer_seconds),
@@ -39,7 +40,12 @@ LevelWorld::LevelWorld(
   const int spawn_x = static_cast<int>(area_.spawns[0].WorldX());
   const int spawn_y = static_cast<int>(area_.spawns[0].WorldY());
   ResetPlayerAt(player_, initial_character, spawn_x, spawn_y, initial_health);
-  SnapCameraToPoint(camera_, player_.PixelX(), player_.PixelY(), map_);
+  SnapCameraToPoint(
+    camera_,
+    player_.body.PixelX(),
+    player_.body.PixelY(),
+    map_
+  );
 
   tile_effects_.PopulateFromArea(area_, map_);
   platforms_.PopulateFromArea(area_, map_, collision_);
@@ -49,9 +55,8 @@ LevelWorld::LevelWorld(
   enemies_.SyncSpawnWindow(camera_, area_.WaterLine());
 }
 
-WorldStepResult LevelWorld::Step(const WorldInput& input) {
+WorldStepResult LevelWorld::Step(const engine::InputState& input) {
   WorldStepResult result{};
-  ++tick_;
 
   // Level timer (599 -> 0 s, 70 ticks/sec).
   if (player_.IsActive()) {
@@ -124,8 +129,9 @@ WorldStepResult LevelWorld::Step(const WorldInput& input) {
   // Pit death below playfield bottom (checked before camera update so the
   // camera locks immediately on pit death).
   if (
-    player_.IsActive() &&
-    player_.PixelY() > camera_.y + kPlayfieldHeight + assets::kTilePx
+    player_.IsActive() && player_.body.PixelY() > camera_.y +
+                                                    engine::kPlayfieldHeight +
+                                                    assets::kTilePx
   ) {
     StartPlayerDeath(player_);
     result.feedback.Emit(WorldEvent::kPlayerHurt);
@@ -142,8 +148,8 @@ WorldStepResult LevelWorld::Step(const WorldInput& input) {
 
   UpdateCamera(
     camera_,
-    player_.PixelX(),
-    player_.PixelY(),
+    player_.body.PixelX(),
+    player_.body.PixelY(),
     player_.WantLookDown(),
     player_.IsDying(),
     map_
@@ -160,7 +166,12 @@ void LevelWorld::TeleportPlayer(int world_x, int world_y) {
   bubbles_.Clear();
   hostile_projectiles_.Clear();
   enemies_.OnTeleport();
-  SnapCameraToPoint(camera_, player_.PixelX(), player_.PixelY(), map_);
+  SnapCameraToPoint(
+    camera_,
+    player_.body.PixelX(),
+    player_.body.PixelY(),
+    map_
+  );
   enemies_.SyncSpawnWindow(camera_, area_.WaterLine());
 }
 
@@ -176,7 +187,12 @@ void LevelWorld::RespawnAtStart(int health) {
   timer_seconds_ = initial_timer_seconds_;
   timer_ticks_ = 0;
   timed_out_ = false;
-  SnapCameraToPoint(camera_, player_.PixelX(), player_.PixelY(), map_);
+  SnapCameraToPoint(
+    camera_,
+    player_.body.PixelX(),
+    player_.body.PixelY(),
+    map_
+  );
   enemies_.SyncSpawnWindow(camera_, area_.WaterLine());
 }
 
@@ -184,7 +200,7 @@ void LevelWorld::SwitchCharacter(assets::CharacterId next_character) noexcept {
   SwitchPlayerCharacter(player_, next_character);
 }
 
-void LevelWorld::EmitSprites(RenderQueue& queue) const {
+void LevelWorld::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {
   doors_.EmitSprites(queue);
   platforms_.EmitSprites(queue);
   interactables_.EmitSprites(queue);

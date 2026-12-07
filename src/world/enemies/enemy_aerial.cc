@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <vector>
 
 #include "world/combat.h"
 #include "world/enemies/enemy_animations.h"
@@ -104,16 +105,19 @@ BehaviorStepOutcome StepSnorkelingAnt(
 void EmitSnorkelingSprites(
   const EnemyInstance& enemy,
   const SnorkelingBehavior& state,
-  RenderQueue& queue
+  std::vector<SpriteDrawCmd>& queue
 ) {
   const int px = enemy.body.PixelX();
   const int py = enemy.body.PixelY();
-  queue.Push(
-    RenderLayer::kActors,
-    SpriteBankId::kEnemies,
-    enemy.anim.CurrentSpriteId(enemy.facing, /*mirrorable=*/true),
-    px,
-    py
+  queue.push_back(
+    {
+      .layer = RenderLayer::kActors,
+      .bank = SpriteBankId::kEnemies,
+      .sprite_id =
+        enemy.anim.CurrentSpriteId(enemy.facing, /*mirrorable=*/true),
+      .world_x = px,
+      .world_y = py,
+    }
   );
 
   if (state.trapped_in_bubble) {
@@ -122,12 +126,14 @@ void EmitSnorkelingSprites(
       /*facing=*/1,
       /*mirrorable=*/false
     );
-    queue.Push(
-      RenderLayer::kActors,
-      SpriteBankId::kCharacter,
-      bubble_sid,
-      px,
-      py - kBubbleOverlayCenterOffsetY
+    queue.push_back(
+      {
+        .layer = RenderLayer::kActors,
+        .bank = SpriteBankId::kCharacter,
+        .sprite_id = bubble_sid,
+        .world_x = px,
+        .world_y = py - kBubbleOverlayCenterOffsetY,
+      }
     );
   }
 }

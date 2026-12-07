@@ -6,7 +6,7 @@
 #include "assets/asset_types.h"
 #include "assets/srb.h"
 #include "engine/blitter.h"
-#include "presentation/screen_layout.h"
+#include "engine/framebuffer.h"
 
 namespace kellogg::presentation {
 
@@ -29,7 +29,7 @@ void DrawHudBar(
   const assets::HudAssets& hud_assets,
   const assets::SpriteSheet& character_sprites,
   const HudState& state,
-  int dst_y = kPlayfieldHeight
+  int dst_y = engine::kPlayfieldHeight
 ) noexcept;
 
 }  // namespace kellogg::presentation

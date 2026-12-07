@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <string>
 #include <string_view>
 #include <utility>
 
@@ -14,20 +13,19 @@
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
+#include "engine/input_state.h"
 #include "game/audio_controller.h"
 #include "game/game_strings.h"
 #include "game/gameplay_renderer.h"
-#include "game/input_state.h"
 #include "game/overworld_data.h"
 #include "game/run_state.h"
 #include "game/screen_helpers.h"
 #include "game/screen_navigator.h"
 #include "game/switch_booth_overlay.h"
 #include "presentation/palette.h"
-#include "presentation/small_font_renderer.h"
+#include "world/entity_ids.h"
 #include "world/level_world.h"
 #include "world/world_context.h"
-#include "world/world_input.h"
 
 namespace kellogg::game {
 namespace {
@@ -56,20 +54,6 @@ constexpr std::array<WorldEventSfx, 14> kWorldEventSfxMap = {{
   {world::WorldEvent::kEnemyDefeated, audio::SfxId::kHit},
 }};
 
-world::WorldInput ToWorldInput(const InputState& input) noexcept {
-  return {
-    .left = input.left,
-    .right = input.right,
-    .up = input.up,
-    .down = input.down,
-    .confirm = input.confirm,
-    .special = input.special,
-    .up_pressed = input.up_pressed,
-    .confirm_pressed = input.confirm_pressed,
-    .special_pressed = input.special_pressed,
-  };
-}
-
 }  // namespace
 
 GameplayScreen::GameplayScreen(
@@ -77,7 +61,7 @@ GameplayScreen::GameplayScreen(
   const assets::HudAssets& hud_assets,
   const assets::GameplaySpriteAssets& sprite_assets,
   const assets::SwitchBoothAssets& switch_booth_assets,
-  const presentation::SmallFontRenderer& small_font,
+  const assets::SmallFontAssets& small_font,
   const GameStrings& strings,
   AudioController& audio,
   RunState& run_state
@@ -109,24 +93,22 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
   std::string_view stem = kTutorialLevelStem;
   assets::WorldId world_id = assets::WorldId::kWorld1;
   assets::CharacterId start_char = run_state_.character;
-  std::string title;
   audio::MusicTrack track = audio::MusicTrack::kNatur1;
 
   if (level_number == kTutorialLevelNumber) {
     start_char = assets::CharacterId::kTony;
-    title = std::string(strings_.tutorial_title);
   } else {
     const auto& node = OverworldNode(level_number);
     stem = node.code;
     world_id = node.world;
     start_char = node.forced_character.value_or(run_state_.character);
-    title = std::string(node.display_name);
     track = node.music;
   }
 
   assets::LevelAssets loaded =
     assets::LoadLevel(archive_, stem, start_char, world_id);
-  const int start_hp = std::max(run_state_.health, kPlayerMinRespawnHealth);
+  const int start_hp =
+    std::max(run_state_.health, world::kPlayerMinRespawnHealth);
 
   assets::TileMap map = std::move(loaded.map);
   assets::AreaData area = std::move(loaded.area);
@@ -136,7 +118,6 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
   data_.emplace(
     Data{
       .level_number = level_number,
-      .title = std::move(title),
       .level_assets = std::move(loaded),
       .world = world::LevelWorld(
         world_id,
@@ -201,7 +182,7 @@ GameplayStepResult GameplayScreen::MakeResult(
   };
 }
 
-GameplayStepResult GameplayScreen::Tick(const InputState& input) {
+GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
   if (!data_.has_value()) {
     return {};
   }
@@ -248,7 +229,7 @@ GameplayStepResult GameplayScreen::Tick(const InputState& input) {
     return {};
   }
 
-  const world::WorldStepResult step = d.world.Step(ToWorldInput(input));
+  const world::WorldStepResult step = d.world.Step(input);
   ApplyWorldFeedback(step.feedback);
   SyncRunState(d);
 
@@ -290,7 +271,7 @@ GameplayStepResult GameplayScreen::Tick(const InputState& input) {
       return MakeResult(GameplayAction::kGameOver);
     }
 
-    d.world.RespawnAtStart(kPlayerMinRespawnHealth);
+    d.world.RespawnAtStart(world::kPlayerMinRespawnHealth);
     SyncRunState(d);
   }
 
@@ -316,7 +297,7 @@ void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
   }
 
   const Data& d = *data_;
-  GameplayRenderer::Render(
+  RenderGameplay(
     blitter,
     {
       .world = d.world,

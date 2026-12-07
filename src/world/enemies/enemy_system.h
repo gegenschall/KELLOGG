@@ -45,19 +45,11 @@ class EnemySystem {
   // (e.g., on full level respawn).
   void ResetAll() noexcept;
 
-  void EmitSprites(RenderQueue& queue) const;
+  void EmitSprites(std::vector<SpriteDrawCmd>& queue) const;
 
   [[nodiscard]] const std::vector<EnemyInstance>&
   ActiveEnemies() const noexcept {
     return active_;
-  }
-
-  [[nodiscard]] std::size_t ActiveCount() const noexcept {
-    return active_.size();
-  }
-
-  [[nodiscard]] std::size_t TotalSpawnCount() const noexcept {
-    return spawns_.Size();
   }
 
   [[nodiscard]] const SpawnWindow& Spawns() const noexcept {
@@ -66,10 +58,6 @@ class EnemySystem {
 
   [[nodiscard]] const std::vector<EnemyDebris>& Debris() const noexcept {
     return debris_.Items();
-  }
-
-  [[nodiscard]] std::size_t DebrisCount() const noexcept {
-    return debris_.Count();
   }
 
   // Counts active Snorkeling Ants currently floating inside Smacks' bubbles

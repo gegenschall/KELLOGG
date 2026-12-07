@@ -16,6 +16,7 @@
 #include "assets/ico.h"
 #include "assets/level.h"
 #include "assets/pcc.h"
+#include "assets/srb.h"
 #include "assets/tile_bank.h"
 
 namespace kellogg::assets {
@@ -78,7 +79,11 @@ LevelAssets LoadLevel(
     LevelUsesBossSnake(stem)
   );
   out.character_sprites = LoadCharacterSprites(archive, out.character);
-  out.cereal_sprites = LoadCharacterCerealSprites(archive, out.character);
+  out.cereal_sprites = DecodeAsset(
+    archive,
+    CharacterSpec(out.character).cereal_srb_file,
+    DecodeSrb
+  );
   out.palette = LoadWorldGameplayPalette(archive, out.world, out.character);
   return out;
 }
@@ -96,7 +101,11 @@ void ReloadLevelCharacter(
     next_character
   );
   level.character_sprites = LoadCharacterSprites(archive, next_character);
-  level.cereal_sprites = LoadCharacterCerealSprites(archive, next_character);
+  level.cereal_sprites = DecodeAsset(
+    archive,
+    CharacterSpec(next_character).cereal_srb_file,
+    DecodeSrb
+  );
   level.palette =
     LoadWorldGameplayPalette(archive, level.world, next_character);
 }
@@ -117,7 +126,8 @@ void ValidateLevelAssets(
 
   for (const CharacterId character : kAllCharacters) {
     (void)LoadCharacterSprites(archive, character);
-    (void)LoadCharacterCerealSprites(archive, character);
+    (void)
+      DecodeAsset(archive, CharacterSpec(character).cereal_srb_file, DecodeSrb);
     (void)DecodeAsset(
       archive,
       CharacterSpec(character).palette_file,

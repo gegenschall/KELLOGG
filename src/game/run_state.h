@@ -11,8 +11,6 @@ namespace kellogg::game {
 
 inline constexpr int kDefaultStartingLives = 3;
 inline constexpr int kCheatStartingLives = 6;
-inline constexpr int kPlayerMaxHealth = world::kPlayerMaxHealth;
-inline constexpr int kPlayerMinRespawnHealth = world::kPlayerMinRespawnHealth;
 
 [[nodiscard]] constexpr std::uint8_t CharacterUnlockBit(
   assets::CharacterId id
@@ -59,7 +57,7 @@ struct RunState {
   assets::CharacterId character = assets::CharacterId::kTony;
   int starting_lives = kDefaultStartingLives;
   int lives = kDefaultStartingLives;
-  int health = kPlayerMaxHealth;
+  int health = world::kPlayerMaxHealth;
   std::uint32_t score = 0;
   std::uint16_t flakes = 0;
   std::uint8_t unlocked_chars_mask = kInitialUnlockedCharactersMask;
@@ -69,7 +67,7 @@ struct RunState {
     level = 1;
     character = assets::CharacterId::kTony;
     lives = starting_lives;
-    health = kPlayerMaxHealth;
+    health = world::kPlayerMaxHealth;
     score = 0;
     flakes = 0;
     unlocked_chars_mask = kInitialUnlockedCharactersMask;

@@ -5,9 +5,11 @@
 #include <optional>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "assets/asset_types.h"
 #include "assets/level.h"
+#include "engine/framebuffer.h"
 #include "world/camera.h"
 #include "world/combat.h"
 #include "world/enemies/enemy_system.h"
@@ -118,9 +120,13 @@ TEST_CASE("SpawnWindow enforces camera hysteresis, respawn, and defeat state") {
   const Box cull_rect = CameraCullRect(cam);
 
   REQUIRE(cull_rect.left == cam.x - kCameraCullMarginPx);
-  REQUIRE(cull_rect.right == cam.x + kPlayfieldWidth + kCameraCullMarginPx);
+  REQUIRE(
+    cull_rect.right == cam.x + engine::kLogicalWidth + kCameraCullMarginPx
+  );
   REQUIRE(cull_rect.top == cam.y - kCameraCullMarginPx);
-  REQUIRE(cull_rect.bottom == cam.y + kPlayfieldHeight + kCameraCullMarginPx);
+  REQUIRE(
+    cull_rect.bottom == cam.y + engine::kPlayfieldHeight + kCameraCullMarginPx
+  );
   REQUIRE(spawn_rect.left > cull_rect.left);
   REQUIRE(spawn_rect.right < cull_rect.right);
 
@@ -184,7 +190,7 @@ TEST_CASE(
 
   // Horizontal shot moves at +2 px/f and despawns on wall contact.
   hostile.SpawnHorizontalShot(240, 150, 1);
-  REQUIRE(hostile.Count() == 1);
+  REQUIRE(hostile.Items().size() == 1);
 
   WorldStepContext ctx{
     .env =
@@ -202,7 +208,7 @@ TEST_CASE(
     hostile.Step(ctx);
   }
 
-  REQUIRE(hostile.Count() == 0);
+  REQUIRE(hostile.Items().size() == 0);
 
   // Horizontal shot is stompable by a falling player.
   hostile.SpawnHorizontalShot(120, 140, -1);
@@ -212,7 +218,7 @@ TEST_CASE(
   player.mode = AirborneMode{};
   fb = {};
   hostile.Step(ctx);
-  REQUIRE(hostile.Count() == 0);
+  REQUIRE(hostile.Items().size() == 0);
   REQUIRE(player.body.vy_fp == kPlayerJumpVy);
   REQUIRE(fb.Has(WorldEvent::kEnemyDefeated));
 
@@ -221,15 +227,15 @@ TEST_CASE(
   player.body.y_fp = FixedFromPx(160);
   player.mode = GroundedMode{};
   hostile.SpawnArcProjectile(64, 152, 1);
-  REQUIRE(hostile.Count() == 1);
+  REQUIRE(hostile.Items().size() == 1);
 
   int ticks = 0;
-  while (hostile.Count() > 0 && ticks < 200) {
+  while (hostile.Items().size() > 0 && ticks < 200) {
     hostile.Step(ctx);
     ++ticks;
   }
 
-  REQUIRE(hostile.Count() == 0);
+  REQUIRE(hostile.Items().size() == 0);
   REQUIRE(ticks > 15);
   REQUIRE(ticks < 200);
 
@@ -242,11 +248,11 @@ TEST_CASE(
     kPlayerMaxHealth
   );
   bubbles.Spawn(player, fb);
-  REQUIRE(bubbles.Count() == 1);
+  REQUIRE(bubbles.Items().size() == 1);
   REQUIRE_FALSE(bubbles.ConsumeOverlapping({300, 300, 320, 320}));
-  REQUIRE(bubbles.Count() == 1);
+  REQUIRE(bubbles.Items().size() == 1);
   REQUIRE(bubbles.ConsumeOverlapping({90, 110, 110, 130}));
-  REQUIRE(bubbles.Count() == 0);
+  REQUIRE(bubbles.Items().size() == 0);
 }
 
 TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
@@ -269,7 +275,7 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
     EnemySystem enemies;
     enemies.PopulateFromArea(MakeAreaWithEnemy(kEntityWalkingAntR, 150, 160));
     enemies.SyncSpawnWindow(cam, std::nullopt);
-    REQUIRE(enemies.ActiveCount() == 1);
+    REQUIRE(enemies.ActiveEnemies().size() == 1);
 
     WorldStepContext ctx{
       .env =
@@ -287,7 +293,7 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
       enemies.Step(ctx, hostile, bubbles);
     }
 
-    REQUIRE(enemies.ActiveCount() == 1);
+    REQUIRE(enemies.ActiveEnemies().size() == 1);
     REQUIRE(enemies.ActiveEnemies()[0].facing == -1);
     REQUIRE(enemies.ActiveEnemies()[0].body.PixelY() == 160);
   }
@@ -352,7 +358,7 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
     fb = {};
     enemies.Step(ctx, hostile, bubbles);
 
-    REQUIRE(enemies.ActiveCount() == 1);
+    REQUIRE(enemies.ActiveEnemies().size() == 1);
     const auto* armored =
       std::get_if<ArmoredBehavior>(&enemies.ActiveEnemies()[0].behavior);
     REQUIRE(armored != nullptr);
@@ -380,22 +386,22 @@ TEST_CASE("Walking, Edge-Jumping, and Armored Ants behave per spec") {
     fb = {};
     enemies.Step(ctx, hostile, bubbles);
 
-    REQUIRE(enemies.ActiveCount() == 0);
-    REQUIRE(enemies.DebrisCount() == 2);
+    REQUIRE(enemies.ActiveEnemies().size() == 0);
+    REQUIRE(enemies.Debris().size() == 2);
     REQUIRE(fb.score_delta == kEnemyDefeatScorePoints);
     REQUIRE(enemies.Spawns().CountInState(SpawnSlotState::kDefeated) == 1);
-    RenderQueue armored_q;
+    std::vector<SpriteDrawCmd> armored_q;
     enemies.EmitSprites(armored_q);
     const bool has_j_tumble = std::any_of(
-      armored_q.Commands().begin(),
-      armored_q.Commands().end(),
+      armored_q.begin(),
+      armored_q.end(),
       [](const SpriteDrawCmd& cmd) {
         return cmd.layer == RenderLayer::kActors && cmd.sprite_id == 0x0088U;
       }
     );
     const bool has_helmet = std::any_of(
-      armored_q.Commands().begin(),
-      armored_q.Commands().end(),
+      armored_q.begin(),
+      armored_q.end(),
       [](const SpriteDrawCmd& cmd) {
         return cmd.layer == RenderLayer::kPlayer && cmd.sprite_id == 0x008CU;
       }
@@ -475,7 +481,7 @@ TEST_CASE(
       MakeAreaWithEnemy(kEntityFlyingAntR, 160, 160, water_y)
     );
     enemies.SyncSpawnWindow(cam, water_y);
-    REQUIRE(enemies.ActiveCount() == 1);
+    REQUIRE(enemies.ActiveEnemies().size() == 1);
     REQUIRE(
       std::holds_alternative<SnorkelingBehavior>(
         enemies.ActiveEnemies()[0].behavior
@@ -499,35 +505,35 @@ TEST_CASE(
     // Smacks.
     smacks.body.y_fp = FixedFromPx(150);
     enemies.Step(ctx, hostile, bubbles);
-    REQUIRE(enemies.ActiveCount() == 1);
+    REQUIRE(enemies.ActiveEnemies().size() == 1);
     REQUIRE(smacks.health == kPlayerMaxHealth - kEnemyContactDamageHp);
 
     // Move Smacks away and spawn a bubble right onto the Snorkeling Ant.
     smacks.body.x_fp = FixedFromPx(161);
     smacks.body.y_fp = FixedFromPx(165);
     bubbles.Spawn(smacks, fb, enemies.TrappedBubbleCount());
-    REQUIRE(bubbles.Count() == 1);
+    REQUIRE(bubbles.Items().size() == 1);
 
     fb = {};
     smacks.body.x_fp = FixedFromPx(20);
     enemies.Step(ctx, hostile, bubbles);
     bubbles.Step(ctx.env.water_world_y);
     REQUIRE(enemies.TrappedBubbleCount() == 1);
-    REQUIRE(bubbles.Count() == 0);
+    REQUIRE(bubbles.Items().size() == 0);
 
     // Trapped ant counts toward Smacks' shared 2-bubble cap (only 1 more free
     // bubble can spawn while the ant is floating in a bubble).
     bubbles.Spawn(smacks, fb, enemies.TrappedBubbleCount());
     bubbles.Spawn(smacks, fb, enemies.TrappedBubbleCount());
-    REQUIRE(bubbles.Count() == 1);
+    REQUIRE(bubbles.Items().size() == 1);
     bubbles.Clear();
 
-    for (int i = 0; i < 60 && enemies.ActiveCount() > 0; ++i) {
+    for (int i = 0; i < 60 && enemies.ActiveEnemies().size() > 0; ++i) {
       enemies.Step(ctx, hostile, bubbles);
       bubbles.Step(ctx.env.water_world_y);
     }
 
-    REQUIRE(enemies.ActiveCount() == 0);
+    REQUIRE(enemies.ActiveEnemies().size() == 0);
     REQUIRE(enemies.TrappedBubbleCount() == 0);
     REQUIRE(fb.score_delta == kEnemyDefeatScorePoints);
     REQUIRE(fb.Has(WorldEvent::kEnemyDefeated));
@@ -577,7 +583,7 @@ TEST_CASE(
       enemies.Step(ctx, hostile, bubbles);
     }
 
-    REQUIRE(hostile.Count() == 1);
+    REQUIRE(hostile.Items().size() == 1);
     REQUIRE(hostile.Items()[0].kind == HostileProjectileKind::kBouncingArc);
     // Exact START.EXE Code3:0x6b62 spawn offset: (x + facing*16, y - 34).
     REQUIRE(hostile.Items()[0].body.PixelX() == 136);
@@ -629,7 +635,7 @@ TEST_CASE(
       enemies.Step(ctx, hostile, bubbles);
     }
 
-    REQUIRE(hostile.Count() == 1);
+    REQUIRE(hostile.Items().size() == 1);
     REQUIRE(hostile.Items()[0].kind == HostileProjectileKind::kHorizontalShot);
     REQUIRE(hostile.Items()[0].facing == 1);
     // Exact START.EXE Code3:0x6a6d spawn offset: (x + facing*16, y - 25).
@@ -754,17 +760,17 @@ TEST_CASE(
     kPlayerMaxHealth
   );
 
-  REQUIRE(world.Enemies().ActiveCount() == 1);
+  REQUIRE(world.Enemies().ActiveEnemies().size() == 1);
 
   // Teleporting near the far enemy despawns the near one and spawns the far
   // one.
   world.TeleportPlayer(850, 160);
-  REQUIRE(world.Enemies().ActiveCount() == 1);
+  REQUIRE(world.Enemies().ActiveEnemies().size() == 1);
   REQUIRE(world.Enemies().ActiveEnemies()[0].home_x == 900);
 
   // RespawnAtStart brings back the near enemy.
   world.RespawnAtStart(kPlayerMaxHealth);
-  REQUIRE(world.Enemies().ActiveCount() == 1);
+  REQUIRE(world.Enemies().ActiveEnemies().size() == 1);
   REQUIRE(world.Enemies().ActiveEnemies()[0].home_x == 200);
 }
 
@@ -1039,27 +1045,21 @@ TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
     };
     enemies.Step(ctx, hostile, bubbles);
 
-    REQUIRE(enemies.ActiveCount() == 0);
-    REQUIRE(enemies.DebrisCount() == 2);
+    REQUIRE(enemies.ActiveEnemies().size() == 0);
+    REQUIRE(enemies.Debris().size() == 2);
 
-    RenderQueue queue;
+    std::vector<SpriteDrawCmd> queue;
     enemies.EmitSprites(queue);
-    REQUIRE(queue.Commands().size() == 2);
+    REQUIRE(queue.size() == 2);
 
-    const bool has_body_k = std::any_of(
-      queue.Commands().begin(),
-      queue.Commands().end(),
-      [](const SpriteDrawCmd& cmd) {
+    const bool has_body_k =
+      std::any_of(queue.begin(), queue.end(), [](const SpriteDrawCmd& cmd) {
         return cmd.layer == RenderLayer::kActors && cmd.sprite_id == 0x008AU;
-      }
-    );
-    const bool has_helmet_l = std::any_of(
-      queue.Commands().begin(),
-      queue.Commands().end(),
-      [](const SpriteDrawCmd& cmd) {
+      });
+    const bool has_helmet_l =
+      std::any_of(queue.begin(), queue.end(), [](const SpriteDrawCmd& cmd) {
         return cmd.layer == RenderLayer::kPlayer && cmd.sprite_id == 0x008CU;
-      }
-    );
+      });
     REQUIRE(has_body_k);
     REQUIRE(has_helmet_l);
 
@@ -1068,18 +1068,16 @@ TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
       enemies.Step(ctx, hostile, bubbles);
     }
 
-    queue.Clear();
+    queue.clear();
     enemies.EmitSprites(queue);
-    const bool has_body_frame2 = std::any_of(
-      queue.Commands().begin(),
-      queue.Commands().end(),
-      [](const SpriteDrawCmd& cmd) { return cmd.sprite_id == 0x008BU; }
-    );
-    const bool has_helmet_frame2 = std::any_of(
-      queue.Commands().begin(),
-      queue.Commands().end(),
-      [](const SpriteDrawCmd& cmd) { return cmd.sprite_id == 0x008DU; }
-    );
+    const bool has_body_frame2 =
+      std::any_of(queue.begin(), queue.end(), [](const SpriteDrawCmd& cmd) {
+        return cmd.sprite_id == 0x008BU;
+      });
+    const bool has_helmet_frame2 =
+      std::any_of(queue.begin(), queue.end(), [](const SpriteDrawCmd& cmd) {
+        return cmd.sprite_id == 0x008DU;
+      });
     REQUIRE(has_body_frame2);
     REQUIRE(has_helmet_frame2);
 
@@ -1088,7 +1086,7 @@ TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
       enemies.Step(ctx, hostile, bubbles);
     }
 
-    REQUIRE(enemies.DebrisCount() == 0);
+    REQUIRE(enemies.Debris().size() == 0);
   }
 
   SECTION("Flying Ant spawns C.SRB 0x00CE tumble without helmet debris") {
@@ -1123,17 +1121,17 @@ TEST_CASE("Defeated enemies spawn tumbling body and flying helmet debris") {
     };
     enemies.Step(ctx, hostile, bubbles);
 
-    REQUIRE(enemies.ActiveCount() == 0);
-    REQUIRE(enemies.DebrisCount() == 1);
+    REQUIRE(enemies.ActiveEnemies().size() == 0);
+    REQUIRE(enemies.Debris().size() == 1);
 
-    RenderQueue queue;
+    std::vector<SpriteDrawCmd> queue;
     enemies.EmitSprites(queue);
-    REQUIRE(queue.Commands().size() == 1);
-    REQUIRE(queue.Commands()[0].layer == RenderLayer::kActors);
-    REQUIRE(queue.Commands()[0].sprite_id == 0x00CEU);
+    REQUIRE(queue.size() == 1);
+    REQUIRE(queue[0].layer == RenderLayer::kActors);
+    REQUIRE(queue[0].sprite_id == 0x00CEU);
 
     enemies.OnTeleport();
-    REQUIRE(enemies.DebrisCount() == 0);
+    REQUIRE(enemies.Debris().size() == 0);
   }
 }
 

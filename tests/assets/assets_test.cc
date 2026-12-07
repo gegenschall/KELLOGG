@@ -271,12 +271,12 @@ TEST_CASE("DecodeIco de-interleaves row-planar 16x16 tiles") {
   raw[6] = 22;
   raw[7] = 23;
 
-  const TileSet set = DecodeIco(raw);
-  REQUIRE(set.tiles.size() == 1);
-  REQUIRE(set.tiles[0].pixels[0] == 10);
-  REQUIRE(set.tiles[0].pixels[1] == 20);
-  REQUIRE(set.tiles[0].pixels[4] == 11);
-  REQUIRE(set.tiles[0].pixels[5] == 21);
+  const std::vector<Tile> tiles = DecodeIco(raw);
+  REQUIRE(tiles.size() == 1);
+  REQUIRE(tiles[0].pixels[0] == 10);
+  REQUIRE(tiles[0].pixels[1] == 20);
+  REQUIRE(tiles[0].pixels[4] == 11);
+  REQUIRE(tiles[0].pixels[5] == 21);
 
   std::vector<std::uint8_t> bad(100, 0);
   REQUIRE_THROWS_AS(DecodeIco(bad), std::runtime_error);
@@ -721,8 +721,8 @@ TEST_CASE(
       );
       ++pcc_count;
     } else if (name.ends_with(".ICO")) {
-      const TileSet ts = DecodeIco(blob);
-      ico_tiles += ts.tiles.size();
+      const std::vector<Tile> tiles = DecodeIco(blob);
+      ico_tiles += tiles.size();
       ++ico_count;
     } else if (name.ends_with(".SRB")) {
       const SpriteSheet sheet = DecodeSrb(blob);
@@ -776,7 +776,7 @@ TEST_CASE(
   // Shared LoadLevel loads W2L7 with boss-snake tiles and fast PCC palettes.
   const LevelAssets boss_level = LoadLevel(archive, "W2L7", CharacterId::kCoco);
   REQUIRE(boss_level.world == WorldId::kWorld2);
-  REQUIRE(boss_level.tiles.HasSlot(TileBank::kSnakeBaseSlot));
+  REQUIRE(boss_level.tiles.At(TileBank::kSnakeBaseSlot) != nullptr);
   REQUIRE_FALSE(boss_level.character_sprites.Frames().empty());
 
   const std::array<std::string_view, 2> sample_stems = {"W1L0", "W2L7"};

@@ -9,10 +9,10 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "assets/floppy_archive.h"
 #include "audio/tfmx_synthesizer.h"
+#include "engine/input_state.h"
 #include "game/game_session.h"
 #include "platform/application.h"
 #include "platform/audio_output.h"
@@ -45,28 +45,6 @@ void PrintUsage(std::ostream& out) {
       << "  -T, -t            Skip the hi-res title screen illustration.\n"
       << "  -S                Start with music and SFX muted.\n"
       << "  -h, --help        Show this help message and exit.\n";
-}
-
-std::vector<std::filesystem::path> DefaultDataCandidates() {
-  std::vector<std::filesystem::path> candidates;
-  if (
-    const auto exe_dir = kellogg::platform::ExecutableDirectory();
-    !exe_dir.empty()
-  ) {
-    candidates.push_back(exe_dir / "original");
-  }
-
-  candidates.emplace_back("original");
-  candidates.emplace_back("../original");
-  if (
-    const auto pref_dir =
-      kellogg::platform::PreferencesDirectory(kPrefOrg, kPrefApp);
-    !pref_dir.empty()
-  ) {
-    candidates.push_back(pref_dir / "original");
-  }
-
-  return candidates;
 }
 
 }  // namespace
@@ -165,7 +143,8 @@ int main(int argc, char* argv[]) {
     }
 
     if (!explicit_data) {
-      const auto candidates = DefaultDataCandidates();
+      const auto candidates =
+        kellogg::platform::DefaultDataCandidates(kPrefOrg, kPrefApp);
       data_dir = kellogg::assets::FloppyArchive::FindDefaultDataDir(candidates);
     }
 
@@ -193,7 +172,7 @@ int main(int argc, char* argv[]) {
     kellogg::platform::AudioOutput* audio_ptr = nullptr;
     kellogg::platform::HostCallbacks callbacks{
       .tick = [&session](
-                const kellogg::platform::InputSnapshot& input
+                const kellogg::engine::InputState& input
               ) { session.Tick(input); },
       .render_frame = [&session]() -> kellogg::platform::FrameView {
         session.Render();

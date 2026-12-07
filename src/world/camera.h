@@ -7,9 +7,6 @@
 
 namespace kellogg::world {
 
-inline constexpr int kPlayfieldWidth = engine::kLogicalWidth;
-inline constexpr int kPlayfieldHeight = engine::kPlayfieldHeight;
-
 // Camera culling and spawn hysteresis margins matching START.EXE
 // (Code3:0xb676..0xb6b6 culls outside [CamX-128..CamX+448,
 // CamY-128..CamY+304]).
@@ -27,8 +24,8 @@ struct CameraState {
   return {
     .left = camera.x - kCameraCullMarginPx,
     .top = camera.y - kCameraCullMarginPx,
-    .right = camera.x + kPlayfieldWidth + kCameraCullMarginPx,
-    .bottom = camera.y + kPlayfieldHeight + kCameraCullMarginPx,
+    .right = camera.x + engine::kLogicalWidth + kCameraCullMarginPx,
+    .bottom = camera.y + engine::kPlayfieldHeight + kCameraCullMarginPx,
   };
 }
 
@@ -38,8 +35,8 @@ struct CameraState {
   return {
     .left = camera.x - kCameraSpawnMarginPx,
     .top = camera.y - kCameraSpawnMarginPx,
-    .right = camera.x + kPlayfieldWidth + kCameraSpawnMarginPx,
-    .bottom = camera.y + kPlayfieldHeight + kCameraSpawnMarginPx,
+    .right = camera.x + engine::kLogicalWidth + kCameraSpawnMarginPx,
+    .bottom = camera.y + engine::kPlayfieldHeight + kCameraSpawnMarginPx,
   };
 }
 

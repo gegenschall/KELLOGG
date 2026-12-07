@@ -3,8 +3,8 @@
 
 #include <cstdint>
 
+#include "engine/input_state.h"
 #include "world/player/player_controller.h"
-#include "world/world_input.h"
 #include "world/world_step_context.h"
 
 namespace kellogg::world::detail {
@@ -21,18 +21,21 @@ inline constexpr std::int32_t kToucanGlideMaxVy = 0x00010000;    // +1.0 px/f
 // implemented in player_physics.cc.
 void StepKinematicsAndWorld(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   PlayerStepEvents& events
 ) noexcept;
 
 // Character-specific movement modes implemented in player_abilities.cc.
 void StepClimbingMode(WorldStepContext& ctx) noexcept;
 
-void StepHangingMode(WorldStepContext& ctx, const WorldInput& input) noexcept;
+void StepHangingMode(
+  WorldStepContext& ctx,
+  const engine::InputState& input
+) noexcept;
 
 void StepSwimmingMode(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   int water_y,
   bool jump_down,
   PlayerStepEvents& events
@@ -42,7 +45,7 @@ void TryStartToucanFlight(WorldStepContext& ctx, bool jump_pressed) noexcept;
 
 void StepToucanGlideControl(
   WorldStepContext& ctx,
-  const WorldInput& input,
+  const engine::InputState& input,
   bool jump_pressed
 ) noexcept;
 

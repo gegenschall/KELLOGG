@@ -23,12 +23,6 @@ inline constexpr std::size_t kPlayfieldFadeEnd = 64U;
 inline constexpr std::size_t kUnderwaterFadeStart = 128U;
 inline constexpr std::size_t kUnderwaterFadeEnd = 192U;
 
-// Palette-index bitmask applied when blitting tiles: strips bit 7 above water
-// and preserves all 8 bits below water.
-[[nodiscard]] constexpr std::uint8_t TileIndexMask(bool underwater) noexcept {
-  return underwater ? kKeepAllIndexBits : kAboveWaterIndexMask;
-}
-
 [[nodiscard]] engine::RgbaPalette ToRgbaPalette(
   const assets::Palette& palette
 ) noexcept;

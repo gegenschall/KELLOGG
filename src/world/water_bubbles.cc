@@ -37,7 +37,7 @@ void WaterBubblePool::Spawn(
       .body =
         {
           .x_fp = player.body.x_fp,
-          .y_fp = FixedFromPx(player.PixelY() - kBubbleSpawnHeightOffset),
+          .y_fp = FixedFromPx(player.body.PixelY() - kBubbleSpawnHeightOffset),
           .vx_fp = player.facing * kBubbleInitVx,
           .vy_fp = kBubbleRiseVy,
         },
@@ -71,7 +71,8 @@ void WaterBubblePool::Step(std::optional<int> water_world_y) noexcept {
     ++bubble.age;
     bubble.body.x_fp += bubble.body.vx_fp;
     bubble.body.y_fp += kBubbleRiseVy;
-    bubble.body.vx_fp = ApproachZero(bubble.body.vx_fp, kBubbleDecelX);
+    bubble.body.vx_fp =
+      Approach(bubble.body.vx_fp, std::int32_t{0}, kBubbleDecelX);
 
     const int by = bubble.body.PixelY();
     return bubble.age >= kBubbleMaxAgeFrames ||
@@ -79,19 +80,21 @@ void WaterBubblePool::Step(std::optional<int> water_world_y) noexcept {
   });
 }
 
-void WaterBubblePool::EmitSprites(RenderQueue& queue) const {
+void WaterBubblePool::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {
   for (const WaterBubble& bubble : bubbles_) {
     const std::uint16_t sid = kWaterBubbleClip.SpriteIdAtTick(
       static_cast<std::uint32_t>(bubble.age),
       /*facing=*/1,
       /*mirrorable=*/false
     );
-    queue.Push(
-      RenderLayer::kActors,
-      SpriteBankId::kCharacter,
-      sid,
-      bubble.body.PixelX(),
-      bubble.body.PixelY()
+    queue.push_back(
+      {
+        .layer = RenderLayer::kActors,
+        .bank = SpriteBankId::kCharacter,
+        .sprite_id = sid,
+        .world_x = bubble.body.PixelX(),
+        .world_y = bubble.body.PixelY(),
+      }
     );
   }
 }
