@@ -24,10 +24,10 @@
 #include "world/moving_platforms.h"
 #include "world/player/player_controller.h"
 #include "world/player/player_state.h"
-#include "world/projectiles.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
 #include "world/tile_effects.h"
+#include "world/water_bubbles.h"
 #include "world/world_context.h"
 #include "world/world_input.h"
 #include "world/world_step_context.h"
@@ -366,7 +366,7 @@ TEST_CASE(
   MovingPlatforms platforms;
   DoorSystem doors;
   LevelInteractables interactables;
-  ProjectilePool projectiles;
+  WaterBubblePool bubbles;
 
   tile_effects.PopulateFromArea(area, map);
   platforms.PopulateFromArea(area, map, w1);
@@ -390,7 +390,7 @@ TEST_CASE(
   WorldStepContext ctx = test_ctx.Bind(map, w1, player);
 
   tile_effects.Step(ctx, map);
-  interactables.Step(ctx, projectiles);
+  interactables.Step(ctx);
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kFlakeCollected));
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kKeyPickup));
   REQUIRE(test_ctx.inventory.collected_flakes == 1);
@@ -428,7 +428,7 @@ TEST_CASE(
   player.mode = GroundedMode{.riding_platform_id = 0U};
   player.body.vy_fp = FixedFromPx(1);
   test_ctx.feedback = {};
-  interactables.Step(ctx, projectiles);
+  interactables.Step(ctx);
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kSpringBounce));
   REQUIRE(player.body.vy_fp == kPlayerSpringVy);
   REQUIRE_FALSE(player.IsOnPlatform());
@@ -443,16 +443,16 @@ TEST_CASE(
   player.body.vy_fp = FixedFromPx(2);
   REQUIRE_FALSE(player.IsFalling());
   test_ctx.feedback = {};
-  interactables.Step(ctx, projectiles);
+  interactables.Step(ctx);
   REQUIRE_FALSE(test_ctx.feedback.Has(WorldEvent::kBoxBroken));
 
   player.mode = AirborneMode{};
   REQUIRE(player.IsFalling());
-  interactables.Step(ctx, projectiles);
+  interactables.Step(ctx);
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kBoxBroken));
   REQUIRE(player.body.vy_fp == kPlayerStompReboundVy);
   REQUIRE_FALSE(player.IsOnPlatform());
-  REQUIRE(projectiles.BouncingFlakeCount() == 5U);
+  REQUIRE(interactables.BouncingFlakeCount() == 5U);
 
   // Milk invincibility stays solid (no hurt blink) until timer expires.
   GrantMilkInvincibility(player);
@@ -469,10 +469,10 @@ TEST_CASE(
   }
 
   for (int i = 0; i < 72; ++i) {
-    projectiles.Step(ctx);
+    interactables.Step(ctx);
   }
 
-  const auto& first_flake = projectiles.BouncingFlakes().front();
+  const auto& first_flake = interactables.BouncingFlakes().front();
   ResetPlayerAt(
     player,
     assets::CharacterId::kTony,
@@ -480,21 +480,21 @@ TEST_CASE(
     first_flake.body.PixelY() + 10,
     kPlayerMaxHealth
   );
-  const std::size_t before_collect = projectiles.BouncingFlakeCount();
+  const std::size_t before_collect = interactables.BouncingFlakeCount();
   const int flakes_before = test_ctx.inventory.collected_flakes;
-  projectiles.Step(ctx);
+  interactables.Step(ctx);
   REQUIRE(test_ctx.inventory.collected_flakes > flakes_before);
-  REQUIRE(projectiles.BouncingFlakeCount() < before_collect);
+  REQUIRE(interactables.BouncingFlakeCount() < before_collect);
 
   // Smacks bubbles enforce max 2 active and clear cleanly.
   test_ctx.feedback = {};
-  projectiles.SpawnBubble(player, test_ctx.feedback);
-  projectiles.SpawnBubble(player, test_ctx.feedback);
-  projectiles.SpawnBubble(player, test_ctx.feedback);
+  bubbles.Spawn(player, test_ctx.feedback);
+  bubbles.Spawn(player, test_ctx.feedback);
+  bubbles.Spawn(player, test_ctx.feedback);
   REQUIRE(test_ctx.feedback.Has(WorldEvent::kBubbleSpawned));
-  REQUIRE(projectiles.ActiveBubbleCount() == kMaxActiveBubbles);
-  projectiles.ClearBubbles();
-  REQUIRE(projectiles.ActiveBubbleCount() == 0U);
+  REQUIRE(bubbles.Count() == kMaxActiveBubbles);
+  bubbles.Clear();
+  REQUIRE(bubbles.Count() == 0U);
 
   // Camera snaps and clamps cleanly inside map bounds.
   CameraState cam;

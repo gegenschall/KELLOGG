@@ -15,9 +15,9 @@
 #include "world/interactables.h"
 #include "world/kinematic_body.h"
 #include "world/player/player_state.h"
-#include "world/projectiles.h"
 #include "world/render_queue.h"
 #include "world/tile_collision.h"
+#include "world/water_bubbles.h"
 #include "world/world_context.h"
 #include "world/world_step_context.h"
 
@@ -312,7 +312,7 @@ TEST_CASE("Player, VanishingCloud, and Projectiles use AnimClip consistently") {
   LevelInteractables interactables;
   interactables.PopulateFromArea(area);
   LevelInventory inventory{};
-  ProjectilePool projectiles;
+  WaterBubblePool bubbles;
   WorldFeedback fb{};
   WorldStepContext ctx{
     .env =
@@ -335,7 +335,7 @@ TEST_CASE("Player, VanishingCloud, and Projectiles use AnimClip consistently") {
   // Trigger cloud bounce from above.
   ResetPlayerAt(player, assets::CharacterId::kTony, 112, 128, kPlayerMaxHealth);
   player.body.vy_fp = kFpOne;
-  interactables.Step(ctx, projectiles);
+  interactables.Step(ctx);
   REQUIRE(interactables.VanishingClouds()[0].triggered);
 
   // Step through dissolve ticks and verify monotonic kHold progression.
@@ -351,7 +351,7 @@ TEST_CASE("Player, VanishingCloud, and Projectiles use AnimClip consistently") {
 
     // Keep player away so it does not re-bounce.
     player.body.y_fp = FixedFromPx(0);
-    interactables.Step(ctx, projectiles);
+    interactables.Step(ctx);
   }
 
   REQUIRE(prev_sprite == 0x01A0U);
@@ -360,8 +360,9 @@ TEST_CASE("Player, VanishingCloud, and Projectiles use AnimClip consistently") {
   interactables.EmitSprites(queue);
   REQUIRE(queue.Commands().empty());
 
-  // Projectiles: bubble cycles 0x008C..0x008E (period 15), flake 0x0190..0x0197
-  // (period 8).
+  // WaterBubblePool: Smacks' bubble cycles 0x001D, 0x001E, 0x001F, 0x001E
+  // (period 8, Data6:0x6544 in SMACKS.SRB / kCharacter bank).
+  // LevelInteractables: bouncing flakes cycle 0x0190..0x0197 (period 8).
   ResetPlayerAt(
     player,
     assets::CharacterId::kSmacks,
@@ -369,18 +370,20 @@ TEST_CASE("Player, VanishingCloud, and Projectiles use AnimClip consistently") {
     160,
     kPlayerMaxHealth
   );
-  projectiles.SpawnBubble(player, fb);
-  projectiles.SpawnBoxFlakes(200, 120);
+  bubbles.Spawn(player, fb);
+  interactables.SpawnBoxFlakes(200, 120);
 
-  for (int i = 0; i < 15; ++i) {
-    projectiles.Step(ctx);
+  for (int i = 0; i < 8; ++i) {
+    bubbles.Step(ctx.env.water_world_y);
+    interactables.Step(ctx);
   }
 
   queue.Clear();
-  projectiles.EmitSprites(queue);
+  bubbles.EmitSprites(queue);
+  interactables.EmitSprites(queue);
   REQUIRE(queue.Commands().size() == 6U);
-  REQUIRE(queue.Commands()[0].bank == SpriteBankId::kEnemies);
-  REQUIRE(queue.Commands()[0].sprite_id == 0x008DU);
+  REQUIRE(queue.Commands()[0].bank == SpriteBankId::kCharacter);
+  REQUIRE(queue.Commands()[0].sprite_id == 0x001EU);
   REQUIRE(queue.Commands()[1].bank == SpriteBankId::kCereal);
   REQUIRE(queue.Commands()[1].sprite_id == 0x0191U);
 }

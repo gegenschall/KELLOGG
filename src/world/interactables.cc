@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 #include "assets/asset_types.h"
 #include "assets/ico.h"
@@ -10,8 +11,8 @@
 #include "world/entity_ids.h"
 #include "world/kinematic_body.h"
 #include "world/player/player_state.h"
-#include "world/projectiles.h"
 #include "world/render_queue.h"
+#include "world/tile_collision.h"
 #include "world/world_context.h"
 #include "world/world_step_context.h"
 
@@ -42,6 +43,44 @@ constexpr std::uint32_t kVitaminScorePoints = 50U;
 constexpr int kSpringCompressPx = 8;
 constexpr int kCloudDissolveFrames = 30;
 constexpr int kCloudRespawnFrames = 280;
+
+// Decoded bouncing cereal flake loop (Data6:0x651c, 8 frames, period 8 ticks).
+constexpr std::uint32_t kBouncingFlakeAnimPeriod = 8U;
+constexpr std::array<std::uint16_t, 8> kBouncingFlakeFrames = {
+  0x0190U,
+  0x0191U,
+  0x0192U,
+  0x0193U,
+  0x0194U,
+  0x0195U,
+  0x0196U,
+  0x0197U,
+};
+constexpr AnimClip kBouncingFlakeClip{
+  .period_ticks = kBouncingFlakeAnimPeriod,
+  .frames = kBouncingFlakeFrames,
+  .mode = AnimMode::kLoop,
+};
+
+constexpr std::int32_t kBouncingFlakeGravity = 0x00003000;
+constexpr std::int32_t kBouncingFlakeMaxVy = 0x00040000;
+constexpr std::int32_t kBouncingFlakeMinBounceVy = 0x00010000;
+constexpr int kBouncingFlakeBounceDivisor = 2;
+constexpr int kBouncingFlakeCollectDelay = 70;
+constexpr int kBouncingFlakeHalfSize = 8;
+
+struct FlakeVelocity {
+  std::int32_t vx_fp;
+  std::int32_t vy_fp;
+};
+
+constexpr std::array<FlakeVelocity, 5> kBoxShatterVelocities = {{
+  {-2 * kFpOne, -3 * kFpOne},
+  {2 * kFpOne, -3 * kFpOne},
+  {-1 * kFpOne, -2 * kFpOne},
+  {1 * kFpOne, -2 * kFpOne},
+  {0, -2 * kFpOne},
+}};
 
 // Vanishing Cloud dissolve sequence (WOLKE.SRB, 0x019D..0x01A0, HOLD).
 constexpr std::array<std::uint16_t, 4> kCloudDissolveSpriteIds = {
@@ -127,6 +166,7 @@ constexpr AnimClip kCloudDissolveClip{
 void LevelInteractables::PopulateFromArea(const assets::AreaData& area) {
   pickups_.clear();
   cereal_boxes_.clear();
+  bouncing_flakes_.clear();
   spring_flowers_.clear();
   vanishing_clouds_.clear();
 
@@ -148,10 +188,26 @@ void LevelInteractables::PopulateFromArea(const assets::AreaData& area) {
   }
 }
 
-void LevelInteractables::Step(
-  WorldStepContext& ctx,
-  ProjectilePool& projectiles
-) {
+void LevelInteractables::SpawnBoxFlakes(int center_x, int center_y) {
+  for (const FlakeVelocity& vel : kBoxShatterVelocities) {
+    bouncing_flakes_.push_back(
+      {
+        .body =
+          {
+            .x_fp = FixedFromPx(center_x),
+            .y_fp = FixedFromPx(center_y),
+            .vx_fp = vel.vx_fp,
+            .vy_fp = vel.vy_fp,
+          },
+        .age = 0,
+      }
+    );
+  }
+}
+
+void LevelInteractables::Step(WorldStepContext& ctx) {
+  const assets::TileMap& map = ctx.env.map;
+  const TileCollision& collision = ctx.env.collision;
   PlayerState& player = ctx.player;
   LevelInventory& inventory = ctx.inventory;
   WorldFeedback& feedback = ctx.feedback;
@@ -220,9 +276,45 @@ void LevelInteractables::Step(
     box.broken = true;
     BouncePlayerStomp(player);
     feedback.Emit(WorldEvent::kBoxBroken);
-    projectiles.SpawnBoxFlakes(bbox.CenterX(), bbox.CenterY());
+    SpawnBoxFlakes(bbox.CenterX(), bbox.CenterY());
     break;
   }
+
+  std::erase_if(bouncing_flakes_, [&](BouncingFlake& flake) noexcept {
+    ++flake.age;
+    StepBouncingBody(
+      flake.body,
+      kBouncingFlakeGravity,
+      kBouncingFlakeMaxVy,
+      kBouncingFlakeMinBounceVy,
+      kBouncingFlakeBounceDivisor,
+      map,
+      collision
+    );
+
+    if (!player.IsActive() || flake.age < kBouncingFlakeCollectDelay) {
+      return false;
+    }
+
+    const int fx = flake.body.PixelX();
+    const int fy = flake.body.PixelY();
+    const Box fbox{
+      fx - kBouncingFlakeHalfSize,
+      fy - kBouncingFlakeHalfSize,
+      fx + kBouncingFlakeHalfSize,
+      fy + kBouncingFlakeHalfSize,
+    };
+    if (!BoxesOverlap(player.Hitbox(), fbox)) {
+      return false;
+    }
+
+    const int heal_hp = inventory.CollectFlake(feedback);
+    if (heal_hp > 0) {
+      HealPlayer(player, heal_hp);
+    }
+
+    return true;
+  });
 
   for (SpringFlower& flower : spring_flowers_) {
     if (flower.compress_offset > 0) {
@@ -315,6 +407,21 @@ void LevelInteractables::EmitSprites(RenderQueue& queue) const {
       kSpriteCerealBox,
       box.x,
       box.y
+    );
+  }
+
+  for (const BouncingFlake& flake : bouncing_flakes_) {
+    const std::uint16_t sid = kBouncingFlakeClip.SpriteIdAtTick(
+      static_cast<std::uint32_t>(flake.age),
+      /*facing=*/1,
+      /*mirrorable=*/false
+    );
+    queue.Push(
+      RenderLayer::kActors,
+      SpriteBankId::kCereal,
+      sid,
+      flake.body.PixelX(),
+      flake.body.PixelY()
     );
   }
 

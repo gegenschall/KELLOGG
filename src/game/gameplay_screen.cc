@@ -39,7 +39,7 @@ struct WorldEventSfx {
   audio::SfxId sfx;
 };
 
-constexpr std::array<WorldEventSfx, 13> kWorldEventSfxMap = {{
+constexpr std::array<WorldEventSfx, 14> kWorldEventSfxMap = {{
   {world::WorldEvent::kJump, audio::SfxId::kJump},
   {world::WorldEvent::kWingFlap, audio::SfxId::kWingFlapSplash},
   {world::WorldEvent::kWaterSplash, audio::SfxId::kWingFlapSplash},
@@ -53,6 +53,7 @@ constexpr std::array<WorldEventSfx, 13> kWorldEventSfxMap = {{
   {world::WorldEvent::kSpringBounce, audio::SfxId::kSpringBounce},
   {world::WorldEvent::kBubbleSpawned, audio::SfxId::kSmacksBubble},
   {world::WorldEvent::kDoorActivated, audio::SfxId::kDoorWarp},
+  {world::WorldEvent::kEnemyDefeated, audio::SfxId::kHit},
 }};
 
 world::WorldInput ToWorldInput(const InputState& input) noexcept {
