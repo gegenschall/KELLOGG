@@ -6,6 +6,7 @@ if(APPLE)
         DESTINATION "Kellogg.app/Contents"
     )
     install(FILES
+        "${PROJECT_SOURCE_DIR}/packaging/macos/Kellogg.icns"
         "${PROJECT_SOURCE_DIR}/LICENSE"
         "${PROJECT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
         DESTINATION "Kellogg.app/Contents/Resources"
@@ -18,7 +19,10 @@ if(APPLE)
     ")
 
     set(CPACK_GENERATOR "DragNDrop")
+    set(CPACK_PACKAGE_ICON "${PROJECT_SOURCE_DIR}/packaging/macos/Kellogg.icns")
     set(CPACK_DMG_VOLUME_NAME "Kellogg's Land")
+    set(CPACK_DMG_BACKGROUND_IMAGE "${PROJECT_SOURCE_DIR}/packaging/macos/dmg-background.tiff")
+    set(CPACK_DMG_DS_STORE "${PROJECT_SOURCE_DIR}/packaging/macos/DS_Store")
     set(CPACK_DMG_FORMAT "UDZO")
     set(CPACK_PACKAGE_FILE_NAME "Kellogg-macOS-${CMAKE_SYSTEM_PROCESSOR}")
 elseif(WIN32)
