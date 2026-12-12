@@ -21,7 +21,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Ninja
         run: brew install ninja
@@ -46,7 +46,7 @@ jobs:
           ls -lh dist/Kellogg-macOS-arm64.dmg
 
       - name: Upload macOS DMG artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Kellogg-macOS-arm64
           path: dist/Kellogg-macOS-arm64.dmg
@@ -57,10 +57,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up MSVC (x64)
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: TheMrMilchmann/setup-msvc-dev@v4
         with:
           arch: x64
 
@@ -89,7 +89,7 @@ jobs:
           Get-Item dist/Kellogg-Windows-x64.zip
 
       - name: Upload Windows ZIP artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Kellogg-Windows-x64
           path: dist/Kellogg-Windows-x64.zip
