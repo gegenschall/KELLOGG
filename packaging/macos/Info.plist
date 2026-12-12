@@ -6,6 +6,8 @@
   <string>de</string>
   <key>CFBundleExecutable</key>
   <string>kellogg</string>
+  <key>CFBundleIconFile</key>
+  <string>Kellogg.icns</string>
   <key>CFBundleIdentifier</key>
   <string>de.gegenschall.kellogg</string>
   <key>CFBundleInfoDictionaryVersion</key>
