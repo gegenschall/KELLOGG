@@ -49,6 +49,8 @@ struct GameStrings {
   std::string_view pause_banner;
   std::string_view time_out_banner;
   std::string_view switch_character_prompt;
+  std::string_view chocos_button_next;
+  std::string_view chocos_button_end;
 };
 
 [[nodiscard]] const GameStrings& Strings(

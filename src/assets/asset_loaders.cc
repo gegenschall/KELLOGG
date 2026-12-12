@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "assets/asset_types.h"
+#include "assets/chocos_dialogs.h"
 #include "assets/floppy_archive.h"
 #include "assets/ico.h"
 #include "assets/pcc.h"
@@ -245,6 +246,44 @@ SwitchBoothAssets LoadSwitchBoothAssets(const FloppyArchive& archive) {
         DecodeAsset(archive, "WECH_7.PCC", DecodePcc),
         DecodeAsset(archive, "WECH_8.PCC", DecodePcc),
       },
+  };
+}
+
+ChocosDialogAssets LoadChocosDialogAssets(const FloppyArchive& archive) {
+  return {
+    .frame =
+      {
+        DecodeAsset(archive, "FRA_LO.PCC", DecodePcc),
+        DecodeAsset(archive, "FRA_O.PCC", DecodePcc),
+        DecodeAsset(archive, "FRA_RO.PCC", DecodePcc),
+        DecodeAsset(archive, "FRA_L.PCC", DecodePcc),
+        DecodeAsset(archive, "FRA_M.PCC", DecodePcc),
+        DecodeAsset(archive, "FRA_R.PCC", DecodePcc),
+        DecodeAsset(archive, "FRA_LU.PCC", DecodePcc),
+        DecodeAsset(archive, "FRA_U.PCC", DecodePcc),
+        DecodeAsset(archive, "FRA_RU.PCC", DecodePcc),
+      },
+    .portrait = DecodeAsset(archive, "CHOCOS.PCC", DecodePcc),
+    .mouth =
+      {
+        DecodeAsset(archive, "CHOCOS2.PCC", DecodePcc),
+        DecodeAsset(archive, "CHOCOS3.PCC", DecodePcc),
+        DecodeAsset(archive, "CHOCOS4.PCC", DecodePcc),
+        DecodeAsset(archive, "CHOCOS5.PCC", DecodePcc),
+      },
+    .hand =
+      {
+        DecodeAsset(archive, "CHOCOS6.PCC", DecodePcc),
+        DecodeAsset(archive, "CHOCOS7.PCC", DecodePcc),
+      },
+    .eyes =
+      {
+        DecodeAsset(archive, "CHOCOS8.PCC", DecodePcc),
+        DecodeAsset(archive, "CHOCOS9.PCC", DecodePcc),
+        DecodeAsset(archive, "CHOCOS10.PCC", DecodePcc),
+      },
+    .dialogs =
+      DecodeAsset(archive, "START.EXE", DecodeChocosDialogsFromStartExe),
   };
 }
 

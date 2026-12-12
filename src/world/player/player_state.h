@@ -117,6 +117,7 @@ struct PlayerState {
   int health = kPlayerMaxHealth;
   int invuln_timer = 0;
   bool milk_invincible = false;
+  bool hint_armed = true;
 
   int jump_held_frames = 0;
   std::uint32_t anim_tick = 0;

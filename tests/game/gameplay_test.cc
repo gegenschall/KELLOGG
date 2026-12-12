@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <utility>
@@ -9,11 +10,16 @@
 
 #include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
+#include "assets/chocos_dialogs.h"
 #include "assets/level_loader.h"
+#include "assets/pcc.h"
+#include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
+#include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/audio_controller.h"
+#include "game/chocos_dialog_overlay.h"
 #include "game/game_strings.h"
 #include "game/gameplay_screen.h"
 #include "game/run_state.h"
@@ -37,6 +43,8 @@ TEST_CASE(
     assets::LoadGameplaySpriteAssets(archive);
   const assets::SwitchBoothAssets switch_booth_assets =
     assets::LoadSwitchBoothAssets(archive);
+  const assets::ChocosDialogAssets chocos_assets =
+    assets::LoadChocosDialogAssets(archive);
   const assets::SmallFontAssets font = assets::LoadSmallFontAssets(archive);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
@@ -48,6 +56,7 @@ TEST_CASE(
     hud,
     gameplay_sprites,
     switch_booth_assets,
+    chocos_assets,
     font,
     Strings(Locale::kGerman),
     audio,
@@ -214,6 +223,223 @@ TEST_CASE(
   }
 
   REQUIRE(found_snorkel);
+}
+
+TEST_CASE("ChocosDialogOverlay paginates, gates input, animates, and renders") {
+  // Empty input still produces one dismissible page; UTF-8 umlauts count as 1
+  // glyph each ("türen sind schön!!" == 18 glyphs).
+  const auto empty_pages = PaginateChocosDialog("");
+  REQUIRE(empty_pages.size() == 1U);
+  REQUIRE(empty_pages[0].empty());
+
+  const auto umlaut_pages = PaginateChocosDialog("türen sind schön!! ende");
+  REQUIRE(umlaut_pages.size() == 1U);
+  REQUIRE(umlaut_pages[0].size() == 2U);
+  REQUIRE(umlaut_pages[0][0] == "türen sind schön!!");
+  REQUIRE(umlaut_pages[0][1] == "ende");
+
+  auto make_solid_pcc = [](int w, int h, std::uint8_t color) {
+    assets::PccImage img;
+    img.width = w;
+    img.height = h;
+    img.pixels.assign(static_cast<std::size_t>(w * h), color);
+    return img;
+  };
+
+  assets::ChocosDialogAssets assets{};
+  for (std::size_t i = 0; i < assets.frame.size(); ++i) {
+    assets.frame[i] =
+      make_solid_pcc(16, 16, static_cast<std::uint8_t>(97U + i));
+  }
+
+  assets.frame[0].pixels[0] = 0;  // transparent corner pixel in FRA_LO
+  assets.portrait = make_solid_pcc(80, 80, 65);
+  for (assets::PccImage& m : assets.mouth) {
+    m = make_solid_pcc(30, 22, 70);
+  }
+
+  for (assets::PccImage& h : assets.hand) {
+    h = make_solid_pcc(22, 27, 71);
+  }
+
+  for (assets::PccImage& e : assets.eyes) {
+    e = make_solid_pcc(12, 4, 72);
+  }
+
+  assets.dialogs[assets::ChocosDialogId(0, 1)] =
+    "eins zwei drei vier fuenf sechs sieben acht neun zehn elf zwoelf "
+    "dreizehn vierzehn fuenfzehn sechzehn siebzehn achtzehn neunzehn zwanzig";
+
+  assets::SmallFontAssets font;
+  ChocosDialogOverlay overlay(assets, font, Strings(Locale::kGerman));
+
+  REQUIRE_FALSE(overlay.Open(0, 0));
+  REQUIRE_FALSE(overlay.Open(0, 2));
+  REQUIRE(overlay.Open(0, 1));
+  REQUIRE(overlay.PageCount() == 2U);
+  REQUIRE(overlay.CurrentPageIndex() == 0U);
+
+  // Holding Space from the triggering jump must not skip page 0.
+  engine::InputState hold_confirm;
+  hold_confirm.confirm = true;
+  REQUIRE_FALSE(overlay.Tick(hold_confirm));
+  REQUIRE(overlay.CurrentPageIndex() == 0U);
+
+  // Release Space and run idle ticks until mouth, hand, and eye overlays draw.
+  engine::Framebuffer fb(engine::kLogicalWidth, engine::kLogicalHeight);
+  auto pixel_at = [&fb](int x, int y) {
+    return fb.Pixels()[static_cast<std::size_t>(y * fb.Width() + x)];
+  };
+
+  bool saw_mouth = false;
+  bool saw_hand = false;
+  bool saw_eye = false;
+  for (int i = 0; i < 2500 && !(saw_mouth && saw_hand && saw_eye); ++i) {
+    REQUIRE_FALSE(overlay.Tick({}));
+    fb.Clear(42);
+    engine::Blitter blitter(fb);
+    overlay.Render(blitter);
+    saw_mouth = saw_mouth || pixel_at(64, 68) == 70;
+    saw_hand = saw_hand || pixel_at(33, 68) == 71;
+    saw_eye = saw_eye || pixel_at(74, 64) == 72;
+  }
+
+  REQUIRE(saw_mouth);
+  REQUIRE(saw_hand);
+  REQUIRE(saw_eye);
+  REQUIRE(pixel_at(15, 32) == 42);    // outside frame untouched
+  REQUIRE(pixel_at(16, 32) == 42);    // transparent corner preserves background
+  REQUIRE(pixel_at(17, 32) == 97);    // FRA_LO solid pixel
+  REQUIRE(pixel_at(140, 60) == 101);  // FRA_M (index 4 -> 97+4)
+  REQUIRE(pixel_at(32, 48) == 65);    // portrait
+
+  // ESC does not close the dialog (matches START.EXE).
+  engine::InputState esc;
+  esc.back_pressed = true;
+  REQUIRE_FALSE(overlay.Tick(esc));
+  REQUIRE(overlay.IsOpen());
+
+  // Pressing Space advances to page 1 and re-arms release-gate.
+  engine::InputState press_confirm;
+  press_confirm.confirm = true;
+  press_confirm.confirm_pressed = true;
+  REQUIRE_FALSE(overlay.Tick(press_confirm));
+  REQUIRE(overlay.CurrentPageIndex() == 1U);
+  REQUIRE_FALSE(overlay.Tick(hold_confirm));
+
+  // Release then press Alt on last page closes the dialog.
+  REQUIRE_FALSE(overlay.Tick({}));
+  engine::InputState press_alt;
+  press_alt.special = true;
+  press_alt.special_pressed = true;
+  REQUIRE(overlay.Tick(press_alt));
+  REQUIRE_FALSE(overlay.IsOpen());
+}
+
+TEST_CASE(
+  "GameplayScreen opens, pauses, renders, and closes Chocos dialog in W1L0",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  const assets::HudAssets hud = assets::LoadHudAssets(archive);
+  const assets::GameplaySpriteAssets gameplay_sprites =
+    assets::LoadGameplaySpriteAssets(archive);
+  const assets::SwitchBoothAssets switch_booth_assets =
+    assets::LoadSwitchBoothAssets(archive);
+  const assets::ChocosDialogAssets chocos_assets =
+    assets::LoadChocosDialogAssets(archive);
+  const assets::SmallFontAssets font = assets::LoadSmallFontAssets(archive);
+  audio::TfmxSynthesizer synth;
+  AudioController audio(archive, synth);
+  RunState run_state;
+
+  // Verify START.EXE W1L0 @0 pagination lines verbatim.
+  const auto pages0 = PaginateChocosDialog(chocos_assets.dialogs.at(0));
+  REQUIRE(pages0.size() == 8U);
+  REQUIRE(pages0[0].size() == 7U);
+  REQUIRE(pages0[0][0] == "hallo, ich bin");
+  REQUIRE(pages0[0][6] == "aufgabe im spiel");
+  REQUIRE(pages0[7].size() == 1U);
+  REQUIRE(pages0[7][0] == "fragezeichen.");
+
+  GameplayScreen screen(
+    archive,
+    hud,
+    gameplay_sprites,
+    switch_booth_assets,
+    chocos_assets,
+    font,
+    Strings(Locale::kGerman),
+    audio,
+    run_state
+  );
+
+  (void)screen.Enter(kTutorialLevelNumber);
+  REQUIRE(screen.World() != nullptr);
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kNatur1).subsong
+  );
+
+  // Walk slightly left under the first '?' block (tx=10, ty=23) and jump.
+  engine::InputState walk_left;
+  walk_left.left = true;
+  for (int i = 0; i < 6; ++i) {
+    (void)screen.Tick(walk_left);
+  }
+
+  engine::InputState jump_press;
+  jump_press.confirm = true;
+  jump_press.confirm_pressed = true;
+  engine::InputState jump_hold;
+  jump_hold.confirm = true;
+  for (int i = 0; i < 30 && !screen.ChocosDialog().IsOpen(); ++i) {
+    (void)screen.Tick(i == 0 ? jump_press : jump_hold);
+  }
+
+  REQUIRE(screen.ChocosDialog().IsOpen());
+  REQUIRE(screen.ChocosDialog().PageCount() == 8U);
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kChocosDialog).subsong
+  );
+
+  // World movement and timer freeze while dialog is open.
+  const int frozen_x = screen.World()->Player().body.PixelX();
+  const int frozen_y = screen.World()->Player().body.PixelY();
+  const int frozen_timer = screen.World()->TimerSeconds();
+  for (int i = 0; i < 80; ++i) {
+    (void)screen.Tick({});
+  }
+
+  REQUIRE(screen.World()->Player().body.PixelX() == frozen_x);
+  REQUIRE(screen.World()->Player().body.PixelY() == frozen_y);
+  REQUIRE(screen.World()->TimerSeconds() == frozen_timer);
+
+  // Render overlay on top of frozen playfield + HUD.
+  engine::Framebuffer fb(engine::kLogicalWidth, engine::kLogicalHeight);
+  screen.Render(fb);
+  REQUIRE(
+    fb.Pixels()[static_cast<std::size_t>(48 * fb.Width() + 120)] == 100
+  );  // FRA_M center fill between portrait and text
+  REQUIRE(
+    fb.Pixels()[static_cast<std::size_t>(60 * fb.Width() + 140)] != 100
+  );  // Rendered text glyph over FRA_M
+
+  // Advance through all 8 pages and confirm dialog closes and restores music.
+  for (std::size_t page = 0; page < 8U; ++page) {
+    REQUIRE(screen.ChocosDialog().IsOpen());
+    REQUIRE(screen.ChocosDialog().CurrentPageIndex() == page);
+    (void)screen.Tick({});
+    (void)screen.Tick(jump_press);
+  }
+
+  REQUIRE_FALSE(screen.ChocosDialog().IsOpen());
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kNatur1).subsong
+  );
 }
 
 }  // namespace

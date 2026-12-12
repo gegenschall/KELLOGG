@@ -15,6 +15,7 @@
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/audio_controller.h"
+#include "game/chocos_dialog_overlay.h"
 #include "game/game_strings.h"
 #include "game/gameplay_renderer.h"
 #include "game/overworld_data.h"
@@ -61,6 +62,7 @@ GameplayScreen::GameplayScreen(
   const assets::HudAssets& hud_assets,
   const assets::GameplaySpriteAssets& sprite_assets,
   const assets::SwitchBoothAssets& switch_booth_assets,
+  const assets::ChocosDialogAssets& chocos_assets,
   const assets::SmallFontAssets& small_font,
   const GameStrings& strings,
   AudioController& audio,
@@ -73,7 +75,8 @@ GameplayScreen::GameplayScreen(
       strings_(strings),
       audio_(audio),
       run_state_(run_state),
-      switch_booth_(switch_booth_assets, small_font, strings) {}
+      switch_booth_(switch_booth_assets, small_font, strings),
+      chocos_dialog_(chocos_assets, small_font, strings) {}
 
 const engine::RgbaPalette& GameplayScreen::ActivePalette() const noexcept {
   if (!data_.has_value()) {
@@ -90,6 +93,7 @@ const engine::RgbaPalette& GameplayScreen::ActivePalette() const noexcept {
 
 engine::RgbaPalette GameplayScreen::Enter(int level_number) {
   switch_booth_.Close();
+  chocos_dialog_.Close();
 
   std::string_view stem = kTutorialLevelStem;
   assets::WorldId world_id = assets::WorldId::kWorld1;
@@ -117,6 +121,7 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
   data_.emplace(
     Data{
       .level_number = level_number,
+      .level_music = track,
       .level_assets = std::move(loaded),
       .world = world::LevelWorld(
         world_id,
@@ -200,6 +205,14 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
     return {};
   }
 
+  if (chocos_dialog_.IsOpen()) {
+    if (chocos_dialog_.Tick(input)) {
+      audio_.PlayTrack(d.level_music, true);
+    }
+
+    return {};
+  }
+
   if (input.back_pressed) {
     SyncRunState(d);
     return MakeResult(
@@ -232,6 +245,14 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
   const world::WorldStepResult step = d.world.Step(input);
   ApplyWorldFeedback(step.feedback);
   SyncRunState(d);
+
+  if (
+    step.hint_trigger_id.has_value() &&
+    chocos_dialog_.Open(d.level_number, *step.hint_trigger_id)
+  ) {
+    audio_.PlayTrack(audio::MusicTrack::kChocosDialog, true);
+    return {};
+  }
 
   if (step.door.kind == world::DoorInteractionKind::kSecretWarp) {
     return MakeResult(GameplayAction::kSecretWarp, step.door.secret_warp_level);
@@ -310,6 +331,10 @@ void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
       .paused = d.paused,
     }
   );
+
+  if (chocos_dialog_.IsOpen()) {
+    chocos_dialog_.Render(blitter);
+  }
 }
 
 }  // namespace kellogg::game

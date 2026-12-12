@@ -3,7 +3,7 @@
 Guidance for agents working on this repository — a clean C++23 / SDL3 reimplementation of *Tony & Friends in Kellogg's Land* (1994 German MS-DOS).
 
 ## Original Data & Specs
-- Always load game data directly from the original floppy files (`PCKELL.SET`, `SETUP.EXE`, `READ.ME`, `KELLOGG.INI`) kept **outside** this repository (e.g. `../original/`, `--data`, or `-DKELLOGG_ORIGINAL_DIR=...`). Never extract, convert, or commit original or derived assets into git.
+- Always load game data directly from the original floppy files (`PCKELL.SET`, `SETUP.EXE`, `READ.ME`, `KELLOGG.INI`) kept **outside** this repository (e.g. `../original/`, `--data`, or `-DKELLOGG_ORIGINAL_DIR=...`). Never extract, convert, or commit binary assets or bulk original prose (such as the 63 Chocos dialogs in `START.EXE`) into git; short UI/menu strings (e.g., menu items, banners, headers) may be checked into `src/game/game_strings` when they improve readability.
 - Consult the reverse-engineering specs (`01`–`08`, in the GitHub Wiki or local `../docs/`) before implementing formats, palettes, rendering, audio, menus, or gameplay.
 - When discovering gameplay-affecting bugs or engine workarounds in the original `START.EXE`, make the user aware and offer to fix them cleanly while recording the original behavior briefly in `QUIRKS.md`.
 

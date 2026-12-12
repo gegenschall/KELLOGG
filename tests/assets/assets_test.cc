@@ -17,12 +17,14 @@
 #include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/binary_reader.h"
+#include "assets/chocos_dialogs.h"
 #include "assets/floppy_archive.h"
 #include "assets/ico.h"
 #include "assets/level.h"
 #include "assets/level_loader.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
+#include "assets/text_encoding.h"
 #include "assets/tfmx.h"
 #include "assets/tile_bank.h"
 #include "assets/zip_implode.h"
@@ -882,6 +884,160 @@ TEST_CASE(
   REQUIRE(FloppyArchive::FindDefaultDataDir(candidates) == temp_dir);
 
   std::filesystem::remove_all(temp_dir, ec);
+}
+
+TEST_CASE("DecodeChocosDialogsFromStartExe parses synthetic NE Data6 table") {
+  // Build a minimal 6-segment NE binary with align_shift = 4 (16-byte sectors).
+  constexpr std::size_t kNeOffset = 0x40U;
+  constexpr std::size_t kSegTableRel = 0x40U;
+  constexpr std::size_t kData6FileOff = 0x100U;
+  constexpr std::size_t kDialogOff = 0x0304U;
+  constexpr std::size_t kLineStride = 81U;
+  constexpr std::size_t kData6Len = kDialogOff + 8U * kLineStride;
+
+  std::vector<std::uint8_t> exe(kData6FileOff + kData6Len, 0U);
+  auto write_u16 = [&](std::size_t off, std::uint16_t val) {
+    exe[off] = static_cast<std::uint8_t>(val & 0xFFU);
+    exe[off + 1U] = static_cast<std::uint8_t>((val >> 8U) & 0xFFU);
+  };
+
+  // DOS MZ header + e_lfanew.
+  write_u16(0x00U, 0x5A4DU);
+  write_u16(0x3CU, static_cast<std::uint16_t>(kNeOffset));
+
+  // NE header.
+  write_u16(kNeOffset + 0x00U, 0x454EU);
+  write_u16(kNeOffset + 0x1CU, 6U);
+  write_u16(kNeOffset + 0x22U, static_cast<std::uint16_t>(kSegTableRel));
+  write_u16(kNeOffset + 0x32U, 4U);  // 16-byte alignment
+
+  // Segment 6 entry (index 5).
+  const std::size_t seg6_entry = kNeOffset + kSegTableRel + 5U * 8U;
+  write_u16(seg6_entry + 0U, static_cast<std::uint16_t>(kData6FileOff >> 4U));
+  write_u16(seg6_entry + 2U, static_cast<std::uint16_t>(kData6Len));
+
+  auto write_pascal_line = [&](std::size_t idx, std::string_view cp437) {
+    const std::size_t off = kData6FileOff + kDialogOff + idx * kLineStride;
+    exe[off] = static_cast<std::uint8_t>(cp437.size());
+    for (std::size_t i = 0; i < cp437.size(); ++i) {
+      exe[off + 1U + i] = static_cast<std::uint8_t>(cp437[i]);
+    }
+  };
+
+  write_pascal_line(0U, "@0");
+  write_pascal_line(1U, "hallo t\x81r");  // CP437 0x81 = ü
+  write_pascal_line(2U, "und spa\xE1!");  // CP437 0xE1 = ß
+  write_pascal_line(3U, "@");
+  write_pascal_line(4U, "@33");
+  write_pascal_line(5U, "\x84\x94\x8E\x99\x9A");  // äöÄÖÜ
+  write_pascal_line(6U, "@");
+  write_pascal_line(7U, "ENDE");
+
+  const ChocosDialogMap dialogs = DecodeChocosDialogsFromStartExe(exe);
+  REQUIRE(dialogs.size() == 2U);
+  REQUIRE(ChocosDialogId(0, 1) == 0);
+  REQUIRE(ChocosDialogId(1, 2) == 33);
+  REQUIRE(dialogs.at(0) == "hallo tür und spaß!");
+  REQUIRE(dialogs.at(33) == "äöÄÖÜ");
+  REQUIRE_FALSE(dialogs.contains(99));
+
+  // Corrupt signature / missing ENDE must throw.
+  std::vector<std::uint8_t> bad_magic = exe;
+  bad_magic[0] = 0U;
+  REQUIRE_THROWS(DecodeChocosDialogsFromStartExe(bad_magic));
+
+  std::vector<std::uint8_t> no_end = exe;
+  no_end[kData6FileOff + kDialogOff + 7U * kLineStride] = 0U;
+  REQUIRE_THROWS(DecodeChocosDialogsFromStartExe(no_end));
+}
+
+TEST_CASE(
+  "LoadChocosDialogAssets and LoadChocosDialogs match all 59 '?' map tiles",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  const ChocosDialogAssets assets = LoadChocosDialogAssets(archive);
+  for (const PccImage& tile : assets.frame) {
+    REQUIRE(tile.width == 16);
+    REQUIRE(tile.height == 16);
+  }
+
+  REQUIRE(assets.portrait.width == 80);
+  REQUIRE(assets.portrait.height == 80);
+  for (const PccImage& mouth : assets.mouth) {
+    REQUIRE(mouth.width == 30);
+    REQUIRE(mouth.height == 22);
+  }
+
+  for (const PccImage& hand : assets.hand) {
+    REQUIRE(hand.width == 22);
+    REQUIRE(hand.height == 27);
+  }
+
+  for (const PccImage& eye : assets.eyes) {
+    REQUIRE(eye.width == 12);
+    REQUIRE(eye.height == 4);
+  }
+
+  REQUIRE(assets.dialogs.size() == 63U);
+  REQUIRE(assets.dialogs.at(0).starts_with("hallo, ich bin chocos."));
+
+  // Verify every '?' (0x69) tile across all 22 original maps resolves to a
+  // dialog in the table.
+  int total_hint_tiles = 0;
+  for (int lvl = 0; lvl <= kCampaignLevelCount; ++lvl) {
+    const std::string stem = lvl == 0
+                               ? "W1L0"
+                               : "W" + std::to_string((lvl - 1) / 7 + 1) + "L" +
+                                   std::to_string((lvl - 1) % 7 + 1);
+    const TileMap map = DecodeMap(archive.Require(stem + ".MAP"));
+    for (std::uint16_t ty = 0; ty < map.height; ++ty) {
+      for (std::uint16_t tx = 0; tx < map.width; ++tx) {
+        if ((map.At(tx, ty) & kTileIndexMask) != 0x0069U) {
+          continue;
+        }
+
+        std::uint8_t trigger_id = 0U;
+        for (std::uint16_t bit = 0; bit < 5U; ++bit) {
+          const auto meta_x = static_cast<std::uint16_t>(tx + bit);
+          if (meta_x < map.width && (map.At(meta_x, ty) & kTileMetaBit) != 0U) {
+            trigger_id = static_cast<std::uint8_t>(
+              trigger_id | static_cast<std::uint8_t>(1U << (4U - bit))
+            );
+          }
+        }
+
+        REQUIRE(trigger_id > 0U);
+        REQUIRE(assets.dialogs.contains(ChocosDialogId(lvl, trigger_id)));
+        ++total_hint_tiles;
+      }
+    }
+  }
+
+  REQUIRE(total_hint_tiles == 59);
+}
+
+TEST_CASE("Text encoding converts CP437 to UTF-8 and normalizes both") {
+  const std::array<std::uint8_t, 8> raw = {
+    'T',
+    kCp437LowerUUmlaut,
+    'r',
+    ' ',
+    kCp437LowerAUmlaut,
+    kCp437LowerOUmlaut,
+    kCp437SharpS,
+    '!',
+  };
+  REQUIRE(Cp437ToUtf8(raw) == "Tür äöß!");
+  REQUIRE(CountNormalizedChars("ÄÖÜß 123!") == 9);
+  REQUIRE(CountNormalizedChars("äöü") == 3);
+
+  std::size_t pos = 0;
+  const std::string_view text = "Äö";
+  REQUIRE(NextNormalizedChar(text, pos) == kCp437LowerAUmlaut);
+  REQUIRE(NextNormalizedChar(text, pos) == kCp437LowerOUmlaut);
+  REQUIRE(pos == text.size());
 }
 
 }  // namespace

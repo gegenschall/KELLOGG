@@ -188,6 +188,8 @@ constexpr GameStrings kGermanStrings{
   .pause_banner = "PAUSE",
   .time_out_banner = "TIME OUT",
   .switch_character_prompt = "FIGUR WÄHLEN",
+  .chocos_button_next = "- BUTTON WEITER -",
+  .chocos_button_end = "- BUTTON ENDE -",
 };
 
 }  // namespace

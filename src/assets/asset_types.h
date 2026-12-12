@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 
+#include "assets/chocos_dialogs.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
 
@@ -16,6 +17,10 @@ namespace kellogg::assets {
 inline constexpr std::size_t kCharacterCount = 4;
 inline constexpr std::size_t kWorldCount = 3;
 inline constexpr std::size_t kAudioBankCount = 3;
+inline constexpr std::size_t kChocosFrameTileCount = 9;
+inline constexpr std::size_t kChocosMouthFrameCount = 4;
+inline constexpr std::size_t kChocosHandFrameCount = 2;
+inline constexpr std::size_t kChocosEyeFrameCount = 3;
 inline constexpr int kCampaignLevelCount = 21;
 inline constexpr int kTitleScreenWidth = 320;
 inline constexpr int kTitleScreenHeight = 480;
@@ -119,6 +124,16 @@ struct GameplaySpriteAssets {
 struct SwitchBoothAssets {
   std::array<PccImage, kCharacterCount> switch_unlocked;
   std::array<PccImage, kCharacterCount> switch_locked;
+};
+
+struct ChocosDialogAssets {
+  // 3x3 row-major 9-slice frame: FRA_{LO,O,RO,L,M,R,LU,U,RU}.PCC.
+  std::array<PccImage, kChocosFrameTileCount> frame;
+  PccImage portrait;                                   // CHOCOS.PCC (80x80)
+  std::array<PccImage, kChocosMouthFrameCount> mouth;  // CHOCOS2..5.PCC
+  std::array<PccImage, kChocosHandFrameCount> hand;    // CHOCOS6..7.PCC
+  std::array<PccImage, kChocosEyeFrameCount> eyes;     // CHOCOS8..10.PCC
+  ChocosDialogMap dialogs;                             // START.EXE Data6
 };
 
 [[nodiscard]] const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept;

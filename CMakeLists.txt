@@ -40,12 +40,14 @@ target_link_libraries(kellogg_engine PUBLIC kellogg_project_options)
 add_library(kellogg_assets STATIC
     src/assets/asset_loaders.cc
     src/assets/asset_types.cc
+    src/assets/chocos_dialogs.cc
     src/assets/floppy_archive.cc
     src/assets/ico.cc
     src/assets/level.cc
     src/assets/level_loader.cc
     src/assets/pcc.cc
     src/assets/srb.cc
+    src/assets/text_encoding.cc
     src/assets/tfmx.cc
     src/assets/tile_bank.cc
     src/assets/zip_implode.cc
@@ -75,7 +77,6 @@ add_library(kellogg_presentation STATIC
     src/presentation/palette.cc
     src/presentation/small_font_renderer.cc
     src/presentation/sprite_renderer.cc
-    src/presentation/text_encoding.cc
     src/presentation/tile_map_renderer.cc
 )
 target_include_directories(kellogg_presentation PUBLIC "${PROJECT_SOURCE_DIR}/src")
@@ -123,6 +124,7 @@ target_link_libraries(kellogg_world
 
 add_library(kellogg_game STATIC
     src/game/audio_controller.cc
+    src/game/chocos_dialog_overlay.cc
     src/game/game_session.cc
     src/game/game_strings.cc
     src/game/gameplay_renderer.cc

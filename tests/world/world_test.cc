@@ -7,6 +7,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -1029,6 +1030,87 @@ TEST_CASE(
   }
 
   REQUIRE(total_linear == 104);
+}
+
+TEST_CASE(
+  "Chocos '?' hint block is pass-through, fires once per jump, and re-arms on "
+  "landing"
+) {
+  assets::TileMap map = MakeBlankMap(20, 15);
+  // Flat solid floor on row 10 (y = 160).
+  for (std::uint16_t tx = 0; tx < map.width; ++tx) {
+    map.SetWord(tx, 10, 0x14U);
+  }
+
+  // Place '?' hint block (0x69) at (tx=5, ty=6, y=96..111) with 5-bit MSB-first
+  // trigger ID = 0b01011 = 11 across tiles (5..9, 6).
+  map.SetWord(5, 6, kHintBlockTileId);
+  map.SetWord(6, 6, assets::kTileMetaBit);
+  map.SetWord(8, 6, assets::kTileMetaBit);
+  map.SetWord(9, 6, assets::kTileMetaBit);
+
+  assets::AreaData area;
+  area.spawns[0] = {.raw_x = 5 * 16 - 32 + 8, .raw_y = 10 * 16 - 48};
+
+  LevelWorld world(
+    assets::WorldId::kWorld1,
+    std::move(map),
+    std::move(area),
+    assets::CharacterId::kTony,
+    kPlayerMaxHealth
+  );
+
+  // Settle on floor first.
+  for (int i = 0; i < 5; ++i) {
+    (void)world.Step({});
+  }
+
+  REQUIRE(world.Player().IsGrounded());
+
+  // Jump straight up through the '?' tile: must fire trigger_id == 11 exactly
+  // once during the jump and NOT bonk the player's upward velocity.
+  engine::InputState jump{};
+  jump.confirm = true;
+  jump.confirm_pressed = true;
+  int fire_count = 0;
+  std::optional<std::uint8_t> observed_id;
+  int min_y = world.Player().body.PixelY();
+  for (int i = 0; i < 40; ++i) {
+    const WorldStepResult res =
+      world.Step(i == 0 ? jump : engine::InputState{.confirm = true});
+    min_y = std::min(min_y, world.Player().body.PixelY());
+    if (res.hint_trigger_id.has_value()) {
+      ++fire_count;
+      observed_id = res.hint_trigger_id;
+      // Player must still be rising (pass-through, not ceiling-stopped).
+      REQUIRE(world.Player().body.vy_fp < 0);
+    }
+  }
+
+  REQUIRE(fire_count == 1);
+  REQUIRE(observed_id == std::optional<std::uint8_t>{11U});
+  // Peak must rise well above the '?' tile bottom (y=112 -> feet < 152).
+  REQUIRE(min_y < 140);
+
+  // Let player land so hint_armed re-arms.
+  for (int i = 0; i < 60 && !world.Player().IsGrounded(); ++i) {
+    (void)world.Step({});
+  }
+
+  REQUIRE(world.Player().IsGrounded());
+
+  // Jumping a second time re-triggers the same '?' tile.
+  int second_fires = 0;
+  for (int i = 0; i < 30; ++i) {
+    const WorldStepResult res =
+      world.Step(i == 0 ? jump : engine::InputState{.confirm = true});
+    if (res.hint_trigger_id.has_value()) {
+      ++second_fires;
+      REQUIRE(*res.hint_trigger_id == 11U);
+    }
+  }
+
+  REQUIRE(second_fires == 1);
 }
 
 }  // namespace

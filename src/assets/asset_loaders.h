@@ -52,6 +52,9 @@ template <typename DecodeFn>
 [[nodiscard]] SwitchBoothAssets LoadSwitchBoothAssets(
   const FloppyArchive& archive
 );
+[[nodiscard]] ChocosDialogAssets LoadChocosDialogAssets(
+  const FloppyArchive& archive
+);
 [[nodiscard]] SpriteSheet LoadCharacterSprites(
   const FloppyArchive& archive,
   CharacterId character

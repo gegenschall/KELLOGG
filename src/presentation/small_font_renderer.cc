@@ -6,9 +6,9 @@
 
 #include "assets/asset_types.h"
 #include "assets/pcc.h"
+#include "assets/text_encoding.h"
 #include "engine/blitter.h"
 #include "presentation/surface_views.h"
-#include "presentation/text_encoding.h"
 
 namespace kellogg::presentation {
 namespace {
@@ -42,19 +42,19 @@ GlyphRef LookupGlyph(std::uint8_t ch) noexcept {
     return {SheetKind::kLetters, static_cast<int>(ch - 'A')};
   }
 
-  if (ch == kCp437LowerAUmlaut) {
+  if (ch == assets::kCp437LowerAUmlaut) {
     return {SheetKind::kLetters, kIndexAUmlaut};
   }
 
-  if (ch == kCp437LowerOUmlaut) {
+  if (ch == assets::kCp437LowerOUmlaut) {
     return {SheetKind::kLetters, kIndexOUmlaut};
   }
 
-  if (ch == kCp437LowerUUmlaut) {
+  if (ch == assets::kCp437LowerUUmlaut) {
     return {SheetKind::kLetters, kIndexUUmlaut};
   }
 
-  if (ch == kCp437SharpS) {
+  if (ch == assets::kCp437SharpS) {
     return {SheetKind::kLetters, kIndexSharpS};
   }
 
@@ -73,7 +73,7 @@ GlyphRef LookupGlyph(std::uint8_t ch) noexcept {
 }  // namespace
 
 int MeasureSmallFontWidth(std::string_view text, int advance) noexcept {
-  return CountNormalizedChars(text) * advance;
+  return assets::CountNormalizedChars(text) * advance;
 }
 
 void DrawSmallText(
@@ -87,7 +87,7 @@ void DrawSmallText(
   int cursor_x = x;
   std::size_t pos = 0;
   while (pos < text.size()) {
-    const std::uint8_t ch = NextNormalizedChar(text, pos);
+    const std::uint8_t ch = assets::NextNormalizedChar(text, pos);
     const GlyphRef glyph = LookupGlyph(ch);
     if (glyph.sheet != SheetKind::kNone) {
       const assets::PccImage& sheet =

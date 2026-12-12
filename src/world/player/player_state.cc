@@ -122,6 +122,7 @@ void TeleportPlayerTo(PlayerState& player, int world_x, int world_y) noexcept {
   player.body.y_fp = FixedFromPx(world_y);
   player.body.vx_fp = 0;
   player.body.vy_fp = 0;
+  player.hint_armed = true;
   player.mode = AirborneMode{};
 }
 
