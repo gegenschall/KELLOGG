@@ -156,6 +156,7 @@ WorldStepResult LevelWorld::Step(const engine::InputState& input) {
   );
   enemies_.SyncSpawnWindow(camera_, area_.WaterLine());
 
+  result.hint_trigger_id = events.hint_trigger_id;
   result.death_finished = events.death_finished;
   result.exit_door_finished = events.exit_door_finished;
   return result;

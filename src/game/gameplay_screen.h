@@ -7,9 +7,11 @@
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/level_loader.h"
+#include "audio/audio_catalog.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/audio_controller.h"
+#include "game/chocos_dialog_overlay.h"
 #include "game/game_strings.h"
 #include "game/run_state.h"
 #include "game/screen_navigator.h"
@@ -48,6 +50,7 @@ class GameplayScreen {
     const assets::HudAssets& hud_assets,
     const assets::GameplaySpriteAssets& sprite_assets,
     const assets::SwitchBoothAssets& switch_booth_assets,
+    const assets::ChocosDialogAssets& chocos_assets,
     const assets::SmallFontAssets& small_font,
     const GameStrings& strings,
     AudioController& audio,
@@ -72,9 +75,14 @@ class GameplayScreen {
     return data_.has_value() && data_->paused;
   }
 
+  [[nodiscard]] const ChocosDialogOverlay& ChocosDialog() const noexcept {
+    return chocos_dialog_;
+  }
+
  private:
   struct Data {
     int level_number = 1;
+    audio::MusicTrack level_music = audio::MusicTrack::kNatur1;
 
     // map and area are moved into `world`; `level_assets` retains tiles,
     // character/cereal sprites, palette, world id, and active character.
@@ -104,6 +112,7 @@ class GameplayScreen {
   RunState& run_state_;
 
   SwitchBoothOverlay switch_booth_;
+  ChocosDialogOverlay chocos_dialog_;
   std::optional<Data> data_;
 };
 

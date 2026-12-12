@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <variant>
 
+#include "assets/ico.h"
 #include "assets/level.h"
 #include "engine/input_state.h"
 #include "world/kinematic_body.h"
@@ -21,6 +22,7 @@ constexpr int kJumpHeadroomMargin = 10;
 constexpr std::int32_t kTonySprintAnimThreshold = 0x00028000;  // 2.5 px/f
 constexpr int kGroundJumpBufferFrames = 14;
 constexpr std::int32_t kDeathGravity = 0x00000800;  // 0.03125 px/f^2
+constexpr int kHintProbeOffsetY = 48;
 
 void TryJumpLiftoff(WorldStepContext& ctx) noexcept {
   PlayerState& player = ctx.player;
@@ -101,6 +103,8 @@ void StepGroundedMode(
   if (g == nullptr) {
     return;
   }
+
+  player.hint_armed = true;
 
   g->ducking = input.down && !input.left && !input.right;
   if (g->ducking) {
@@ -223,6 +227,37 @@ void StepGlidingMode(
   detail::StepKinematicsAndWorld(ctx, input, events);
 }
 
+void ProbeHintBlock(WorldStepContext& ctx, PlayerStepEvents& events) noexcept {
+  PlayerState& player = ctx.player;
+  const bool rising = (std::holds_alternative<AirborneMode>(player.mode) ||
+                        std::holds_alternative<GlidingMode>(player.mode)) &&
+                      player.body.vy_fp < 0;
+  if (!player.hint_armed || !rising) {
+    return;
+  }
+
+  const int probe_x = player.body.PixelX();
+  const int probe_y = player.body.PixelY() - kHintProbeOffsetY;
+  if (probe_x < 0 || probe_y < 0) {
+    return;
+  }
+
+  const std::uint16_t tile_id =
+    ctx.env.collision.TileIndexAtPixel(ctx.env.map, probe_x, probe_y);
+  if (!TileCollision::IsHintBlockTile(tile_id)) {
+    return;
+  }
+
+  player.hint_armed = false;
+  const int tx = probe_x / assets::kTilePx;
+  const int ty = probe_y / assets::kTilePx;
+  const std::uint8_t trigger_id =
+    ctx.env.collision.ReadMeta5(ctx.env.map, tx, ty);
+  if (trigger_id != 0U) {
+    events.hint_trigger_id = trigger_id;
+  }
+}
+
 }  // namespace
 
 PlayerStepEvents StepPlayerController(
@@ -242,6 +277,10 @@ PlayerStepEvents StepPlayerController(
     StepDyingMode(player, *dying, events);
     return events;
   }
+
+  // Matches START.EXE 1010:50d0 -> 1010:88a2: probe '?' hint block before
+  // advancing movement while armed and rising.
+  ProbeHintBlock(ctx, events);
 
   if (player.invuln_timer > 0) {
     --player.invuln_timer;

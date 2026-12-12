@@ -5,9 +5,9 @@
 #include <string_view>
 
 #include "assets/pcc.h"
+#include "assets/text_encoding.h"
 #include "engine/blitter.h"
 #include "presentation/surface_views.h"
-#include "presentation/text_encoding.h"
 
 namespace kellogg::presentation {
 namespace {
@@ -19,7 +19,7 @@ constexpr std::string_view kFon2Chars =
 }  // namespace
 
 int MeasureLargeFontWidth(std::string_view text) noexcept {
-  return CountNormalizedChars(text) * kLargeFontGlyphWidth;
+  return assets::CountNormalizedChars(text) * kLargeFontGlyphWidth;
 }
 
 void DrawLargeText(
@@ -33,7 +33,7 @@ void DrawLargeText(
   int cursor_x = x;
   std::size_t pos = 0;
   while (pos < text.size()) {
-    const std::uint8_t ch = NextNormalizedChar(text, pos);
+    const std::uint8_t ch = assets::NextNormalizedChar(text, pos);
     const std::size_t idx = kFon2Chars.find(static_cast<char>(ch));
     if (idx != std::string_view::npos) {
       const int col = static_cast<int>(idx) % kLargeFontColumns;

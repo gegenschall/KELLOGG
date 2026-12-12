@@ -24,6 +24,7 @@ constexpr int kStandardDamageHp = 2;
 void LandAtY(PlayerState& player, int world_y, int slope_state = 0) noexcept {
   player.body.y_fp = FixedFromPx(world_y);
   player.body.vy_fp = 0;
+  player.hint_armed = true;
   if (auto* g = std::get_if<GroundedMode>(&player.mode)) {
     g->riding_platform_id.reset();
     g->slope_state = slope_state;

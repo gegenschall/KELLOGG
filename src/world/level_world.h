@@ -25,6 +25,7 @@ namespace kellogg::world {
 struct WorldStepResult {
   WorldFeedback feedback{};
   DoorInteraction door{};
+  std::optional<std::uint8_t> hint_trigger_id;
   bool death_finished = false;
   bool exit_door_finished = false;
 };

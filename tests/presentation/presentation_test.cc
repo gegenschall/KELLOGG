@@ -25,7 +25,6 @@
 #include "presentation/small_font_renderer.h"
 #include "presentation/sprite_renderer.h"
 #include "presentation/surface_views.h"
-#include "presentation/text_encoding.h"
 #include "presentation/tile_map_renderer.h"
 #include "presentation/water_line.h"
 #include "support/original_data.h"
@@ -89,17 +88,6 @@ TEST_CASE(
   REQUIRE(mask.test(191U));
   REQUIRE_FALSE(mask.test(192U));
   REQUIRE_FALSE(mask.test(255U));
-}
-
-TEST_CASE("Text encoding normalizes UTF-8 and CP437 umlauts consistently") {
-  REQUIRE(CountNormalizedChars("ÄÖÜß 123!") == 9);
-  REQUIRE(CountNormalizedChars("äöü") == 3);
-
-  std::size_t pos = 0;
-  const std::string_view text = "Äö";
-  REQUIRE(NextNormalizedChar(text, pos) == kCp437LowerAUmlaut);
-  REQUIRE(NextNormalizedChar(text, pos) == kCp437LowerOUmlaut);
-  REQUIRE(pos == text.size());
 }
 
 TEST_CASE(

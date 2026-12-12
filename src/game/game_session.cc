@@ -69,6 +69,7 @@ struct GameSession::State {
   assets::HudAssets hud_assets;
   assets::GameplaySpriteAssets gameplay_sprites;
   assets::SwitchBoothAssets switch_booth_assets;
+  assets::ChocosDialogAssets chocos_assets;
   assets::SmallFontAssets small_font;
   assets::PccImage large_font_sheet;
 
@@ -99,6 +100,7 @@ struct GameSession::State {
         hud_assets(assets::LoadHudAssets(archive)),
         gameplay_sprites(assets::LoadGameplaySpriteAssets(archive)),
         switch_booth_assets(assets::LoadSwitchBoothAssets(archive)),
+        chocos_assets(assets::LoadChocosDialogAssets(archive)),
         small_font(assets::LoadSmallFontAssets(archive)),
         large_font_sheet(assets::LoadLargeFontSheet(archive)),
         audio(archive, synthesizer),
@@ -133,6 +135,7 @@ struct GameSession::State {
           hud_assets,
           gameplay_sprites,
           switch_booth_assets,
+          chocos_assets,
           small_font,
           strings,
           audio,

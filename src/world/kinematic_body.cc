@@ -90,8 +90,7 @@ bool CheckCeilingCollision(
     if (!hit_ceiling && check_bumpable_blocks) {
       const std::uint16_t tile_id =
         collision.TileIndexAtPixel(map, probe_x, head_y);
-      hit_bumpable = TileCollision::IsHintBlockTile(tile_id) ||
-                     TileCollision::IsHiddenBlockTile(tile_id);
+      hit_bumpable = TileCollision::IsHiddenBlockTile(tile_id);
     }
 
     if (hit_ceiling || hit_bumpable) {
