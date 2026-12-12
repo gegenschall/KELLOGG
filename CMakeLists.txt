@@ -175,9 +175,6 @@ if(KELLOGG_BUILD_APP)
     set_target_properties(kellogg_app PROPERTIES OUTPUT_NAME kellogg)
     target_link_libraries(kellogg_app
         PRIVATE
-            kellogg_assets
-            kellogg_audio
-            kellogg_engine
             kellogg_game
             kellogg_platform
             kellogg_project_options

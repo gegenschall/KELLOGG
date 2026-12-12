@@ -126,7 +126,6 @@ constexpr std::array<
       audio::MusicTrack::kNatur2,
       assets::CharacterId::kTony,
       {58, 162},
-      {53, 146},
       kTrail1,
     },
     {
@@ -136,7 +135,6 @@ constexpr std::array<
       audio::MusicTrack::kNatur1,
       std::nullopt,
       {113, 167},
-      {108, 151},
       kTrail2,
     },
     {
@@ -146,7 +144,6 @@ constexpr std::array<
       audio::MusicTrack::kNatur2,
       std::nullopt,
       {131, 137},
-      {126, 121},
       kTrail3,
     },
     {
@@ -156,7 +153,6 @@ constexpr std::array<
       audio::MusicTrack::kNatur1,
       std::nullopt,
       {147, 165},
-      {142, 149},
       kTrail4,
     },
     {
@@ -166,7 +162,6 @@ constexpr std::array<
       audio::MusicTrack::kNatur2,
       std::nullopt,
       {160, 155},
-      {155, 139},
       kTrail5,
     },
     {
@@ -176,7 +171,6 @@ constexpr std::array<
       audio::MusicTrack::kNatur1,
       std::nullopt,
       {177, 160},
-      {172, 144},
       kTrail6,
     },
     {
@@ -186,7 +180,6 @@ constexpr std::array<
       audio::MusicTrack::kEndgegner,
       assets::CharacterId::kSmacks,
       {202, 161},
-      {197, 145},
       kTrail7,
     },
     {
@@ -196,7 +189,6 @@ constexpr std::array<
       audio::MusicTrack::kUrwald1,
       assets::CharacterId::kCoco,
       {223, 127},
-      {218, 111},
       kTrail8,
     },
     {
@@ -206,7 +198,6 @@ constexpr std::array<
       audio::MusicTrack::kUrwald2,
       std::nullopt,
       {210, 106},
-      {205, 90},
       kTrail9,
     },
     {
@@ -216,7 +207,6 @@ constexpr std::array<
       audio::MusicTrack::kUrwald1,
       std::nullopt,
       {189, 106},
-      {184, 90},
       kTrail10,
     },
     {
@@ -226,7 +216,6 @@ constexpr std::array<
       audio::MusicTrack::kUrwald2,
       std::nullopt,
       {163, 111},
-      {158, 95},
       kTrail11,
     },
     {
@@ -236,7 +225,6 @@ constexpr std::array<
       audio::MusicTrack::kUrwald1,
       std::nullopt,
       {137, 111},
-      {132, 95},
       kTrail12,
     },
     {
@@ -246,7 +234,6 @@ constexpr std::array<
       audio::MusicTrack::kUrwald2,
       std::nullopt,
       {112, 111},
-      {107, 95},
       kTrail13,
     },
     {
@@ -256,7 +243,6 @@ constexpr std::array<
       audio::MusicTrack::kEndgegner,
       assets::CharacterId::kCoco,
       {65, 121},
-      {60, 105},
       kTrail14,
     },
     {
@@ -266,7 +252,6 @@ constexpr std::array<
       audio::MusicTrack::kBurg1,
       assets::CharacterId::kToucan,
       {50, 89},
-      {45, 73},
       kTrail15,
     },
     {
@@ -276,7 +261,6 @@ constexpr std::array<
       audio::MusicTrack::kBurg2,
       std::nullopt,
       {83, 72},
-      {78, 56},
       kTrail16,
     },
     {
@@ -286,7 +270,6 @@ constexpr std::array<
       audio::MusicTrack::kBurg1,
       std::nullopt,
       {136, 63},
-      {131, 47},
       kTrail17,
     },
     {
@@ -296,7 +279,6 @@ constexpr std::array<
       audio::MusicTrack::kBurg2,
       std::nullopt,
       {179, 55},
-      {174, 39},
       kTrail18,
     },
     {
@@ -306,7 +288,6 @@ constexpr std::array<
       audio::MusicTrack::kBurg1,
       std::nullopt,
       {237, 59},
-      {232, 43},
       kTrail19,
     },
     {
@@ -316,7 +297,6 @@ constexpr std::array<
       audio::MusicTrack::kBurg2,
       std::nullopt,
       {250, 68},
-      {245, 52},
       kTrail20,
     },
     {
@@ -326,7 +306,6 @@ constexpr std::array<
       audio::MusicTrack::kEndgegner2,
       std::nullopt,
       {259, 44},
-      {254, 28},
       kTrail21,
     },
   }};

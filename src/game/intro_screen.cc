@@ -164,6 +164,27 @@ engine::RgbaPalette IntroSequence::EnterNotice() {
   return pal;
 }
 
+void IntroSequence::AdvanceAfterKelloggs() {
+  if (boot_.skip_title) {
+    navigator_.TransitionTo(
+      local_fader_.Current(),
+      TransitionSpec::Fade(kLogoFadeFrames, kNoticeFadeFrames, true),
+      [this] { return EnterNotice(); }
+    );
+  } else {
+    navigator_.TransitionTo(
+      local_fader_.Current(),
+      TransitionSpec::FadeThroughBlack(
+        kLogoFadeFrames,
+        kBlackHoldFrames,
+        0,
+        true
+      ),
+      [this] { return EnterTitle(); }
+    );
+  }
+}
+
 void IntroSequence::Render(engine::Framebuffer& framebuffer) const {
   switch (screen_) {
     case GameScreen::kIntroRauser:
@@ -298,7 +319,7 @@ bool IntroSequence::Tick(const engine::InputState& input) {
         navigator_.TransitionTo(
           local_fader_.Current(),
           TransitionSpec::Fade(kLogoFadeFrames, 0, true),
-          [this]() { return EnterFactor5(); }
+          [this] { return EnterFactor5(); }
         );
         return false;
       }
@@ -328,7 +349,7 @@ bool IntroSequence::Tick(const engine::InputState& input) {
         navigator_.TransitionTo(
           local_fader_.Current(),
           TransitionSpec::Fade(kLogoFadeFrames, 0, true),
-          [this]() { return EnterFactor5(); }
+          [this] { return EnterFactor5(); }
         );
         return false;
       }
@@ -342,7 +363,7 @@ bool IntroSequence::Tick(const engine::InputState& input) {
         navigator_.TransitionTo(
           local_fader_.Current(),
           TransitionSpec::Fade(out_frames, kLogoFadeFrames, true),
-          [this]() { return EnterKelloggs(); }
+          [this] { return EnterKelloggs(); }
         );
         return false;
       }
@@ -359,7 +380,7 @@ bool IntroSequence::Tick(const engine::InputState& input) {
         navigator_.TransitionTo(
           local_fader_.Current(),
           TransitionSpec::Fade(kLogoFadeFrames, kLogoFadeFrames, true),
-          [this]() { return EnterKelloggs(); }
+          [this] { return EnterKelloggs(); }
         );
       }
 
@@ -367,25 +388,7 @@ bool IntroSequence::Tick(const engine::InputState& input) {
 
     case GameScreen::kIntroKelloggs:
       if (input.confirm_pressed) {
-        if (boot_.skip_title) {
-          navigator_.TransitionTo(
-            local_fader_.Current(),
-            TransitionSpec::Fade(kLogoFadeFrames, kNoticeFadeFrames, true),
-            [this]() { return EnterNotice(); }
-          );
-        } else {
-          navigator_.TransitionTo(
-            local_fader_.Current(),
-            TransitionSpec::FadeThroughBlack(
-              kLogoFadeFrames,
-              kBlackHoldFrames,
-              0,
-              true
-            ),
-            [this]() { return EnterTitle(); }
-          );
-        }
-
+        AdvanceAfterKelloggs();
         return false;
       }
 
@@ -407,24 +410,7 @@ bool IntroSequence::Tick(const engine::InputState& input) {
         phase_ = kKelloggsPhaseHold;
         tick_ = 0;
       } else if (phase_ == kKelloggsPhaseHold && tick_ >= kKelloggsHoldFrames) {
-        if (boot_.skip_title) {
-          navigator_.TransitionTo(
-            local_fader_.Current(),
-            TransitionSpec::Fade(kLogoFadeFrames, kNoticeFadeFrames, true),
-            [this]() { return EnterNotice(); }
-          );
-        } else {
-          navigator_.TransitionTo(
-            local_fader_.Current(),
-            TransitionSpec::FadeThroughBlack(
-              kLogoFadeFrames,
-              kBlackHoldFrames,
-              0,
-              true
-            ),
-            [this]() { return EnterTitle(); }
-          );
-        }
+        AdvanceAfterKelloggs();
       }
 
       return false;
@@ -438,7 +424,7 @@ bool IntroSequence::Tick(const engine::InputState& input) {
         navigator_.TransitionTo(
           local_fader_.Current(),
           TransitionSpec::Fade(kLogoFadeFrames, kNoticeFadeFrames, true),
-          [this]() { return EnterNotice(); }
+          [this] { return EnterNotice(); }
         );
         return false;
       }

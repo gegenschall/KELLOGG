@@ -53,6 +53,34 @@ constexpr int kWaterBlueBias = 40;
 constexpr int kWaterBlueMul = 2;
 constexpr int kWaterBlueDiv = 3;
 
+std::size_t ValidatePccHeaderAndPaletteOffset(
+  std::span<const std::uint8_t> data,
+  BinaryReader& reader
+) {
+  if (data.size() < kPcxHeaderSize + kPcxPaletteBlockSize) {
+    throw std::runtime_error("PCC data too small for PCX v5 header + palette");
+  }
+
+  const std::uint8_t manufacturer = reader.ReadU8();
+  const std::uint8_t version = reader.ReadU8();
+  const std::uint8_t encoding = reader.ReadU8();
+  const std::uint8_t bpp = reader.ReadU8();
+
+  if (
+    manufacturer != kPcxManufacturer || version != kPcxVersion5 ||
+    encoding != kPcxRleEncoding || bpp != kPcxBitsPerPixel
+  ) {
+    throw std::runtime_error("Unsupported PCC/PCX header");
+  }
+
+  const std::size_t palette_marker_offset = data.size() - kPcxPaletteBlockSize;
+  if (data[palette_marker_offset] != kPcxPaletteMarker) {
+    throw std::runtime_error("Missing 0x0C VGA palette marker in PCC");
+  }
+
+  return palette_marker_offset;
+}
+
 VgaPalette6 ReadPccPalette6At(
   BinaryReader& reader,
   std::size_t palette_marker_offset
@@ -90,26 +118,13 @@ Palette Vga6PaletteToRgb8(const VgaPalette6& palette6) noexcept {
 }
 
 PccImage DecodePcc(std::span<const std::uint8_t> data) {
-  if (data.size() < kPcxHeaderSize + kPcxPaletteBlockSize) {
-    throw std::runtime_error("PCC data too small for PCX v5 header + palette");
-  }
-
   BinaryReader reader(data);
-  const std::uint8_t manufacturer = reader.ReadU8();
-  const std::uint8_t version = reader.ReadU8();
-  const std::uint8_t encoding = reader.ReadU8();
-  const std::uint8_t bpp = reader.ReadU8();
+  const std::size_t palette_marker_offset =
+    ValidatePccHeaderAndPaletteOffset(data, reader);
   const std::uint16_t xmin = reader.ReadU16Le();
   const std::uint16_t ymin = reader.ReadU16Le();
   const std::uint16_t xmax = reader.ReadU16Le();
   const std::uint16_t ymax = reader.ReadU16Le();
-
-  if (
-    manufacturer != kPcxManufacturer || version != kPcxVersion5 ||
-    encoding != kPcxRleEncoding || bpp != kPcxBitsPerPixel
-  ) {
-    throw std::runtime_error("Unsupported PCC/PCX header");
-  }
 
   if (xmax < xmin || ymax < ymin) {
     throw std::runtime_error("Invalid PCC image bounds");
@@ -131,11 +146,6 @@ PccImage DecodePcc(std::span<const std::uint8_t> data) {
     bytes_per_line < static_cast<std::uint16_t>(width)
   ) {
     throw std::runtime_error("Invalid PCC dimensions or bytes_per_line");
-  }
-
-  const std::size_t palette_marker_offset = data.size() - kPcxPaletteBlockSize;
-  if (data[palette_marker_offset] != kPcxPaletteMarker) {
-    throw std::runtime_error("Missing 0x0C VGA palette marker in PCC");
   }
 
   const std::size_t encoded_bytes = palette_marker_offset - kPcxHeaderSize;
@@ -200,28 +210,9 @@ PccImage DecodePcc(std::span<const std::uint8_t> data) {
 }
 
 VgaPalette6 DecodePccPalette6(std::span<const std::uint8_t> data) {
-  if (data.size() < kPcxHeaderSize + kPcxPaletteBlockSize) {
-    throw std::runtime_error("PCC data too small for PCX v5 header + palette");
-  }
-
   BinaryReader reader(data);
-  const std::uint8_t manufacturer = reader.ReadU8();
-  const std::uint8_t version = reader.ReadU8();
-  const std::uint8_t encoding = reader.ReadU8();
-  const std::uint8_t bpp = reader.ReadU8();
-
-  if (
-    manufacturer != kPcxManufacturer || version != kPcxVersion5 ||
-    encoding != kPcxRleEncoding || bpp != kPcxBitsPerPixel
-  ) {
-    throw std::runtime_error("Unsupported PCC/PCX header");
-  }
-
-  const std::size_t palette_marker_offset = data.size() - kPcxPaletteBlockSize;
-  if (data[palette_marker_offset] != kPcxPaletteMarker) {
-    throw std::runtime_error("Missing 0x0C VGA palette marker in PCC");
-  }
-
+  const std::size_t palette_marker_offset =
+    ValidatePccHeaderAndPaletteOffset(data, reader);
   return ReadPccPalette6At(reader, palette_marker_offset);
 }
 

@@ -25,6 +25,9 @@ class PaletteFader {
   // Advances by one 70 Hz tick. Returns true while active or on completion.
   bool Step() noexcept;
 
+  // Completes any active fade immediately by snapping to the target palette.
+  void Finish() noexcept;
+
   [[nodiscard]] bool Active() const noexcept {
     return remaining_frames_ > 0;
   }

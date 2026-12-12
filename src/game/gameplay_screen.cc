@@ -77,7 +77,8 @@ GameplayScreen::GameplayScreen(
 
 const engine::RgbaPalette& GameplayScreen::ActivePalette() const noexcept {
   if (!data_.has_value()) {
-    return empty_palette_;
+    static constexpr engine::RgbaPalette kEmptyPalette{};
+    return kEmptyPalette;
   }
 
   if (switch_booth_.IsOpen()) {
@@ -252,7 +253,7 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
       .allow_skip = false,
     };
     d.warp_nav
-      .TransitionTo(d.base_palette, warp_spec, [&d, target_x, target_y]() {
+      .TransitionTo(d.base_palette, warp_spec, [&d, target_x, target_y] {
         d.world.TeleportPlayer(target_x, target_y);
         return d.base_palette;
       });

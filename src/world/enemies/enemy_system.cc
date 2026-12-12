@@ -103,10 +103,11 @@ namespace {
     return false;
   }
 
-  if (auto* armored = std::get_if<ArmoredBehavior>(&enemy.behavior)) {
-    if (!enemies::HandleArmoredStomp(enemy, *armored)) {
-      return false;
-    }
+  if (
+    auto* armored = std::get_if<ArmoredBehavior>(&enemy.behavior);
+    armored != nullptr && !enemies::HandleArmoredStomp(enemy, *armored)
+  ) {
+    return false;
   }
 
   AwardEnemyDefeatScore(ctx.feedback);

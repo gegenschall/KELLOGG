@@ -7,11 +7,13 @@
 #include <limits>
 #include <span>
 
+#include "assets/srb.h"
+
 namespace kellogg::world {
 
 // Left-facing sprite ID offset used by START.EXE for mirrored .SRB frames
 // (Data6 animation table + .SRB mirror_flag == 1 generates base_id + 50).
-inline constexpr std::uint16_t kSpriteMirrorOffset = 50U;
+inline constexpr std::uint16_t kSpriteMirrorOffset = assets::kMirrorIdOffset;
 
 // Mirror a right-facing base sprite ID when facing left (< 0) and mirrorable.
 [[nodiscard]] constexpr std::uint16_t ApplyFacingMirror(

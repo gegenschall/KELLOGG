@@ -85,7 +85,7 @@ void DrawTileMap(
       const int sy = origin_y + ty * assets::kTilePx;
       above
         .BlitOpaqueMasked(src, src.Bounds(), sx, sy, kAboveWaterIndexMask, 0);
-      below.BlitOpaqueMasked(src, src.Bounds(), sx, sy, kKeepAllIndexBits, 0);
+      below.BlitOpaque(src, sx, sy);
     }
   }
 }

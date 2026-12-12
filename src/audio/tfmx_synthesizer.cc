@@ -84,6 +84,17 @@ std::int16_t ClampS16(std::int32_t value) noexcept {
   return static_cast<std::int16_t>(std::clamp(value, kMinS16, kMaxS16));
 }
 
+void MixSfxInto(
+  std::span<std::int16_t> dst,
+  std::span<const std::int16_t> sfx
+) noexcept {
+  for (std::size_t i = 0; i < dst.size(); ++i) {
+    const std::int32_t mixed =
+      static_cast<std::int32_t>(dst[i]) + static_cast<std::int32_t>(sfx[i]);
+    dst[i] = ClampS16(mixed);
+  }
+}
+
 void ApplyLinearFadeOut(
   std::span<std::int16_t> stereo_samples,
   int& fade_frames_remaining
@@ -518,11 +529,7 @@ void TfmxSynthesizer::RenderStereoS16(
         ApplyLinearFadeOut(sfx_span.subspan(fade_offset), fade_remaining);
       }
 
-      for (std::size_t i = 0; i < chunk_samples; ++i) {
-        const std::int32_t mixed = static_cast<std::int32_t>(dst[i]) +
-                                   static_cast<std::int32_t>(sfx_chunk[i]);
-        dst[i] = ClampS16(mixed);
-      }
+      MixSfxInto(dst_span, sfx_span);
 
       if (impl_->sfx_lock_frames_remaining > 0) {
         impl_->sfx_lock_frames_remaining =
@@ -545,12 +552,7 @@ void TfmxSynthesizer::RenderStereoS16(
       tfmxdec_buffer_fill(impl_->sfx_dec.get(), sfx_chunk.data(), chunk_bytes);
       const std::span<std::int16_t> sfx_span(sfx_chunk.data(), chunk_samples);
       ApplyLinearFadeOut(sfx_span, impl_->sfx_fade_out_frames);
-
-      for (std::size_t i = 0; i < chunk_samples; ++i) {
-        const std::int32_t mixed = static_cast<std::int32_t>(dst[i]) +
-                                   static_cast<std::int32_t>(sfx_chunk[i]);
-        dst[i] = ClampS16(mixed);
-      }
+      MixSfxInto(dst_span, sfx_span);
     }
 
     offset += chunk_samples;

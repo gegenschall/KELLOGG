@@ -551,7 +551,7 @@ struct AssetInspector::State {
   int pcm_window = static_cast<int>(kPcmWindowDefault);
   std::vector<float> pcm_plot;
 
-  explicit State(InspectorConfig config)
+  explicit State(const InspectorConfig& config)
       : window(nullptr, &SDL_DestroyWindow),
         renderer(nullptr, &SDL_DestroyRenderer),
         audio_synth(audio::kDefaultSampleRate) {
@@ -1400,12 +1400,11 @@ struct AssetInspector::State {
       ico_dirty = true;
     }
 
-    if (ico_combined_bank) {
-      if (
-        ImGui::Checkbox("Include W2SNAKE Boss Tiles", &ico_include_boss_snake)
-      ) {
-        ico_dirty = true;
-      }
+    if (
+      ico_combined_bank &&
+      ImGui::Checkbox("Include W2SNAKE Boss Tiles", &ico_include_boss_snake)
+    ) {
+      ico_dirty = true;
     }
 
     if (ImGui::Checkbox("Underwater Tint", &ico_underwater)) {

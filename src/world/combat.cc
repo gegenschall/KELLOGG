@@ -64,26 +64,18 @@ CombatOutcome ResolvePlayerVsProjectile(
   bool stompable,
   WorldFeedback& feedback
 ) noexcept {
-  if (!player.IsActive()) {
-    return CombatOutcome::kNone;
-  }
-
-  const Box player_box = player.Hitbox();
-
-  if (stompable && player.IsFalling() && BoxesOverlap(player_box, stomp_box)) {
-    LaunchPlayerSpring(player, kPlayerJumpVy, /*uninterruptible=*/false);
-    feedback.Emit(WorldEvent::kEnemyDefeated);
-    return CombatOutcome::kStomped;
-  }
-
-  if (
-    BoxesOverlap(player_box, body_box) &&
-    ApplyPlayerDamage(player, kEnemyContactDamageHp, source_x, feedback)
-  ) {
-    return CombatOutcome::kDamagedPlayer;
-  }
-
-  return CombatOutcome::kNone;
+  return ResolvePlayerVsEnemy(
+    player,
+    {
+      .body_box = body_box,
+      .stomp_box = stomp_box,
+      .source_x = source_x,
+      .contact_damage_hp = kEnemyContactDamageHp,
+      .stompable = stompable,
+      .vulnerable_to_milk = false,
+    },
+    feedback
+  );
 }
 
 }  // namespace kellogg::world

@@ -108,7 +108,7 @@ struct EnemyInstance {
   int home_x = 0;
   int facing = 1;  // +1 right, -1 left
   AnimPlayer anim{};
-  EnemyBehavior behavior{};
+  EnemyBehavior behavior;
 };
 
 }  // namespace kellogg::world

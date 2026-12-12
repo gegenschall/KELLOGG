@@ -104,7 +104,6 @@ class GameplayScreen {
   RunState& run_state_;
 
   SwitchBoothOverlay switch_booth_;
-  engine::RgbaPalette empty_palette_{};
   std::optional<Data> data_;
 };
 

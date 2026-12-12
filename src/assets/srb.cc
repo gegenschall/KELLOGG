@@ -36,7 +36,6 @@ SpriteFrame MirrorHorizontally(const SpriteFrame& frame) {
 
 SpriteSheet::SpriteSheet(std::vector<SpriteFrame> frames)
     : frames_(std::move(frames)) {
-  id_index_.fill(kNoFrame);
   for (std::size_t i = 0; i < frames_.size(); ++i) {
     const std::uint16_t id = frames_[i].id;
     if (id < kIdTableSize && id_index_[id] == kNoFrame) {

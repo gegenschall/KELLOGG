@@ -79,4 +79,13 @@ bool PaletteFader::Step() noexcept {
   return true;
 }
 
+void PaletteFader::Finish() noexcept {
+  if (remaining_frames_ <= 0) {
+    return;
+  }
+
+  current_ = target_;
+  remaining_frames_ = 0;
+}
+
 }  // namespace kellogg::engine

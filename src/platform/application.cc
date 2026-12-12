@@ -133,7 +133,7 @@ struct Application::State {
   bool running = true;
   bool needs_present = true;
 
-  State(ApplicationConfig config, HostCallbacks host_callbacks)
+  State(const ApplicationConfig& config, HostCallbacks host_callbacks)
       : window(nullptr, &SDL_DestroyWindow),
         renderer(nullptr, &SDL_DestroyRenderer),
         screen_texture(nullptr, &SDL_DestroyTexture),
@@ -161,9 +161,7 @@ struct Application::State {
     last_time_ns = SDL_GetTicksNS();
   }
 
-  ~State() {
-    screen_texture.reset();
-  }
+  ~State() = default;
 
   State(const State&) = delete;
   State& operator=(const State&) = delete;
@@ -393,10 +391,8 @@ bool Application::Iterate() {
                                : state_->lock_to_display_refresh
                                  ? 0
                                  : state_->clock.WaitMilliseconds();
-  if (wait_ms > 0) {
-    if (SDL_WaitEventTimeout(&event, wait_ms)) {
-      handle_event(event);
-    }
+  if (wait_ms > 0 && SDL_WaitEventTimeout(&event, wait_ms)) {
+    handle_event(event);
   }
 
   while (SDL_PollEvent(&event)) {
