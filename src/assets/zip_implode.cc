@@ -134,9 +134,6 @@ ShannonFanoTree ReadShannonFanoTree(
     const std::size_t repeat =
       static_cast<std::size_t>((packed & kCountMask) >> kHighNibbleShift) + 1U;
     const int bit_length = static_cast<int>(packed & kLenMask) + 1;
-    if (bit_length > kMaxSfBits) {
-      throw std::runtime_error("Invalid Shannon-Fano bit length");
-    }
 
     for (std::size_t r = 0; r < repeat; ++r) {
       lengths.push_back(bit_length);

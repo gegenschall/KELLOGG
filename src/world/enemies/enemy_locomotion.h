@@ -23,14 +23,10 @@ inline constexpr int kEnemyHeightPx = 34;  // Probes y-1, y-17, y-33 (0x6df5)
 enum class LedgePolicy : std::uint8_t {
   kTurnAtLedge,
   kLeapAtLedge,
-  kStopAtLedge,
 };
 
 struct GroundStepResult {
   bool on_ground = false;
-  bool hit_wall = false;
-  bool hit_ledge = false;
-  bool hit_slope = false;
   bool started_leap = false;
 };
 

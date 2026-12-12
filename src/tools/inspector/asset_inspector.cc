@@ -485,7 +485,6 @@ struct AssetInspector::State {
 
   // Level tab.
   int level_index = 1;
-  int level_world = kMinWorld;
   int level_char = 0;
   int level_cam_x = 0;
   int level_cam_y = 0;
@@ -906,7 +905,6 @@ struct AssetInspector::State {
       level_stems[static_cast<std::size_t>(level_index)];
     const auto character = static_cast<assets::CharacterId>(level_char);
     assets::LevelAssets loaded = assets::LoadLevel(*archive, stem, character);
-    level_world = static_cast<int>(loaded.world);
     level_map = std::move(loaded.map);
     level_area = std::move(loaded.area);
     level_bank = std::move(loaded.tiles);

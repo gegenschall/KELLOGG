@@ -104,7 +104,6 @@ void SyncHeldKeys(engine::InputState& input) noexcept {
   input.down = held(SDL_SCANCODE_DOWN);
   input.confirm = held(SDL_SCANCODE_SPACE) || held(SDL_SCANCODE_RETURN) ||
                   held(SDL_SCANCODE_KP_ENTER);
-  input.back = held(SDL_SCANCODE_ESCAPE);
   input.special = held(SDL_SCANCODE_LALT) || held(SDL_SCANCODE_RALT) ||
                   held(SDL_SCANCODE_LCTRL) || held(SDL_SCANCODE_RCTRL);
 }

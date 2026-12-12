@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "assets/asset_types.h"
 #include "assets/pcc.h"
@@ -81,12 +82,12 @@ void SwitchBoothOverlay::Open(assets::CharacterId current) noexcept {
   }
 }
 
-SwitchBoothStepResult SwitchBoothOverlay::Tick(
+std::optional<assets::CharacterId> SwitchBoothOverlay::Tick(
   const engine::InputState& input,
   const RunState& run_state
 ) noexcept {
   if (!open_) {
-    return {};
+    return std::nullopt;
   }
 
   const int count = static_cast<int>(kSwitchDisplayOrder.size());
@@ -96,20 +97,16 @@ SwitchBoothStepResult SwitchBoothOverlay::Tick(
     cursor_ = WrapIndex(cursor_, 1, count);
   } else if (input.back_pressed) {
     open_ = false;
-    return {.action = SwitchBoothAction::kClosed};
   } else if (input.confirm_pressed || input.special_pressed) {
     const assets::CharacterId chosen =
       kSwitchDisplayOrder[static_cast<std::size_t>(cursor_)];
     if (run_state.IsCharacterUnlocked(chosen)) {
       open_ = false;
-      return {
-        .action = SwitchBoothAction::kSelectedCharacter,
-        .selected_character = chosen,
-      };
+      return chosen;
     }
   }
 
-  return {};
+  return std::nullopt;
 }
 
 void SwitchBoothOverlay::Render(

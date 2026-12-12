@@ -451,15 +451,7 @@ bool IntroSequence::Tick(const engine::InputState& input) {
     }
 
     case GameScreen::kIntroNotice:
-      if (input.confirm_pressed || input.any_key_pressed) {
-        return true;
-      }
-
-      if (tick_ < std::numeric_limits<int>::max()) {
-        ++tick_;
-      }
-
-      return false;
+      return input.confirm_pressed || input.any_key_pressed;
 
     default:
       return true;

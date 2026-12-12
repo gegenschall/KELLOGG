@@ -90,8 +90,6 @@ struct AreaEntity {
 };
 
 struct AreaData {
-  std::uint16_t grid_width = 0;
-  std::uint16_t grid_height = 0;
   std::uint16_t water_y = 0;
   std::uint16_t vitamin_count = 0;
   std::uint16_t collectible_count = 0;

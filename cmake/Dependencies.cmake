@@ -14,7 +14,6 @@ function(kellogg_fetch_sdl)
         SYSTEM
     )
     FetchContent_MakeAvailable(kellogg_sdl)
-    set(kellogg_sdl_SOURCE_DIR "${kellogg_sdl_SOURCE_DIR}" PARENT_SCOPE)
 endfunction()
 
 function(kellogg_fetch_catch)

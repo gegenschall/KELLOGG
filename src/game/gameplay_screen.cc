@@ -92,12 +92,10 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
 
   std::string_view stem = kTutorialLevelStem;
   assets::WorldId world_id = assets::WorldId::kWorld1;
-  assets::CharacterId start_char = run_state_.character;
+  assets::CharacterId start_char = assets::CharacterId::kTony;
   audio::MusicTrack track = audio::MusicTrack::kNatur1;
 
-  if (level_number == kTutorialLevelNumber) {
-    start_char = assets::CharacterId::kTony;
-  } else {
+  if (level_number != kTutorialLevelNumber) {
     const auto& node = OverworldNode(level_number);
     stem = node.code;
     world_id = node.world;
@@ -190,10 +188,11 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
   Data& d = *data_;
 
   if (switch_booth_.IsOpen()) {
-    const SwitchBoothStepResult booth_result =
-      switch_booth_.Tick(input, run_state_);
-    if (booth_result.action == SwitchBoothAction::kSelectedCharacter) {
-      SwitchCharacter(booth_result.selected_character);
+    if (
+      const auto chosen = switch_booth_.Tick(input, run_state_);
+      chosen.has_value()
+    ) {
+      SwitchCharacter(*chosen);
       audio_.TriggerSfx(audio::SfxId::kKeyOrHeal);
     }
 

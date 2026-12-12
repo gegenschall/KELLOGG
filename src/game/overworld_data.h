@@ -27,7 +27,6 @@ struct OverworldNodeSpec {
   int level_number = 1;  // 1..21
   assets::WorldId world = assets::WorldId::kWorld1;
   std::string_view code;
-  std::string_view display_name;
   audio::MusicTrack music = audio::MusicTrack::kNatur2;
   std::optional<assets::CharacterId> forced_character;
   MapPoint node_pos;

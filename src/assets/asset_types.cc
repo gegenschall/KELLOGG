@@ -14,7 +14,6 @@ constexpr std::string_view kBossSnakeStem = "W2L7";
 
 constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
   {
-    .id = CharacterId::kTony,
     .display_name = "Tony",
     .palette_file = "TONY.PCC",
     .srb_file = "TONY.SRB",
@@ -22,7 +21,6 @@ constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
     .cereal_srb_file = "FROSTIES.SRB",
   },
   {
-    .id = CharacterId::kSmacks,
     .display_name = "Smacks",
     .palette_file = "SMACKS.PCC",
     .srb_file = "SMACKS.SRB",
@@ -30,7 +28,6 @@ constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
     .cereal_srb_file = "SMACKIES.SRB",
   },
   {
-    .id = CharacterId::kToucan,
     .display_name = "Toucan Sam",
     .palette_file = "TOUCAN.PCC",
     .srb_file = "TOUCAN.SRB",
@@ -38,7 +35,6 @@ constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
     .cereal_srb_file = "LOOPS.SRB",
   },
   {
-    .id = CharacterId::kCoco,
     .display_name = "Coco",
     .palette_file = "COCO.PCC",
     .srb_file = "COCO.SRB",
@@ -73,19 +69,16 @@ constexpr std::array<WorldAssetSpec, kWorldCount> kWorldSpecs = {{
 
 constexpr std::array<AudioBankSpec, kAudioBankCount> kAudioBankSpecs = {{
   {
-    .id = AudioBankId::kTitel,
     .stem = "TITEL",
     .tfx_file = "TITEL.TFX",
     .sam_file = "TITEL.SAM",
   },
   {
-    .id = AudioBankId::kTitel2,
     .stem = "TITEL2",
     .tfx_file = "TITEL2.TFX",
     .sam_file = "TITEL2.SAM",
   },
   {
-    .id = AudioBankId::kOngame2,
     .stem = "ONGAME2",
     .tfx_file = "ONGAME2.TFX",
     .sam_file = "ONGAME2.SAM",

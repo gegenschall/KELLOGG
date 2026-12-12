@@ -49,7 +49,6 @@ enum class AudioBankId : std::uint8_t {
 };
 
 struct CharacterAssetSpec {
-  CharacterId id = CharacterId::kTony;
   std::string_view display_name;
   std::string_view palette_file;
   std::string_view srb_file;
@@ -66,7 +65,6 @@ struct WorldAssetSpec {
 };
 
 struct AudioBankSpec {
-  AudioBankId id = AudioBankId::kTitel;
   std::string_view stem;
   std::string_view tfx_file;
   std::string_view sam_file;
