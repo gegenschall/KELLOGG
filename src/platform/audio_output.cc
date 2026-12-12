@@ -18,13 +18,37 @@ namespace {
 constexpr int kStereoChannels = 2;
 constexpr std::size_t kChunkSamples = 2048;
 
+using AudioStreamHandle =
+  std::unique_ptr<SDL_AudioStream, decltype(&SDL_DestroyAudioStream)>;
+
+struct SdlAudioSession {
+  bool initialized = false;
+
+  bool Init() noexcept {
+    initialized = SDL_InitSubSystem(SDL_INIT_AUDIO);
+    return initialized;
+  }
+
+  ~SdlAudioSession() {
+    if (initialized) {
+      SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    }
+  }
+
+  SdlAudioSession() = default;
+  SdlAudioSession(const SdlAudioSession&) = delete;
+  SdlAudioSession& operator=(const SdlAudioSession&) = delete;
+  SdlAudioSession(SdlAudioSession&&) = delete;
+  SdlAudioSession& operator=(SdlAudioSession&&) = delete;
+};
+
 }  // namespace
 
 struct AudioOutput::State {
   AudioRenderCallback callback;
   const int sample_rate;
-  bool sdl_audio_initialized = false;
-  SDL_AudioStream* stream = nullptr;
+  SdlAudioSession sdl_audio;
+  AudioStreamHandle stream{nullptr, &SDL_DestroyAudioStream};
   std::string last_error;
   std::array<std::int16_t, kChunkSamples> scratch{};
 
@@ -35,46 +59,34 @@ struct AudioOutput::State {
       return;
     }
 
-    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+    if (!sdl_audio.Init()) {
       last_error = SDL_GetError();
       return;
     }
-
-    sdl_audio_initialized = true;
 
     const SDL_AudioSpec spec{
       .format = SDL_AUDIO_S16,
       .channels = kStereoChannels,
       .freq = sample_rate,
     };
-    stream = SDL_OpenAudioDeviceStream(
+    stream.reset(SDL_OpenAudioDeviceStream(
       SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
       &spec,
       &AudioCallback,
       this
-    );
-    if (stream == nullptr) {
+    ));
+    if (!stream) {
       last_error = SDL_GetError();
       return;
     }
 
-    if (!start_paused && !SDL_ResumeAudioStreamDevice(stream)) {
+    if (!start_paused && !SDL_ResumeAudioStreamDevice(stream.get())) {
       last_error = SDL_GetError();
-      SDL_DestroyAudioStream(stream);
-      stream = nullptr;
+      stream.reset();
     }
   }
 
-  ~State() {
-    if (stream != nullptr) {
-      SDL_DestroyAudioStream(stream);
-      stream = nullptr;
-    }
-
-    if (sdl_audio_initialized) {
-      SDL_QuitSubSystem(SDL_INIT_AUDIO);
-    }
-  }
+  ~State() = default;
 
   State(const State&) = delete;
   State& operator=(const State&) = delete;
@@ -108,7 +120,7 @@ struct AudioOutput::State {
       try {
         self->callback(slice);
       } catch (...) {
-        std::fill(slice.begin(), slice.end(), std::int16_t{0});
+        std::ranges::fill(slice, std::int16_t{0});
       }
 
       (void)SDL_PutAudioStreamData(
@@ -133,14 +145,14 @@ AudioOutput::AudioOutput(
 AudioOutput::~AudioOutput() = default;
 
 void AudioOutput::SetPaused(bool paused) noexcept {
-  if (!state_ || state_->stream == nullptr) {
+  if (!state_ || !state_->stream) {
     return;
   }
 
   if (paused) {
-    (void)SDL_PauseAudioStreamDevice(state_->stream);
+    (void)SDL_PauseAudioStreamDevice(state_->stream.get());
   } else {
-    (void)SDL_ResumeAudioStreamDevice(state_->stream);
+    (void)SDL_ResumeAudioStreamDevice(state_->stream.get());
   }
 }
 

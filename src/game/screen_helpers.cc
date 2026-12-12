@@ -1,5 +1,6 @@
 #include "game/screen_helpers.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <span>
 #include <string_view>
@@ -74,8 +75,7 @@ void DrawBlinkingMenu(
   int selected_index,
   int blink_tick
 ) noexcept {
-  const std::size_t count =
-    labels.size() < item_ys.size() ? labels.size() : item_ys.size();
+  const std::size_t count = std::min(labels.size(), item_ys.size());
   const bool hide_selected =
     (blink_tick % kBlinkPeriodFrames) < kBlinkHiddenFrames;
 

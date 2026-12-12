@@ -44,7 +44,7 @@ void Framebuffer::Resize(int width, int height) {
 }
 
 void Framebuffer::Clear(std::uint8_t color) noexcept {
-  std::fill(pixels_.begin(), pixels_.end(), color);
+  std::ranges::fill(pixels_, color);
 }
 
 void Framebuffer::ResolveAbgr8888(

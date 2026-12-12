@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iterator>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
@@ -60,11 +62,8 @@ std::uint8_t XorKey(std::size_t index) noexcept {
 std::uint16_t ComputeChecksum(
   std::span<const std::uint8_t> encrypted
 ) noexcept {
-  std::uint32_t sum = 0;
-  for (const std::uint8_t byte : encrypted) {
-    sum += byte;
-  }
-
+  const std::uint32_t sum =
+    std::accumulate(encrypted.begin(), encrypted.end(), std::uint32_t{0});
   return static_cast<std::uint16_t>(sum & kChecksumMask);
 }
 
@@ -172,8 +171,7 @@ HiscoreTable HiscoreTable::LoadOrDefault(const std::filesystem::path& path) {
     return HiscoreTable{};
   }
 
-  const auto parsed = Deserialize(raw);
-  return parsed.has_value() ? *parsed : HiscoreTable{};
+  return Deserialize(raw).value_or(HiscoreTable{});
 }
 
 std::array<std::uint8_t, kHiscoreFileSize> HiscoreTable::Serialize() const {
@@ -252,23 +250,19 @@ std::size_t HiscoreTable::Insert(
   std::uint16_t total_items,
   std::uint8_t level_reached
 ) {
-  std::size_t rank = kHiscoreEntryCount;
-  for (std::size_t i = 0; i < kHiscoreEntryCount; ++i) {
-    if (score > entries_[i].score) {
-      rank = i;
-      break;
-    }
-  }
-
-  if (rank >= kHiscoreEntryCount) {
+  const auto it =
+    std::ranges::find_if(entries_, [score](const HiscoreEntry& entry) noexcept {
+      return score > entry.score;
+    });
+  if (it == entries_.end()) {
     return kHiscoreEntryCount;
   }
 
-  for (std::size_t i = kHiscoreEntryCount - 1U; i > rank; --i) {
-    entries_[i] = std::move(entries_[i - 1U]);
-  }
+  const auto rank =
+    static_cast<std::size_t>(std::distance(entries_.begin(), it));
+  std::move_backward(it, std::prev(entries_.end()), entries_.end());
 
-  entries_[rank] = {
+  *it = {
     .name = SanitizeName(name),
     .score = score,
     .total_items = total_items,

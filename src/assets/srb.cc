@@ -1,5 +1,6 @@
 #include "assets/srb.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -22,11 +23,9 @@ SpriteFrame MirrorHorizontally(const SpriteFrame& frame) {
   SpriteFrame mirrored = frame;
   mirrored.id = static_cast<std::uint16_t>(frame.id + kMirrorIdOffset);
   const auto width = static_cast<std::size_t>(frame.width);
+  const std::span<std::uint8_t> pixels(mirrored.pixels);
   for (std::size_t y = 0; y < frame.height; ++y) {
-    const std::size_t row = y * width;
-    for (std::size_t x = 0; x < width; ++x) {
-      mirrored.pixels[row + x] = frame.pixels[row + (width - 1U - x)];
-    }
+    std::ranges::reverse(pixels.subspan(y * width, width));
   }
 
   return mirrored;

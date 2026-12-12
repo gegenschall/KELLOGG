@@ -1,5 +1,6 @@
 #include "audio/audio_catalog.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <string_view>
@@ -63,15 +64,12 @@ std::string_view SubsongLabel(
   assets::AudioBankId bank,
   std::size_t subsong
 ) noexcept {
-  for (const auto& track : kMusicTracks) {
-    if (
-      track.bank == bank && static_cast<std::size_t>(track.subsong) == subsong
-    ) {
-      return track.label;
-    }
-  }
-
-  return "—";
+  const auto it =
+    std::ranges::find_if(kMusicTracks, [&](const MusicTrackSpec& track) {
+      return track.bank == bank &&
+             static_cast<std::size_t>(track.subsong) == subsong;
+    });
+  return it != kMusicTracks.end() ? it->label : "—";
 }
 
 std::string_view SfxLabel(

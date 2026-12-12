@@ -110,10 +110,7 @@ RgbColor Vga6ToRgb8(VgaColor6 color) noexcept {
 
 Palette Vga6PaletteToRgb8(const VgaPalette6& palette6) noexcept {
   Palette out{};
-  for (std::size_t i = 0; i < kPaletteSize; ++i) {
-    out[i] = Vga6ToRgb8(palette6[i]);
-  }
-
+  std::ranges::transform(palette6, out.begin(), Vga6ToRgb8);
   return out;
 }
 
@@ -187,9 +184,12 @@ PccImage DecodePcc(std::span<const std::uint8_t> data) {
           throw std::runtime_error("PCC RLE run exceeds scanline width");
         }
 
-        for (std::size_t i = 0; i < count; ++i) {
-          scanline[x++] = value;
-        }
+        std::fill_n(
+          scanline.begin() + static_cast<std::ptrdiff_t>(x),
+          count,
+          value
+        );
+        x += count;
       } else {
         scanline[x++] = byte;
       }
@@ -227,9 +227,11 @@ VgaPalette6 BuildGameplayPalette6(
                      std::size_t src_start,
                      std::size_t count
                    ) {
-    for (std::size_t i = 0; i < count; ++i) {
-      pal[dst + i] = src[src_start + i];
-    }
+    std::copy_n(
+      src.begin() + static_cast<std::ptrdiff_t>(src_start),
+      count,
+      pal.begin() + static_cast<std::ptrdiff_t>(dst)
+    );
   };
 
   copy_band(kCharBand0, sources.character, kCharBand0, kBandSize);

@@ -1,8 +1,10 @@
 #include "game/switch_booth_overlay.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 
 #include "assets/asset_types.h"
@@ -72,14 +74,10 @@ SwitchBoothOverlay::SwitchBoothOverlay(
 
 void SwitchBoothOverlay::Open(assets::CharacterId current) noexcept {
   open_ = true;
-  cursor_ = 0;
-
-  for (std::size_t i = 0; i < kSwitchDisplayOrder.size(); ++i) {
-    if (kSwitchDisplayOrder[i] == current) {
-      cursor_ = static_cast<int>(i);
-      break;
-    }
-  }
+  const auto it = std::ranges::find(kSwitchDisplayOrder, current);
+  cursor_ = it != kSwitchDisplayOrder.end()
+              ? static_cast<int>(std::distance(kSwitchDisplayOrder.begin(), it))
+              : 0;
 }
 
 std::optional<assets::CharacterId> SwitchBoothOverlay::Tick(

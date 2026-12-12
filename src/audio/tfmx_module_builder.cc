@@ -133,8 +133,9 @@ std::vector<std::uint8_t> WrapMusicAsTfhd(const assets::TfmxBank& bank) {
       }
 
       bounds.push_back(pt_off);
-      std::sort(bounds.begin(), bounds.end());
-      bounds.erase(std::unique(bounds.begin(), bounds.end()), bounds.end());
+      std::ranges::sort(bounds);
+      const auto [dup_first, dup_last] = std::ranges::unique(bounds);
+      bounds.erase(dup_first, dup_last);
 
       bool patched_any = false;
       const auto tail_index = static_cast<std::uint8_t>(pattern_count);
@@ -216,14 +217,11 @@ std::vector<std::uint8_t> BuildSfxModuleAsTfhd(const assets::TfmxBank& bank) {
 
     mod.push_back(kTrackStopHi);
     mod.push_back(kTrackStopLo);
-
-    for (
-      int byte_idx = static_cast<int>(kStepPairSize);
-      byte_idx < kTrackstepBytes;
-      ++byte_idx
-    ) {
-      mod.push_back(0U);
-    }
+    mod.insert(
+      mod.end(),
+      static_cast<std::size_t>(kTrackstepBytes) - kStepPairSize,
+      0U
+    );
   }
 
   std::vector<std::uint32_t> pattern_offsets;

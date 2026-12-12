@@ -29,8 +29,6 @@ constexpr int kHelmetVxFromVyShift = 3;
 
 constexpr int kDeathDespawnBelowCamPx = 220;
 
-constexpr std::uint32_t kLcgMultiplier = 1664525U;
-constexpr std::uint32_t kLcgIncrement = 1013904223U;
 constexpr std::uint32_t kLcgByteShift = 16U;
 constexpr std::uint32_t kByteMask = 0xFFU;
 
@@ -87,9 +85,8 @@ void EnemyDebrisPool::SpawnForDefeatedEnemy(const EnemyInstance& enemy) {
   }
 
   // Spinning helmet/cap debris (Code3:0x9cb1..0x9d2f).
-  rng_state_ = rng_state_ * kLcgMultiplier + kLcgIncrement;
   const auto rand_byte =
-    static_cast<std::int32_t>((rng_state_ >> kLcgByteShift) & kByteMask);
+    static_cast<std::int32_t>((rng_() >> kLcgByteShift) & kByteMask);
   const std::int32_t helmet_vy_fp =
     kHelmetMinVyFp - (rand_byte << kHelmetVyJitterShift);
   const std::int32_t helmet_vx_fp =

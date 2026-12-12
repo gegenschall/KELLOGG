@@ -1,8 +1,8 @@
 #ifndef KELLOGG_WORLD_ENEMIES_ENEMY_DEBRIS_H_
 #define KELLOGG_WORLD_ENEMIES_ENEMY_DEBRIS_H_
 
-#include <cstddef>
 #include <cstdint>
+#include <random>
 #include <vector>
 
 #include "world/anim_sequence.h"
@@ -44,9 +44,16 @@ class EnemyDebrisPool {
 
  private:
   static constexpr std::uint32_t kInitialRngSeed = 0x12345678U;
+  static constexpr std::uint32_t kLcgMultiplier = 1664525U;
+  static constexpr std::uint32_t kLcgIncrement = 1013904223U;
+  using DebrisRng = std::linear_congruential_engine<
+    std::uint32_t,
+    kLcgMultiplier,
+    kLcgIncrement,
+    0U>;
 
   std::vector<EnemyDebris> debris_;
-  std::uint32_t rng_state_ = kInitialRngSeed;
+  DebrisRng rng_{kInitialRngSeed};
 };
 
 }  // namespace kellogg::world

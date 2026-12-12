@@ -1,11 +1,14 @@
 #include "assets/asset_types.h"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace kellogg::assets {
 namespace {
@@ -88,19 +91,10 @@ constexpr std::array<AudioBankSpec, kAudioBankCount> kAudioBankSpecs = {{
 }  // namespace
 
 bool AsciiEqualsIgnoreCase(std::string_view a, std::string_view b) noexcept {
-  if (a.size() != b.size()) {
-    return false;
-  }
-
-  for (std::size_t i = 0; i < a.size(); ++i) {
-    const auto ca = std::toupper(static_cast<unsigned char>(a[i]));
-    const auto cb = std::toupper(static_cast<unsigned char>(b[i]));
-    if (ca != cb) {
-      return false;
-    }
-  }
-
-  return true;
+  return std::ranges::equal(a, b, [](char lhs, char rhs) noexcept {
+    return std::toupper(static_cast<unsigned char>(lhs)) ==
+           std::toupper(static_cast<unsigned char>(rhs));
+  });
 }
 
 const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept {
@@ -133,8 +127,7 @@ const AudioBankSpec& AudioSpec(AudioBankId id) noexcept {
 std::string CharacterCerealTilesetFile(CharacterId character, WorldId world) {
   const auto& c = CharacterSpec(character);
   const auto& w = WorldSpec(world);
-  return std::string(c.cereal_prefix) + "_W" +
-         std::to_string(static_cast<unsigned>(w.id)) + ".ICO";
+  return std::format("{}_W{}.ICO", c.cereal_prefix, std::to_underlying(w.id));
 }
 
 std::optional<WorldId> TryWorldFromStem(std::string_view stem) noexcept {

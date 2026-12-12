@@ -14,7 +14,7 @@ void TileBank::SetWorldTiles(
   std::span<const Tile> world_tiles,
   std::span<const Tile> animated_tiles
 ) {
-  std::fill(present_.begin(), present_.end(), std::uint8_t{0});
+  std::ranges::fill(present_, std::uint8_t{0});
   CopyRange(world_tiles, kWorldBaseSlot, kWorldSlotCount);
   CopyRange(animated_tiles, kAnimatedBaseSlot, kAnimatedSlotCount);
 }
@@ -60,22 +60,28 @@ void TileBank::CopyRange(
   }
 
   EnsureAllocated();
-  for (std::size_t i = 0; i < tiles.size(); ++i) {
-    const std::size_t slot = base_slot + i;
-    tiles_[slot] = tiles[i];
-    present_[slot] = 1U;
-  }
+  std::ranges::copy(
+    tiles,
+    tiles_.begin() + static_cast<std::ptrdiff_t>(base_slot)
+  );
+  std::fill_n(
+    present_.begin() + static_cast<std::ptrdiff_t>(base_slot),
+    tiles.size(),
+    std::uint8_t{1}
+  );
 }
 
 void TileBank::ClearRange(std::size_t base_slot, std::size_t count) noexcept {
-  for (std::size_t i = 0; i < count; ++i) {
-    const std::size_t slot = base_slot + i;
-    if (slot >= present_.size()) {
-      break;
-    }
-
-    present_[slot] = 0U;
+  if (base_slot >= present_.size()) {
+    return;
   }
+
+  const std::size_t clear_count = std::min(count, present_.size() - base_slot);
+  std::fill_n(
+    present_.begin() + static_cast<std::ptrdiff_t>(base_slot),
+    clear_count,
+    std::uint8_t{0}
+  );
 }
 
 }  // namespace kellogg::assets

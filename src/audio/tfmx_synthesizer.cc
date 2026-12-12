@@ -469,7 +469,7 @@ int TfmxSynthesizer::CurrentSubsong() const noexcept {
 void TfmxSynthesizer::RenderStereoS16(
   std::span<std::int16_t> interleaved_pcm
 ) noexcept {
-  std::fill(interleaved_pcm.begin(), interleaved_pcm.end(), std::int16_t{0});
+  std::ranges::fill(interleaved_pcm, std::int16_t{0});
 
   const std::size_t total_samples =
     (interleaved_pcm.size() / static_cast<std::size_t>(kAudioChannels)) *
