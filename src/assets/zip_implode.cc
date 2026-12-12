@@ -4,10 +4,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "assets/binary_reader.h"
@@ -101,7 +103,7 @@ class BitReader {
 
 struct ShannonFanoTree {
   struct Node {
-    int child[2] = {-1, -1};
+    std::array<int, 2> child = {-1, -1};
     int symbol = -1;
   };
 
@@ -134,13 +136,7 @@ ShannonFanoTree ReadShannonFanoTree(
     const std::size_t repeat =
       static_cast<std::size_t>((packed & kCountMask) >> kHighNibbleShift) + 1U;
     const int bit_length = static_cast<int>(packed & kLenMask) + 1;
-    if (bit_length > kMaxSfBits) {
-      throw std::runtime_error("Invalid Shannon-Fano bit length");
-    }
-
-    for (std::size_t r = 0; r < repeat; ++r) {
-      lengths.push_back(bit_length);
-    }
+    lengths.insert(lengths.end(), repeat, bit_length);
   }
 
   if (lengths.size() != expected_symbols) {
@@ -160,17 +156,9 @@ ShannonFanoTree ReadShannonFanoTree(
     entries.push_back({static_cast<int>(i), lengths[i]});
   }
 
-  std::sort(
-    entries.begin(),
-    entries.end(),
-    [](const Entry& lhs, const Entry& rhs) {
-      if (lhs.length != rhs.length) {
-        return lhs.length > rhs.length;
-      }
-
-      return lhs.symbol > rhs.symbol;
-    }
-  );
+  std::ranges::sort(entries, [](const Entry& lhs, const Entry& rhs) {
+    return std::tie(lhs.length, lhs.symbol) > std::tie(rhs.length, rhs.symbol);
+  });
 
   ShannonFanoTree tree;
   tree.nodes.emplace_back();
@@ -381,7 +369,7 @@ std::vector<std::uint8_t> ExtractZipMember(
       output = DecompressImplode(payload, uncomp_size, flags);
     } else {
       throw std::runtime_error(
-        "Unsupported ZIP compression method: " + std::to_string(method)
+        std::format("Unsupported ZIP compression method: {}", method)
       );
     }
 

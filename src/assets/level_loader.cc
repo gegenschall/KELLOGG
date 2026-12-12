@@ -58,7 +58,7 @@ LevelAssets LoadLevel(
   std::optional<WorldId> world_override
 ) {
   const std::optional<WorldId> world =
-    world_override.has_value() ? world_override : TryWorldFromStem(stem);
+    world_override.or_else([stem] { return TryWorldFromStem(stem); });
   if (!world.has_value()) {
     throw std::runtime_error(
       std::format("Cannot determine world from level stem '{}'", stem)

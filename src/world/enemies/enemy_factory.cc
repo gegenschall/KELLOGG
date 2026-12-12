@@ -116,7 +116,6 @@ EnemyInstance MakeEnemyFromSlot(
   enemy.body.x_fp = FixedFromPx(slot.spawn_x);
   enemy.body.y_fp = FixedFromPx(slot.spawn_y);
   enemy.home_x = slot.spawn_x;
-  enemy.home_y = slot.spawn_y;
   enemy.facing = InitialFacingForType(slot.type_id);
 
   const bool underwater =

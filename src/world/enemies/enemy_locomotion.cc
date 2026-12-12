@@ -148,7 +148,7 @@ GroundStepResult StepGroundWalker(
   const int cur_x = body.PixelX();
   const int cur_y = body.PixelY();
   bool grounded = was_on_ground;
-  bool blocked = false;
+  bool hit_wall = false;
 
   const auto cur_slope =
     grounded ? ProbeSlope(map, collision, cur_x, cur_y) : std::nullopt;
@@ -173,24 +173,17 @@ GroundStepResult StepGroundWalker(
       /*skip_bottom_probe=*/on_slope
     )
   ) {
-    result.hit_wall = true;
-    if (ledge_policy != LedgePolicy::kStopAtLedge) {
-      facing = -dir;
-    } else {
-      blocked = true;
-    }
+    hit_wall = true;
+    facing = -dir;
   } else if (on_flat_floor) {
     if (!collision
           .IsSolidFloorAt(map, cur_x + dir * kLedgeProbeAheadPx, cur_y)) {
-      result.hit_ledge = true;
       if (ledge_policy == LedgePolicy::kLeapAtLedge) {
         body.vy_fp = kEnemyEdgeJumpVyFp;
         grounded = false;
         result.started_leap = true;
-      } else if (ledge_policy == LedgePolicy::kTurnAtLedge) {
-        facing = -dir;
       } else {
-        blocked = true;
+        facing = -dir;
       }
     } else if (
       collision
@@ -201,32 +194,25 @@ GroundStepResult StepGroundWalker(
         )
         .has_value()
     ) {
-      result.hit_slope = true;
-      if (ledge_policy != LedgePolicy::kStopAtLedge) {
-        facing = -dir;
-      } else {
-        blocked = true;
-      }
+      facing = -dir;
     }
   }
 
   const int move_dir = facing < 0 ? -1 : 1;
-  const std::int32_t vx_fp = blocked ? 0 : move_dir * speed_fp;
+  const std::int32_t vx_fp = move_dir * speed_fp;
 
   // When already traversing a slope, advance horizontally first and smoothly
   // follow the slope surface (or transition onto adjacent flat ground).
   if (grounded && on_slope) {
     const int next_wall_x = cur_x + move_dir * kEnemyHalfWidthPx;
-    if (
-      !blocked && !(result.hit_wall && CheckWallCollision(
-                                         map,
-                                         collision,
-                                         next_wall_x,
-                                         cur_y,
-                                         kEnemyHeightPx,
-                                         /*skip_bottom_probe=*/true
-                                       ))
-    ) {
+    if (!(hit_wall && CheckWallCollision(
+                        map,
+                        collision,
+                        next_wall_x,
+                        cur_y,
+                        kEnemyHeightPx,
+                        /*skip_bottom_probe=*/true
+                      ))) {
       body.vx_fp = vx_fp;
       body.x_fp += vx_fp;
     } else {
@@ -253,20 +239,15 @@ GroundStepResult StepGroundWalker(
   }
 
   // Horizontal advance (Code3:0x6d80) in the resolved facing direction.
-  if (blocked) {
-    body.vx_fp = 0;
-    return result;
-  }
-
   const int next_wall_x = cur_x + move_dir * kEnemyHalfWidthPx;
   if (
-    result.hit_wall && CheckWallCollision(
-                         map,
-                         collision,
-                         next_wall_x,
-                         body.PixelY(),
-                         kEnemyHeightPx
-                       )
+    hit_wall && CheckWallCollision(
+                  map,
+                  collision,
+                  next_wall_x,
+                  body.PixelY(),
+                  kEnemyHeightPx
+                )
   ) {
     body.vx_fp = 0;
     return result;

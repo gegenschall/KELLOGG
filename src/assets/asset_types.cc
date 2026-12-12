@@ -1,11 +1,14 @@
 #include "assets/asset_types.h"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace kellogg::assets {
 namespace {
@@ -14,7 +17,6 @@ constexpr std::string_view kBossSnakeStem = "W2L7";
 
 constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
   {
-    .id = CharacterId::kTony,
     .display_name = "Tony",
     .palette_file = "TONY.PCC",
     .srb_file = "TONY.SRB",
@@ -22,7 +24,6 @@ constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
     .cereal_srb_file = "FROSTIES.SRB",
   },
   {
-    .id = CharacterId::kSmacks,
     .display_name = "Smacks",
     .palette_file = "SMACKS.PCC",
     .srb_file = "SMACKS.SRB",
@@ -30,7 +31,6 @@ constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
     .cereal_srb_file = "SMACKIES.SRB",
   },
   {
-    .id = CharacterId::kToucan,
     .display_name = "Toucan Sam",
     .palette_file = "TOUCAN.PCC",
     .srb_file = "TOUCAN.SRB",
@@ -38,7 +38,6 @@ constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
     .cereal_srb_file = "LOOPS.SRB",
   },
   {
-    .id = CharacterId::kCoco,
     .display_name = "Coco",
     .palette_file = "COCO.PCC",
     .srb_file = "COCO.SRB",
@@ -73,19 +72,16 @@ constexpr std::array<WorldAssetSpec, kWorldCount> kWorldSpecs = {{
 
 constexpr std::array<AudioBankSpec, kAudioBankCount> kAudioBankSpecs = {{
   {
-    .id = AudioBankId::kTitel,
     .stem = "TITEL",
     .tfx_file = "TITEL.TFX",
     .sam_file = "TITEL.SAM",
   },
   {
-    .id = AudioBankId::kTitel2,
     .stem = "TITEL2",
     .tfx_file = "TITEL2.TFX",
     .sam_file = "TITEL2.SAM",
   },
   {
-    .id = AudioBankId::kOngame2,
     .stem = "ONGAME2",
     .tfx_file = "ONGAME2.TFX",
     .sam_file = "ONGAME2.SAM",
@@ -95,19 +91,10 @@ constexpr std::array<AudioBankSpec, kAudioBankCount> kAudioBankSpecs = {{
 }  // namespace
 
 bool AsciiEqualsIgnoreCase(std::string_view a, std::string_view b) noexcept {
-  if (a.size() != b.size()) {
-    return false;
-  }
-
-  for (std::size_t i = 0; i < a.size(); ++i) {
-    const auto ca = std::toupper(static_cast<unsigned char>(a[i]));
-    const auto cb = std::toupper(static_cast<unsigned char>(b[i]));
-    if (ca != cb) {
-      return false;
-    }
-  }
-
-  return true;
+  return std::ranges::equal(a, b, [](char lhs, char rhs) noexcept {
+    return std::toupper(static_cast<unsigned char>(lhs)) ==
+           std::toupper(static_cast<unsigned char>(rhs));
+  });
 }
 
 const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept {
@@ -140,8 +127,7 @@ const AudioBankSpec& AudioSpec(AudioBankId id) noexcept {
 std::string CharacterCerealTilesetFile(CharacterId character, WorldId world) {
   const auto& c = CharacterSpec(character);
   const auto& w = WorldSpec(world);
-  return std::string(c.cereal_prefix) + "_W" +
-         std::to_string(static_cast<unsigned>(w.id)) + ".ICO";
+  return std::format("{}_W{}.ICO", c.cereal_prefix, std::to_underlying(w.id));
 }
 
 std::optional<WorldId> TryWorldFromStem(std::string_view stem) noexcept {

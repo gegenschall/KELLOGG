@@ -1,5 +1,6 @@
 #include "audio/audio_catalog.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <string_view>
@@ -10,105 +11,25 @@ namespace kellogg::audio {
 namespace {
 
 constexpr std::array<MusicTrackSpec, kMusicTrackCount> kMusicTracks = {{
-  {MusicTrack::kRauserLogo, assets::AudioBankId::kTitel2, 0, "Rauser Logo"},
-  {MusicTrack::kFactor5Logo, assets::AudioBankId::kTitel2, 1, "Factor 5 Logo"},
-  {
-    MusicTrack::kTitleMenu,
-    assets::AudioBankId::kTitel,
-    0,
-    "Title / Main Menu",
-  },
-  {
-    MusicTrack::kOverworld,
-    assets::AudioBankId::kTitel,
-    1,
-    "Overworld / Switch / Credits",
-  },
-  {
-    MusicTrack::kChocosDialog,
-    assets::AudioBankId::kTitel,
-    2,
-    "Chocos Dialog / High Score",
-  },
-  {
-    MusicTrack::kUrwald1,
-    assets::AudioBankId::kOngame2,
-    0,
-    "URWALD 1 (Jungle 1/3/5)",
-  },
-  {
-    MusicTrack::kUrwald2,
-    assets::AudioBankId::kOngame2,
-    1,
-    "URWALD 2 (Jungle 2/4/6)",
-  },
-  {
-    MusicTrack::kTonyFanfare,
-    assets::AudioBankId::kOngame2,
-    2,
-    "TONY (Fanfare)",
-  },
-  {MusicTrack::kGameOver, assets::AudioBankId::kOngame2, 3, "GAME OVER"},
-  {
-    MusicTrack::kNatur1,
-    assets::AudioBankId::kOngame2,
-    4,
-    "NATUR1 (Nature 0/2/4/6)",
-  },
-  {
-    MusicTrack::kNatur2,
-    assets::AudioBankId::kOngame2,
-    5,
-    "NATUR2 (Nature 1/3/5)",
-  },
-  {
-    MusicTrack::kBurg1,
-    assets::AudioBankId::kOngame2,
-    6,
-    "BURG1 (Castle 1/3/5)",
-  },
-  {
-    MusicTrack::kBurg2,
-    assets::AudioBankId::kOngame2,
-    7,
-    "BURG2 (Castle 2/4/6)",
-  },
-  {
-    MusicTrack::kEndgegner,
-    assets::AudioBankId::kOngame2,
-    8,
-    "ENDGEGNER (Boss 1 & 2)",
-  },
-  {
-    MusicTrack::kEndgegner2,
-    assets::AudioBankId::kOngame2,
-    9,
-    "ENDGEGNER 2 (Final Boss)",
-  },
-  {
-    MusicTrack::kScore,
-    assets::AudioBankId::kOngame2,
-    10,
-    "SCORE (Bonus Tally)",
-  },
-  {
-    MusicTrack::kSmacksFanfare,
-    assets::AudioBankId::kOngame2,
-    11,
-    "SMACKS (Fanfare)",
-  },
-  {
-    MusicTrack::kCocoFanfare,
-    assets::AudioBankId::kOngame2,
-    12,
-    "TOUCAN-SAM (Coco Fanfare)",
-  },
-  {
-    MusicTrack::kToucanFanfare,
-    assets::AudioBankId::kOngame2,
-    13,
-    "COCO (Toucan Fanfare)",
-  },
+  {assets::AudioBankId::kTitel2, 0, "Rauser Logo"},
+  {assets::AudioBankId::kTitel2, 1, "Factor 5 Logo"},
+  {assets::AudioBankId::kTitel, 0, "Title / Main Menu"},
+  {assets::AudioBankId::kTitel, 1, "Overworld / Switch / Credits"},
+  {assets::AudioBankId::kTitel, 2, "Chocos Dialog / High Score"},
+  {assets::AudioBankId::kOngame2, 0, "URWALD 1 (Jungle 1/3/5)"},
+  {assets::AudioBankId::kOngame2, 1, "URWALD 2 (Jungle 2/4/6)"},
+  {assets::AudioBankId::kOngame2, 2, "TONY (Fanfare)"},
+  {assets::AudioBankId::kOngame2, 3, "GAME OVER"},
+  {assets::AudioBankId::kOngame2, 4, "NATUR1 (Nature 0/2/4/6)"},
+  {assets::AudioBankId::kOngame2, 5, "NATUR2 (Nature 1/3/5)"},
+  {assets::AudioBankId::kOngame2, 6, "BURG1 (Castle 1/3/5)"},
+  {assets::AudioBankId::kOngame2, 7, "BURG2 (Castle 2/4/6)"},
+  {assets::AudioBankId::kOngame2, 8, "ENDGEGNER (Boss 1 & 2)"},
+  {assets::AudioBankId::kOngame2, 9, "ENDGEGNER 2 (Final Boss)"},
+  {assets::AudioBankId::kOngame2, 10, "SCORE (Bonus Tally)"},
+  {assets::AudioBankId::kOngame2, 11, "SMACKS (Fanfare)"},
+  {assets::AudioBankId::kOngame2, 12, "TOUCAN-SAM (Coco Fanfare)"},
+  {assets::AudioBankId::kOngame2, 13, "COCO (Toucan Fanfare)"},
 }};
 
 constexpr std::array<std::string_view, kOngame2SfxCount> kOngame2SfxLabels = {
@@ -143,15 +64,12 @@ std::string_view SubsongLabel(
   assets::AudioBankId bank,
   std::size_t subsong
 ) noexcept {
-  for (const auto& track : kMusicTracks) {
-    if (
-      track.bank == bank && static_cast<std::size_t>(track.subsong) == subsong
-    ) {
-      return track.label;
-    }
-  }
-
-  return "—";
+  const auto it =
+    std::ranges::find_if(kMusicTracks, [&](const MusicTrackSpec& track) {
+      return track.bank == bank &&
+             static_cast<std::size_t>(track.subsong) == subsong;
+    });
+  return it != kMusicTracks.end() ? it->label : "—";
 }
 
 std::string_view SfxLabel(

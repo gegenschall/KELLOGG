@@ -17,6 +17,8 @@ inline constexpr int kWorld2OverlayX = 190;
 inline constexpr int kWorld2OverlayY = 134;
 inline constexpr int kWorld3OverlayX = 48;
 inline constexpr int kWorld3OverlayY = 100;
+inline constexpr int kCharIconOffsetX = -5;
+inline constexpr int kCharIconOffsetY = -16;
 
 struct MapPoint {
   int x = 0;
@@ -27,12 +29,14 @@ struct OverworldNodeSpec {
   int level_number = 1;  // 1..21
   assets::WorldId world = assets::WorldId::kWorld1;
   std::string_view code;
-  std::string_view display_name;
   audio::MusicTrack music = audio::MusicTrack::kNatur2;
   std::optional<assets::CharacterId> forced_character;
   MapPoint node_pos;
-  MapPoint char_icon_pos;
   std::span<const MapPoint> trail_stones;
+
+  [[nodiscard]] constexpr MapPoint CharIconPos() const noexcept {
+    return {node_pos.x + kCharIconOffsetX, node_pos.y + kCharIconOffsetY};
+  }
 };
 
 [[nodiscard]] const OverworldNodeSpec& OverworldNode(int level_number) noexcept;

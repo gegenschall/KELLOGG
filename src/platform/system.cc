@@ -25,7 +25,11 @@ std::filesystem::path PathFromUtf8Internal(std::string_view utf8) {
 }
 
 bool IsHeadlessVideoDriver() noexcept {
-  const char* driver = SDL_getenv("SDL_VIDEODRIVER");
+  const char* driver = SDL_getenv("SDL_VIDEO_DRIVER");
+  if (driver == nullptr || *driver == '\0') {
+    driver = SDL_getenv("SDL_VIDEODRIVER");
+  }
+
   if (driver == nullptr) {
     return false;
   }

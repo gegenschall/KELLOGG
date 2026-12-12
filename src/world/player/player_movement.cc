@@ -22,7 +22,7 @@ constexpr std::int32_t kTonySprintAnimThreshold = 0x00028000;  // 2.5 px/f
 constexpr int kGroundJumpBufferFrames = 14;
 constexpr std::int32_t kDeathGravity = 0x00000800;  // 0.03125 px/f^2
 
-bool TryJumpLiftoff(WorldStepContext& ctx) noexcept {
+void TryJumpLiftoff(WorldStepContext& ctx) noexcept {
   PlayerState& player = ctx.player;
   const assets::TileMap& map = ctx.env.map;
   const TileCollision& collision = ctx.env.collision;
@@ -42,7 +42,7 @@ bool TryJumpLiftoff(WorldStepContext& ctx) noexcept {
                                head_check_y
                              );
   if (blocked_above) {
-    return false;
+    return;
   }
 
   const bool keep_sprint = player.IsSprinting();
@@ -55,7 +55,6 @@ bool TryJumpLiftoff(WorldStepContext& ctx) noexcept {
     .air_frames = 0,
   };
   feedback.Emit(WorldEvent::kJump);
-  return true;
 }
 
 void StepExitingDoorMode(
@@ -145,7 +144,7 @@ void StepGroundedMode(
     player.jump_held_frames > 0 &&
     player.jump_held_frames < kGroundJumpBufferFrames
   ) {
-    (void)TryJumpLiftoff(ctx);
+    TryJumpLiftoff(ctx);
   }
 
   detail::StepKinematicsAndWorld(ctx, input, events);
@@ -186,7 +185,7 @@ void StepAirborneMode(
     player.jump_held_frames > 0 &&
     player.jump_held_frames < detail::kCoyoteJumpBufferFrames;
   if (can_coyote) {
-    (void)TryJumpLiftoff(ctx);
+    TryJumpLiftoff(ctx);
     air = std::get_if<AirborneMode>(&player.mode);
   }
 

@@ -1,36 +1,39 @@
 #ifndef KELLOGG_ENGINE_TICK_CLOCK_H_
 #define KELLOGG_ENGINE_TICK_CLOCK_H_
 
+#include <chrono>
 #include <cstdint>
+#include <ratio>
+#include <type_traits>
 
 namespace kellogg::engine {
 
-inline constexpr std::int64_t kDefaultTickNumerator = 70;
-inline constexpr std::int64_t kDefaultTickDenominator = 1;
+inline constexpr int kTickRateHz = 70;
+using TickDuration =
+  std::chrono::duration<std::int64_t, std::ratio<1, kTickRateHz>>;
+using TickAccumulator =
+  std::common_type_t<std::chrono::nanoseconds, TickDuration>;
+
 inline constexpr int kDefaultMaximumSteps = 5;
-inline constexpr std::int64_t kDefaultStallThresholdNs = 250'000'000;
+inline constexpr std::chrono::milliseconds kDefaultStallThreshold{250};
 
 struct TickClockConfig {
-  std::int64_t rate_numerator = kDefaultTickNumerator;
-  std::int64_t rate_denominator = kDefaultTickDenominator;
   int maximum_steps = kDefaultMaximumSteps;
-  std::int64_t stall_threshold_ns = kDefaultStallThresholdNs;
+  std::chrono::nanoseconds stall_threshold = kDefaultStallThreshold;
 };
 
 class TickClock {
  public:
   explicit TickClock(TickClockConfig config = {});
 
-  int Advance(std::int64_t elapsed_ns);
-  void Reset();
-  [[nodiscard]] std::int32_t WaitMilliseconds() const;
+  int Advance(std::chrono::nanoseconds elapsed) noexcept;
+  void Reset() noexcept;
+  [[nodiscard]] std::chrono::milliseconds WaitTime() const noexcept;
 
  private:
-  std::int64_t rate_numerator_;
-  std::int64_t step_units_;
   int maximum_steps_;
-  std::int64_t stall_threshold_ns_;
-  std::int64_t accumulator_ = 0;
+  std::chrono::nanoseconds stall_threshold_;
+  TickAccumulator accumulator_{0};
 };
 
 }  // namespace kellogg::engine

@@ -45,6 +45,7 @@ class IntroSequence {
   engine::RgbaPalette EnterKelloggs();
   engine::RgbaPalette EnterTitle();
   engine::RgbaPalette EnterNotice();
+  void AdvanceAfterKelloggs();
 
   void RenderRauser(engine::Framebuffer& framebuffer) const;
   void RenderFactor5(engine::Framebuffer& framebuffer) const;

@@ -1,5 +1,6 @@
 #include "world/tile_collision.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 
@@ -219,13 +220,7 @@ bool TileCollision::ReadMetaBit(
 }
 
 bool TileCollision::IsSpikeTile(std::uint16_t tile_index) const noexcept {
-  for (const std::uint16_t spike_id : detail::SpikeTilesForWorld(world_)) {
-    if (tile_index == spike_id) {
-      return true;
-    }
-  }
-
-  return false;
+  return std::ranges::contains(detail::SpikeTilesForWorld(world_), tile_index);
 }
 
 }  // namespace kellogg::world

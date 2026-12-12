@@ -160,7 +160,7 @@ struct GameSession::State {
     navigator.TransitionTo(
       ActiveScreenPalette(),
       spec,
-      [this, next, enter = std::forward<EnterFn>(enter)]() mutable {
+      [this, next, enter = std::forward<EnterFn>(enter)] mutable {
         engine::RgbaPalette palette = enter();
         mode = next;
         return palette;
@@ -172,7 +172,7 @@ struct GameSession::State {
     Go(
       Mode::kMenu,
       TransitionSpec::Fade(fade_out_frames, kMenuFadeFrames, allow_skip),
-      [this]() { return menus.EnterMainMenu(); }
+      [this] { return menus.EnterMainMenu(); }
     );
   }
 
@@ -222,7 +222,7 @@ struct GameSession::State {
           Go(
             Mode::kOverworld,
             TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
-            [this]() {
+            [this] {
               run_state.ResetForNewGame();
               return overworld.Enter(false);
             }
@@ -231,7 +231,7 @@ struct GameSession::State {
           Go(
             Mode::kGameplay,
             TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
-            [this]() {
+            [this] {
               run_state.ResetForNewGame();
               return gameplay.Enter(kTutorialLevelNumber);
             }
@@ -240,7 +240,7 @@ struct GameSession::State {
           navigator.TransitionTo(
             ActiveScreenPalette(),
             TransitionSpec::Fade(kMenuFadeFrames, 0),
-            [this]() {
+            [this] {
               should_quit = true;
               return engine::RgbaPalette{};
             }
@@ -258,7 +258,7 @@ struct GameSession::State {
           Go(
             Mode::kGameplay,
             TransitionSpec::Fade(kOverworldFadeFrames, kMenuFadeFrames),
-            [this]() {
+            [this] {
               run_state.UnlockForLevel(run_state.level);
               return gameplay.Enter(run_state.level);
             }
@@ -287,7 +287,7 @@ struct GameSession::State {
             Go(
               Mode::kOverworld,
               TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
-              [this]() {
+              [this] {
                 if (run_state.level < assets::kCampaignLevelCount) {
                   ++run_state.level;
                 }
@@ -303,7 +303,7 @@ struct GameSession::State {
           Go(
             Mode::kGameplay,
             TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
-            [this, target_level]() {
+            [this, target_level] {
               run_state.level = target_level;
               run_state.UnlockForLevel(run_state.level);
               return gameplay.Enter(run_state.level);
@@ -318,7 +318,7 @@ struct GameSession::State {
           Go(
             Mode::kOverworld,
             TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
-            [this]() { return overworld.Enter(false); }
+            [this] { return overworld.Enter(false); }
           );
         }
 

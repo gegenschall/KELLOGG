@@ -96,10 +96,7 @@ bool ScreenNavigator::Step(bool skip_requested) {
       spec_.fade_in_frames = 0;
       PerformSwap();
     } else if (stage_ == Stage::kFadingIn) {
-      while (fader_.Active()) {
-        fader_.Step();
-      }
-
+      fader_.Finish();
       stage_ = Stage::kIdle;
     }
 

@@ -1,7 +1,7 @@
 #ifndef KELLOGG_GAME_SWITCH_BOOTH_OVERLAY_H_
 #define KELLOGG_GAME_SWITCH_BOOTH_OVERLAY_H_
 
-#include <cstdint>
+#include <optional>
 
 #include "assets/asset_types.h"
 #include "engine/blitter.h"
@@ -11,17 +11,6 @@
 #include "game/run_state.h"
 
 namespace kellogg::game {
-
-enum class SwitchBoothAction : std::uint8_t {
-  kNone,
-  kClosed,
-  kSelectedCharacter,
-};
-
-struct SwitchBoothStepResult {
-  SwitchBoothAction action = SwitchBoothAction::kNone;
-  assets::CharacterId selected_character = assets::CharacterId::kTony;
-};
 
 // Modal character-switch booth overlay (WECH_1..8.PCC, display order
 // Tony/Smacks/Coco/Toucan).
@@ -47,7 +36,7 @@ class SwitchBoothOverlay {
     return palette_;
   }
 
-  [[nodiscard]] SwitchBoothStepResult Tick(
+  [[nodiscard]] std::optional<assets::CharacterId> Tick(
     const engine::InputState& input,
     const RunState& run_state
   ) noexcept;

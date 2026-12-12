@@ -201,11 +201,19 @@ struct AudioScope {
     std::array<float, kScopeSamples>& out_right
   ) const noexcept {
     std::scoped_lock lock(mutex);
-    for (std::size_t i = 0; i < kScopeSamples; ++i) {
-      const std::size_t idx = (write_pos + i) % kScopeSamples;
-      out_left[i] = left[idx];
-      out_right[i] = right[idx];
-    }
+    const auto split = static_cast<std::ptrdiff_t>(write_pos);
+    std::rotate_copy(
+      left.begin(),
+      left.begin() + split,
+      left.end(),
+      out_left.begin()
+    );
+    std::rotate_copy(
+      right.begin(),
+      right.begin() + split,
+      right.end(),
+      out_right.begin()
+    );
   }
 };
 
@@ -279,27 +287,10 @@ bool ContainsCaseInsensitive(
     return true;
   }
 
-  if (needle.size() > haystack.size()) {
-    return false;
-  }
-
-  for (std::size_t i = 0; i + needle.size() <= haystack.size(); ++i) {
-    bool match = true;
-    for (std::size_t j = 0; j < needle.size(); ++j) {
-      const auto a = static_cast<unsigned char>(haystack[i + j]);
-      const auto b = static_cast<unsigned char>(needle[j]);
-      if (std::toupper(a) != std::toupper(b)) {
-        match = false;
-        break;
-      }
-    }
-
-    if (match) {
-      return true;
-    }
-  }
-
-  return false;
+  return !std::ranges::search(haystack, needle, [](char a, char b) noexcept {
+    return std::toupper(static_cast<unsigned char>(a)) ==
+           std::toupper(static_cast<unsigned char>(b));
+  }).empty();
 }
 
 struct PreviewTexture {
@@ -485,7 +476,6 @@ struct AssetInspector::State {
 
   // Level tab.
   int level_index = 1;
-  int level_world = kMinWorld;
   int level_char = 0;
   int level_cam_x = 0;
   int level_cam_y = 0;
@@ -552,7 +542,7 @@ struct AssetInspector::State {
   int pcm_window = static_cast<int>(kPcmWindowDefault);
   std::vector<float> pcm_plot;
 
-  explicit State(InspectorConfig config)
+  explicit State(const InspectorConfig& config)
       : window(nullptr, &SDL_DestroyWindow),
         renderer(nullptr, &SDL_DestroyRenderer),
         audio_synth(audio::kDefaultSampleRate) {
@@ -906,7 +896,6 @@ struct AssetInspector::State {
       level_stems[static_cast<std::size_t>(level_index)];
     const auto character = static_cast<assets::CharacterId>(level_char);
     assets::LevelAssets loaded = assets::LoadLevel(*archive, stem, character);
-    level_world = static_cast<int>(loaded.world);
     level_map = std::move(loaded.map);
     level_area = std::move(loaded.area);
     level_bank = std::move(loaded.tiles);
@@ -1402,12 +1391,11 @@ struct AssetInspector::State {
       ico_dirty = true;
     }
 
-    if (ico_combined_bank) {
-      if (
-        ImGui::Checkbox("Include W2SNAKE Boss Tiles", &ico_include_boss_snake)
-      ) {
-        ico_dirty = true;
-      }
+    if (
+      ico_combined_bank &&
+      ImGui::Checkbox("Include W2SNAKE Boss Tiles", &ico_include_boss_snake)
+    ) {
+      ico_dirty = true;
     }
 
     if (ImGui::Checkbox("Underwater Tint", &ico_underwater)) {

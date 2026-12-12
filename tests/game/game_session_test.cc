@@ -34,7 +34,6 @@ engine::InputState PressConfirm() {
 
 engine::InputState PressBack() {
   engine::InputState in;
-  in.back = true;
   in.back_pressed = true;
   in.any_key_pressed = true;
   return in;

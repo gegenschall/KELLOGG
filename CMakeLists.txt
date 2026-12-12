@@ -13,9 +13,7 @@ if(NOT EXISTS "${_kellogg_default_original_dir}/PCKELL.SET" AND EXISTS "${PROJEC
     get_filename_component(_kellogg_default_original_dir "${PROJECT_SOURCE_DIR}/../original" ABSOLUTE)
 endif()
 set(KELLOGG_ORIGINAL_DIR "${_kellogg_default_original_dir}" CACHE PATH "Directory containing original PCKELL.SET floppy file")
-set(KELLOGG_HAS_ORIGINAL_DATA OFF)
 if(EXISTS "${KELLOGG_ORIGINAL_DIR}/PCKELL.SET")
-    set(KELLOGG_HAS_ORIGINAL_DATA ON)
     message(STATUS "Original game data found at ${KELLOGG_ORIGINAL_DIR}")
 else()
     message(STATUS "Original PCKELL.SET not found at ${KELLOGG_ORIGINAL_DIR}; data-dependent tests will be skipped")
@@ -177,9 +175,6 @@ if(KELLOGG_BUILD_APP)
     set_target_properties(kellogg_app PROPERTIES OUTPUT_NAME kellogg)
     target_link_libraries(kellogg_app
         PRIVATE
-            kellogg_assets
-            kellogg_audio
-            kellogg_engine
             kellogg_game
             kellogg_platform
             kellogg_project_options

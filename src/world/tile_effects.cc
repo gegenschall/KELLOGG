@@ -1,8 +1,10 @@
 #include "world/tile_effects.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "assets/ico.h"
 #include "assets/level.h"
@@ -102,10 +104,15 @@ void TileEffects::TriggerBlockAnimation(
     return;
   }
 
-  for (const AnimatedBlock& anim : animated_blocks_) {
-    if (anim.tx == tx && anim.ty == ty) {
-      return;
-    }
+  if (
+    std::ranges::any_of(
+      animated_blocks_,
+      [tx, ty](const AnimatedBlock& anim) noexcept {
+        return anim.tx == tx && anim.ty == ty;
+      }
+    )
+  ) {
+    return;
   }
 
   const std::uint16_t tile_id = map.TryAt(tx, ty) & assets::kTileIndexMask;
@@ -183,19 +190,14 @@ void TileEffects::Step(WorldStepContext& ctx, assets::TileMap& map) {
     }
   }
 
-  for (std::size_t i = 0; i < animated_blocks_.size();) {
-    AnimatedBlock& anim = animated_blocks_[i];
+  std::erase_if(animated_blocks_, [&map](AnimatedBlock& anim) noexcept {
     --anim.timer;
     if (anim.timer > 0) {
-      ++i;
-      continue;
+      return false;
     }
 
     if (anim.current_tile == anim.target_tile) {
-      animated_blocks_.erase(
-        animated_blocks_.begin() + static_cast<std::ptrdiff_t>(i)
-      );
-      continue;
+      return true;
     }
 
     anim.current_tile = static_cast<std::uint16_t>(
@@ -203,8 +205,8 @@ void TileEffects::Step(WorldStepContext& ctx, assets::TileMap& map) {
     );
     anim.timer = kBlockAnimStepFrames;
     map.SetTileIndex(anim.tx, anim.ty, anim.current_tile);
-    ++i;
-  }
+    return false;
+  });
 }
 
 }  // namespace kellogg::world

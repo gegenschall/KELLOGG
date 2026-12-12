@@ -1,65 +1,51 @@
 #include "engine/tick_clock.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
-#include <limits>
 #include <stdexcept>
 
 namespace kellogg::engine {
 namespace {
 
-constexpr std::int64_t kNanosecondsPerSecond = 1'000'000'000;
-constexpr std::int64_t kNanosecondsPerMillisecond = 1'000'000;
+constexpr auto kMaxStallThreshold =
+  std::chrono::floor<std::chrono::nanoseconds>(
+    TickAccumulator::max() - TickDuration{1}
+  );
 
 }  // namespace
 
 TickClock::TickClock(TickClockConfig config)
-    : rate_numerator_(config.rate_numerator),
-      step_units_(0),
-      maximum_steps_(config.maximum_steps),
-      stall_threshold_ns_(config.stall_threshold_ns) {
-  if (config.rate_numerator <= 0 || config.rate_denominator <= 0) {
-    throw std::invalid_argument("TickClock rate must be positive");
-  }
-
+    : maximum_steps_(config.maximum_steps),
+      stall_threshold_(config.stall_threshold) {
   if (config.maximum_steps <= 0) {
     throw std::invalid_argument("TickClock maximum_steps must be positive");
   }
 
-  if (config.stall_threshold_ns <= 0) {
-    throw std::invalid_argument(
-      "TickClock stall_threshold_ns must be positive"
+  if (config.stall_threshold <= std::chrono::nanoseconds::zero()) {
+    throw std::invalid_argument("TickClock stall_threshold must be positive");
+  }
+
+  if (config.stall_threshold > kMaxStallThreshold) {
+    throw std::overflow_error(
+      "TickClock stall_threshold overflows accumulator"
     );
-  }
-
-  if (
-    config.rate_denominator >
-    std::numeric_limits<std::int64_t>::max() / kNanosecondsPerSecond
-  ) {
-    throw std::overflow_error("TickClock step duration overflows int64");
-  }
-
-  step_units_ = kNanosecondsPerSecond * config.rate_denominator;
-  if (
-    config.stall_threshold_ns >
-    std::numeric_limits<std::int64_t>::max() / config.rate_numerator
-  ) {
-    throw std::overflow_error("TickClock stall threshold overflows int64");
   }
 }
 
-int TickClock::Advance(std::int64_t elapsed_ns) {
-  if (elapsed_ns <= 0) {
+int TickClock::Advance(std::chrono::nanoseconds elapsed) noexcept {
+  if (elapsed <= std::chrono::nanoseconds::zero()) {
     return 0;
   }
 
-  if (elapsed_ns >= stall_threshold_ns_) {
-    accumulator_ = 0;
+  if (elapsed >= stall_threshold_) {
+    accumulator_ = TickAccumulator::zero();
     return 1;
   }
 
-  accumulator_ += elapsed_ns * rate_numerator_;
-  const std::int64_t raw_steps = accumulator_ / step_units_;
+  accumulator_ += elapsed;
+  const std::int64_t raw_steps =
+    std::chrono::floor<TickDuration>(accumulator_).count();
   if (raw_steps <= 0) {
     return 0;
   }
@@ -67,36 +53,26 @@ int TickClock::Advance(std::int64_t elapsed_ns) {
   const int clamped_steps =
     static_cast<int>(std::min<std::int64_t>(raw_steps, maximum_steps_));
   if (raw_steps > maximum_steps_) {
-    accumulator_ = 0;
+    accumulator_ = TickAccumulator::zero();
   } else {
-    accumulator_ -= raw_steps * step_units_;
+    accumulator_ -= TickDuration{raw_steps};
   }
 
   return clamped_steps;
 }
 
-void TickClock::Reset() {
-  accumulator_ = 0;
+void TickClock::Reset() noexcept {
+  accumulator_ = TickAccumulator::zero();
 }
 
-std::int32_t TickClock::WaitMilliseconds() const {
-  if (accumulator_ >= step_units_) {
-    return 0;
+std::chrono::milliseconds TickClock::WaitTime() const noexcept {
+  if (accumulator_ >= TickDuration{1}) {
+    return std::chrono::milliseconds::zero();
   }
 
-  const std::int64_t remaining_units = step_units_ - accumulator_;
-  const std::int64_t remaining_ns =
-    (remaining_units + rate_numerator_ - 1) / rate_numerator_;
-  constexpr std::int64_t kMaxWaitNs =
-    std::numeric_limits<std::int64_t>::max() - (kNanosecondsPerMillisecond - 1);
-  const std::int64_t clamped_ns = std::min(remaining_ns, kMaxWaitNs);
-  const std::int64_t wait_ms =
-    (clamped_ns + kNanosecondsPerMillisecond - 1) / kNanosecondsPerMillisecond;
-  return static_cast<std::int32_t>(std::clamp<std::int64_t>(
-    wait_ms,
-    0,
-    std::numeric_limits<std::int32_t>::max()
-  ));
+  return std::chrono::ceil<std::chrono::milliseconds>(
+    TickDuration{1} - accumulator_
+  );
 }
 
 }  // namespace kellogg::engine

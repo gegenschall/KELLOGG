@@ -126,10 +126,11 @@ void OverworldScreen::Render(engine::Framebuffer& framebuffer) const {
 
     if ((tick_ & kCharBlinkMask) == 0) {
       const auto char_idx = static_cast<std::size_t>(run_state_.character);
+      const MapPoint icon_pos = current.CharIconPos();
       blitter.BlitTransparent(
         presentation::AsSurface(assets_.character_icons[char_idx]),
-        current.char_icon_pos.x,
-        current.char_icon_pos.y,
+        icon_pos.x,
+        icon_pos.y,
         kKarteTransparentKey
       );
     }

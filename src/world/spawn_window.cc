@@ -51,9 +51,7 @@ void SpawnWindow::ResetAllToDormant() noexcept {
 
 std::size_t SpawnWindow::CountInState(SpawnSlotState state) const noexcept {
   return static_cast<std::size_t>(
-    std::ranges::count_if(slots_, [state](const SpawnSlot& slot) noexcept {
-      return slot.state == state;
-    })
+    std::ranges::count(slots_, state, &SpawnSlot::state)
   );
 }
 

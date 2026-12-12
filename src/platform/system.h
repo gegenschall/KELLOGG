@@ -8,8 +8,8 @@
 namespace kellogg::platform {
 
 // Shows a native modal error dialog when running with an interactive video
-// driver. Skipped when SDL_VIDEODRIVER is "dummy" or "offscreen" so headless
-// tests and CI runs never block.
+// driver. Skipped when SDL_VIDEO_DRIVER (or SDL_VIDEODRIVER) is "dummy" or
+// "offscreen" so headless tests and CI runs never block.
 void ShowErrorMessageBox(
   std::string_view title,
   std::string_view message

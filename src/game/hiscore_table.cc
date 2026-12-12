@@ -8,12 +8,16 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iterator>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
+
+#include "assets/binary_reader.h"
 
 namespace kellogg::game {
 namespace {
@@ -58,34 +62,9 @@ std::uint8_t XorKey(std::size_t index) noexcept {
 std::uint16_t ComputeChecksum(
   std::span<const std::uint8_t> encrypted
 ) noexcept {
-  std::uint32_t sum = 0;
-  for (const std::uint8_t byte : encrypted) {
-    sum += byte;
-  }
-
+  const std::uint32_t sum =
+    std::accumulate(encrypted.begin(), encrypted.end(), std::uint32_t{0});
   return static_cast<std::uint16_t>(sum & kChecksumMask);
-}
-
-std::uint16_t ReadLe16(
-  const std::array<std::uint8_t, kPayloadBytes>& buf,
-  std::size_t off
-) noexcept {
-  return static_cast<std::uint16_t>(
-    static_cast<std::uint16_t>(buf[off]) |
-    static_cast<std::uint16_t>(
-      static_cast<std::uint16_t>(buf[off + 1U]) << kShift8
-    )
-  );
-}
-
-std::uint32_t ReadLe32(
-  const std::array<std::uint8_t, kPayloadBytes>& buf,
-  std::size_t off
-) noexcept {
-  return static_cast<std::uint32_t>(buf[off]) |
-         (static_cast<std::uint32_t>(buf[off + 1U]) << kShift8) |
-         (static_cast<std::uint32_t>(buf[off + 2U]) << kShift16) |
-         (static_cast<std::uint32_t>(buf[off + 3U]) << kShift24);
 }
 
 void WriteLe16(
@@ -144,12 +123,8 @@ std::optional<HiscoreTable> HiscoreTable::Deserialize(
     return std::nullopt;
   }
 
-  const auto stored_checksum = static_cast<std::uint16_t>(
-    static_cast<std::uint16_t>(bytes[kPayloadBytes]) |
-    static_cast<std::uint16_t>(
-      static_cast<std::uint16_t>(bytes[kPayloadBytes + 1U]) << kShift8
-    )
-  );
+  assets::BinaryReader checksum_reader(bytes.subspan(kPayloadBytes));
+  const std::uint16_t stored_checksum = checksum_reader.ReadU16Le();
   if (stored_checksum != ComputeChecksum(bytes.first(kPayloadBytes))) {
     return std::nullopt;
   }
@@ -159,22 +134,21 @@ std::optional<HiscoreTable> HiscoreTable::Deserialize(
     plain[i] = static_cast<std::uint8_t>(bytes[i] ^ XorKey(i));
   }
 
+  assets::BinaryReader reader(plain);
   HiscoreTable table;
   for (std::size_t i = 0; i < kHiscoreEntryCount; ++i) {
-    const std::size_t base = i * kRecordBytes;
     const std::size_t len =
-      std::min(static_cast<std::size_t>(plain[base]), kHiscoreMaxNameLen);
-    std::string name;
-    name.reserve(len);
-    for (std::size_t c = 0; c < len; ++c) {
-      name.push_back(static_cast<char>(plain[base + kNameOffset + c]));
-    }
+      std::min(static_cast<std::size_t>(reader.ReadU8()), kHiscoreMaxNameLen);
+    std::string name = reader.ReadAscii(kHiscoreMaxNameLen);
+    name.resize(len);
 
-    const std::uint8_t raw_level = plain[base + kLevelOffset];
+    const std::uint32_t score = reader.ReadU32Le();
+    const std::uint16_t total_items = reader.ReadU16Le();
+    const std::uint8_t raw_level = reader.ReadU8();
     table.entries_[i] = {
       .name = std::move(name),
-      .score = ReadLe32(plain, base + kScoreOffset),
-      .total_items = ReadLe16(plain, base + kItemsOffset),
+      .score = score,
+      .total_items = total_items,
       .level_reached = std::min(raw_level, kMaxRecordedLevel),
     };
   }
@@ -197,8 +171,7 @@ HiscoreTable HiscoreTable::LoadOrDefault(const std::filesystem::path& path) {
     return HiscoreTable{};
   }
 
-  const auto parsed = Deserialize(raw);
-  return parsed.has_value() ? *parsed : HiscoreTable{};
+  return Deserialize(raw).value_or(HiscoreTable{});
 }
 
 std::array<std::uint8_t, kHiscoreFileSize> HiscoreTable::Serialize() const {
@@ -277,23 +250,19 @@ std::size_t HiscoreTable::Insert(
   std::uint16_t total_items,
   std::uint8_t level_reached
 ) {
-  std::size_t rank = kHiscoreEntryCount;
-  for (std::size_t i = 0; i < kHiscoreEntryCount; ++i) {
-    if (score > entries_[i].score) {
-      rank = i;
-      break;
-    }
-  }
-
-  if (rank >= kHiscoreEntryCount) {
+  const auto it =
+    std::ranges::find_if(entries_, [score](const HiscoreEntry& entry) noexcept {
+      return score > entry.score;
+    });
+  if (it == entries_.end()) {
     return kHiscoreEntryCount;
   }
 
-  for (std::size_t i = kHiscoreEntryCount - 1U; i > rank; --i) {
-    entries_[i] = std::move(entries_[i - 1U]);
-  }
+  const auto rank =
+    static_cast<std::size_t>(std::distance(entries_.begin(), it));
+  std::move_backward(it, std::prev(entries_.end()), entries_.end());
 
-  entries_[rank] = {
+  *it = {
     .name = SanitizeName(name),
     .score = score,
     .total_items = total_items,

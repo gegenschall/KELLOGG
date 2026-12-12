@@ -17,7 +17,6 @@ struct InputState {
   bool up = false;
   bool down = false;
   bool confirm = false;  // Space / Enter / Fire
-  bool back = false;     // Escape
   bool special = false;  // Alt / Ctrl / Button 2
 
   bool left_pressed = false;

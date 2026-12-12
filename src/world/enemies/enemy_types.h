@@ -106,10 +106,9 @@ struct EnemyInstance {
   std::size_t spawn_slot = 0;
   KinematicBody body{};
   int home_x = 0;
-  int home_y = 0;
   int facing = 1;  // +1 right, -1 left
   AnimPlayer anim{};
-  EnemyBehavior behavior{};
+  EnemyBehavior behavior;
 };
 
 }  // namespace kellogg::world

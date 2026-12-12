@@ -1,5 +1,6 @@
 #include "world/enemies/enemy_system.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <variant>
@@ -103,10 +104,11 @@ namespace {
     return false;
   }
 
-  if (auto* armored = std::get_if<ArmoredBehavior>(&enemy.behavior)) {
-    if (!enemies::HandleArmoredStomp(enemy, *armored)) {
-      return false;
-    }
+  if (
+    auto* armored = std::get_if<ArmoredBehavior>(&enemy.behavior);
+    armored != nullptr && !enemies::HandleArmoredStomp(enemy, *armored)
+  ) {
+    return false;
   }
 
   AwardEnemyDefeatScore(ctx.feedback);
@@ -189,17 +191,12 @@ void EnemySystem::ResetAll() noexcept {
 }
 
 std::size_t EnemySystem::TrappedBubbleCount() const noexcept {
-  std::size_t count = 0;
-  for (const EnemyInstance& enemy : active_) {
-    if (
+  return static_cast<std::size_t>(
+    std::ranges::count_if(active_, [](const EnemyInstance& enemy) noexcept {
       const auto* snorkel = std::get_if<SnorkelingBehavior>(&enemy.behavior);
-      snorkel != nullptr && snorkel->trapped_in_bubble
-    ) {
-      ++count;
-    }
-  }
-
-  return count;
+      return snorkel != nullptr && snorkel->trapped_in_bubble;
+    })
+  );
 }
 
 void EnemySystem::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {

@@ -20,7 +20,7 @@
 namespace kellogg::world {
 namespace {
 
-constexpr int kTicksPerSecond = static_cast<int>(engine::kDefaultTickNumerator);
+constexpr int kTicksPerSecond = engine::kTickRateHz;
 
 }  // namespace
 

@@ -23,8 +23,47 @@ namespace {
 constexpr std::string_view kAppTitle = "Tony & Friends in Kellogg's Land";
 constexpr std::string_view kPrefOrg = "Kellogg";
 constexpr std::string_view kPrefApp = "kellogg";
+constexpr std::string_view kDataFlag = "--data";
 constexpr std::string_view kDataPrefix = "--data=";
+constexpr std::string_view kHiscoreFlag = "--hiscore";
 constexpr std::string_view kHiscorePrefix = "--hiscore=";
+
+enum class OptionParseStatus {
+  kNotMatched,
+  kMatched,
+  kMissingValue,
+};
+
+OptionParseStatus TryParsePathOption(
+  int argc,
+  char* argv[],
+  int& index,
+  std::string_view flag,
+  std::string_view prefix,
+  std::filesystem::path& out_path
+) {
+  const std::string_view arg(argv[index]);
+  if (arg == flag) {
+    if (index + 1 >= argc || std::string_view(argv[index + 1]).empty()) {
+      return OptionParseStatus::kMissingValue;
+    }
+
+    out_path = kellogg::assets::PathFromUtf8(argv[++index]);
+    return OptionParseStatus::kMatched;
+  }
+
+  if (arg.starts_with(prefix)) {
+    const std::string_view value = arg.substr(prefix.size());
+    if (value.empty()) {
+      return OptionParseStatus::kMissingValue;
+    }
+
+    out_path = kellogg::assets::PathFromUtf8(value);
+    return OptionParseStatus::kMatched;
+  }
+
+  return OptionParseStatus::kNotMatched;
+}
 
 void PrintUsage(std::ostream& out) {
   out << "Usage: kellogg [--data <dir>] [--hiscore <file>] [--sync-display] "
@@ -64,51 +103,38 @@ int main(int argc, char* argv[]) {
         return EXIT_SUCCESS;
       }
 
-      if (arg == "--data") {
-        if (i + 1 >= argc || std::string_view(argv[i + 1]).empty()) {
+      if (
+        const OptionParseStatus status =
+          TryParsePathOption(argc, argv, i, kDataFlag, kDataPrefix, data_dir);
+        status != OptionParseStatus::kNotMatched
+      ) {
+        if (status == OptionParseStatus::kMissingValue) {
           std::cerr << "Missing value for --data\n";
           PrintUsage(std::cerr);
           return EXIT_FAILURE;
         }
 
-        data_dir = kellogg::assets::PathFromUtf8(argv[++i]);
         explicit_data = true;
         continue;
       }
 
-      if (arg.starts_with(kDataPrefix)) {
-        const std::string_view value = arg.substr(kDataPrefix.size());
-        if (value.empty()) {
-          std::cerr << "Missing value for --data\n";
-          PrintUsage(std::cerr);
-          return EXIT_FAILURE;
-        }
-
-        data_dir = kellogg::assets::PathFromUtf8(value);
-        explicit_data = true;
-        continue;
-      }
-
-      if (arg == "--hiscore") {
-        if (i + 1 >= argc || std::string_view(argv[i + 1]).empty()) {
+      if (
+        const OptionParseStatus status = TryParsePathOption(
+          argc,
+          argv,
+          i,
+          kHiscoreFlag,
+          kHiscorePrefix,
+          game_cfg.hiscore_path
+        );
+        status != OptionParseStatus::kNotMatched
+      ) {
+        if (status == OptionParseStatus::kMissingValue) {
           std::cerr << "Missing value for --hiscore\n";
           PrintUsage(std::cerr);
           return EXIT_FAILURE;
         }
 
-        game_cfg.hiscore_path = kellogg::assets::PathFromUtf8(argv[++i]);
-        continue;
-      }
-
-      if (arg.starts_with(kHiscorePrefix)) {
-        const std::string_view value = arg.substr(kHiscorePrefix.size());
-        if (value.empty()) {
-          std::cerr << "Missing value for --hiscore\n";
-          PrintUsage(std::cerr);
-          return EXIT_FAILURE;
-        }
-
-        game_cfg.hiscore_path = kellogg::assets::PathFromUtf8(value);
         continue;
       }
 
@@ -174,14 +200,14 @@ int main(int argc, char* argv[]) {
       .tick = [&session](
                 const kellogg::engine::InputState& input
               ) { session.Tick(input); },
-      .render_frame = [&session]() -> kellogg::platform::FrameView {
+      .render_frame = [&session] -> kellogg::platform::FrameView {
         session.Render();
         return {
           .framebuffer = &session.Framebuffer(),
           .palette = &session.Palette(),
         };
       },
-      .should_quit = [&session]() { return session.ShouldQuit(); },
+      .should_quit = [&session] { return session.ShouldQuit(); },
       .on_pause_changed =
         [&audio_ptr](bool paused) {
           if (audio_ptr != nullptr) {

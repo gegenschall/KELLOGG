@@ -84,13 +84,7 @@ std::filesystem::path PathFromUtf8(std::string_view utf8) {
 
 std::string PathToUtf8(const std::filesystem::path& path) {
   const std::u8string u8 = path.u8string();
-  std::string out;
-  out.reserve(u8.size());
-  for (const char8_t ch : u8) {
-    out.push_back(static_cast<char>(ch));
-  }
-
-  return out;
+  return {reinterpret_cast<const char*>(u8.data()), u8.size()};
 }
 
 FloppyArchive::FloppyArchive(
@@ -227,7 +221,7 @@ std::vector<std::string> FloppyArchive::ListNames() const {
     names.push_back(name);
   }
 
-  std::sort(names.begin(), names.end());
+  std::ranges::sort(names);
   return names;
 }
 

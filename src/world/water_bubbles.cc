@@ -1,5 +1,6 @@
 #include "world/water_bubbles.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -9,7 +10,6 @@
 #include "world/player/player_state.h"
 #include "world/render_queue.h"
 #include "world/world_context.h"
-#include "world/world_utils.h"
 
 namespace kellogg::world {
 namespace {
@@ -71,8 +71,9 @@ void WaterBubblePool::Step(std::optional<int> water_world_y) noexcept {
     ++bubble.age;
     bubble.body.x_fp += bubble.body.vx_fp;
     bubble.body.y_fp += kBubbleRiseVy;
+    const std::int32_t vx = bubble.body.vx_fp;
     bubble.body.vx_fp =
-      Approach(bubble.body.vx_fp, std::int32_t{0}, kBubbleDecelX);
+      std::clamp<std::int32_t>(0, vx - kBubbleDecelX, vx + kBubbleDecelX);
 
     const int by = bubble.body.PixelY();
     return bubble.age >= kBubbleMaxAgeFrames ||

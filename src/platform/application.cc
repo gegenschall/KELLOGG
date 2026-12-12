@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -104,7 +105,6 @@ void SyncHeldKeys(engine::InputState& input) noexcept {
   input.down = held(SDL_SCANCODE_DOWN);
   input.confirm = held(SDL_SCANCODE_SPACE) || held(SDL_SCANCODE_RETURN) ||
                   held(SDL_SCANCODE_KP_ENTER);
-  input.back = held(SDL_SCANCODE_ESCAPE);
   input.special = held(SDL_SCANCODE_LALT) || held(SDL_SCANCODE_RALT) ||
                   held(SDL_SCANCODE_LCTRL) || held(SDL_SCANCODE_RCTRL);
 }
@@ -134,7 +134,7 @@ struct Application::State {
   bool running = true;
   bool needs_present = true;
 
-  State(ApplicationConfig config, HostCallbacks host_callbacks)
+  State(const ApplicationConfig& config, HostCallbacks host_callbacks)
       : window(nullptr, &SDL_DestroyWindow),
         renderer(nullptr, &SDL_DestroyRenderer),
         screen_texture(nullptr, &SDL_DestroyTexture),
@@ -162,9 +162,7 @@ struct Application::State {
     last_time_ns = SDL_GetTicksNS();
   }
 
-  ~State() {
-    screen_texture.reset();
-  }
+  ~State() = default;
 
   State(const State&) = delete;
   State& operator=(const State&) = delete;
@@ -390,14 +388,14 @@ bool Application::Iterate() {
   };
 
   SDL_Event event{};
-  const std::int32_t wait_ms = state_->paused ? kPausedWaitMs
-                               : state_->lock_to_display_refresh
-                                 ? 0
-                                 : state_->clock.WaitMilliseconds();
-  if (wait_ms > 0) {
-    if (SDL_WaitEventTimeout(&event, wait_ms)) {
-      handle_event(event);
-    }
+  const std::int32_t wait_ms =
+    state_->paused
+      ? kPausedWaitMs
+      : (state_->lock_to_display_refresh
+            ? 0
+            : static_cast<std::int32_t>(state_->clock.WaitTime().count()));
+  if (wait_ms > 0 && SDL_WaitEventTimeout(&event, wait_ms)) {
+    handle_event(event);
   }
 
   while (SDL_PollEvent(&event)) {
@@ -422,7 +420,9 @@ bool Application::Iterate() {
   const int steps =
     state_->lock_to_display_refresh
       ? 1
-      : state_->clock.Advance(static_cast<std::int64_t>(delta_ns));
+      : state_->clock.Advance(
+          std::chrono::nanoseconds{static_cast<std::int64_t>(delta_ns)}
+        );
   if (steps > 0) {
     for (int i = 0; i < steps; ++i) {
       ++state_->tick_count;

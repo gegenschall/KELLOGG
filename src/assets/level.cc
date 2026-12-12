@@ -144,8 +144,6 @@ AreaData DecodeArea(
   }
 
   AreaData area;
-  area.grid_width = grid_w;
-  area.grid_height = grid_h;
   area.water_y = water_y;
   area.vitamin_count = vitamin_count;
   area.collectible_count = collectible_count;
