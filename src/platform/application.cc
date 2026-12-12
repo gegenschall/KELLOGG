@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -387,10 +388,12 @@ bool Application::Iterate() {
   };
 
   SDL_Event event{};
-  const std::int32_t wait_ms = state_->paused ? kPausedWaitMs
-                               : state_->lock_to_display_refresh
-                                 ? 0
-                                 : state_->clock.WaitMilliseconds();
+  const std::int32_t wait_ms =
+    state_->paused
+      ? kPausedWaitMs
+      : (state_->lock_to_display_refresh
+            ? 0
+            : static_cast<std::int32_t>(state_->clock.WaitTime().count()));
   if (wait_ms > 0 && SDL_WaitEventTimeout(&event, wait_ms)) {
     handle_event(event);
   }
@@ -417,7 +420,9 @@ bool Application::Iterate() {
   const int steps =
     state_->lock_to_display_refresh
       ? 1
-      : state_->clock.Advance(static_cast<std::int64_t>(delta_ns));
+      : state_->clock.Advance(
+          std::chrono::nanoseconds{static_cast<std::int64_t>(delta_ns)}
+        );
   if (steps > 0) {
     for (int i = 0; i < steps; ++i) {
       ++state_->tick_count;
