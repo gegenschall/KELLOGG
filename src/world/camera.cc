@@ -5,7 +5,6 @@
 #include "assets/ico.h"
 #include "assets/level.h"
 #include "engine/framebuffer.h"
-#include "world/world_utils.h"
 
 namespace kellogg::world {
 namespace {
@@ -63,8 +62,12 @@ void UpdateCamera(
   }
 
   const int target_look_down = want_look_down ? kLookDownMaxPanPx : 0;
-  camera.look_down_offset =
-    Approach(camera.look_down_offset, target_look_down, kLookDownPanStepPx);
+  const int cur_offset = camera.look_down_offset;
+  camera.look_down_offset = std::clamp(
+    target_look_down,
+    cur_offset - kLookDownPanStepPx,
+    cur_offset + kLookDownPanStepPx
+  );
 
   const int screen_x = target_x - camera.x;
   const int screen_y = target_y - (camera.y - camera.look_down_offset);

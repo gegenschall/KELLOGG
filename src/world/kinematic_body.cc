@@ -7,7 +7,6 @@
 #include "assets/ico.h"
 #include "assets/level.h"
 #include "world/tile_collision.h"
-#include "world/world_utils.h"
 
 namespace kellogg::world {
 namespace {
@@ -43,7 +42,7 @@ void AccelerateHorizontal(
       vx_fp = std::max(vx_fp - decel, max_vx);
     }
   } else {
-    vx_fp = Approach(vx_fp, std::int32_t{0}, decel);
+    vx_fp = std::clamp<std::int32_t>(0, vx_fp - decel, vx_fp + decel);
   }
 }
 

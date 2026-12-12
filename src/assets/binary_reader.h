@@ -1,8 +1,11 @@
 #ifndef KELLOGG_ASSETS_BINARY_READER_H_
 #define KELLOGG_ASSETS_BINARY_READER_H_
 
+#include <bit>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <format>
 #include <span>
 #include <stdexcept>
@@ -51,37 +54,15 @@ class BinaryReader {
   }
 
   std::uint16_t ReadU16Le() {
-    constexpr std::size_t kSize = 2;
-    constexpr unsigned kShift = 8;
-    EnsureAvailable(kSize);
-    const std::uint16_t lo = data_[position_];
-    const std::uint16_t hi = data_[position_ + 1];
-    position_ += kSize;
-    return static_cast<std::uint16_t>(lo | (hi << kShift));
+    return ReadInt<std::uint16_t, std::endian::little>();
   }
 
   std::uint16_t ReadU16Be() {
-    constexpr std::size_t kSize = 2;
-    constexpr unsigned kShift = 8;
-    EnsureAvailable(kSize);
-    const std::uint16_t hi = data_[position_];
-    const std::uint16_t lo = data_[position_ + 1];
-    position_ += kSize;
-    return static_cast<std::uint16_t>((hi << kShift) | lo);
+    return ReadInt<std::uint16_t, std::endian::big>();
   }
 
   std::uint32_t ReadU32Le() {
-    constexpr std::size_t kSize = 4;
-    constexpr unsigned kShift8 = 8;
-    constexpr unsigned kShift16 = 16;
-    constexpr unsigned kShift24 = 24;
-    EnsureAvailable(kSize);
-    const std::uint32_t b0 = data_[position_];
-    const std::uint32_t b1 = data_[position_ + 1];
-    const std::uint32_t b2 = data_[position_ + 2];
-    const std::uint32_t b3 = data_[position_ + 3];
-    position_ += kSize;
-    return b0 | (b1 << kShift8) | (b2 << kShift16) | (b3 << kShift24);
+    return ReadInt<std::uint32_t, std::endian::little>();
   }
 
   std::span<const std::uint8_t> ReadBytes(std::size_t count) {
@@ -100,6 +81,19 @@ class BinaryReader {
   }
 
  private:
+  template <std::unsigned_integral T, std::endian Order>
+  T ReadInt() {
+    EnsureAvailable(sizeof(T));
+    T value{};
+    std::memcpy(&value, data_.data() + position_, sizeof(T));
+    position_ += sizeof(T);
+    if constexpr (std::endian::native != Order) {
+      value = std::byteswap(value);
+    }
+
+    return value;
+  }
+
   void EnsureAvailable(std::size_t count) const {
     if (count > Remaining()) {
       throw std::runtime_error(

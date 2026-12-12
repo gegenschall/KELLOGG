@@ -1,5 +1,6 @@
 #include "engine/palette_fader.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -8,11 +9,14 @@
 namespace kellogg::engine {
 namespace {
 
-std::uint8_t
-LerpChannel(std::uint8_t from, std::uint8_t to, int step, int total) noexcept {
-  const int start = static_cast<int>(from);
-  const int end = static_cast<int>(to);
-  return static_cast<std::uint8_t>(start + ((end - start) * step) / total);
+std::uint8_t LerpChannel(
+  std::uint8_t from,
+  std::uint8_t to,
+  double t
+) noexcept {
+  return static_cast<std::uint8_t>(std::lround(
+    std::lerp(static_cast<double>(from), static_cast<double>(to), t)
+  ));
 }
 
 }  // namespace
@@ -66,12 +70,13 @@ bool PaletteFader::Step() noexcept {
   }
 
   --remaining_frames_;
-  const int elapsed = total_frames_ - remaining_frames_;
+  const double t = static_cast<double>(total_frames_ - remaining_frames_) /
+                   static_cast<double>(total_frames_);
   for (std::size_t i = 0; i < kIndexedPaletteSize; ++i) {
     current_[i] = {
-      LerpChannel(start_[i].r, target_[i].r, elapsed, total_frames_),
-      LerpChannel(start_[i].g, target_[i].g, elapsed, total_frames_),
-      LerpChannel(start_[i].b, target_[i].b, elapsed, total_frames_),
+      LerpChannel(start_[i].r, target_[i].r, t),
+      LerpChannel(start_[i].g, target_[i].g, t),
+      LerpChannel(start_[i].b, target_[i].b, t),
       kOpaqueAlpha,
     };
   }
