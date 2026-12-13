@@ -12,7 +12,7 @@
 #include "engine/input_state.h"
 #include "game/game_strings.h"
 #include "game/run_state.h"
-#include "presentation/small_font_renderer.h"
+#include "presentation/font_renderer.h"
 
 namespace kellogg::game {
 
@@ -22,7 +22,7 @@ class SwitchBoothOverlay {
  public:
   SwitchBoothOverlay(
     const assets::FloppyArchive& archive,
-    const presentation::SmallFont& small_font,
+    const presentation::BitmapFont& small_font,
     const GameStrings& strings
   );
 
@@ -57,7 +57,7 @@ class SwitchBoothOverlay {
   };
 
   Assets assets_;
-  const presentation::SmallFont& small_font_;
+  const presentation::BitmapFont& small_font_;
   const GameStrings& strings_;
 
   engine::RgbaPalette palette_{};

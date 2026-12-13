@@ -11,7 +11,6 @@
 #include "assets/floppy_archive.h"
 #include "assets/game_ids.h"
 #include "assets/level_loader.h"
-#include "assets/pcc.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
@@ -32,7 +31,7 @@
 #include "game/screens/screen.h"
 #include "game/screens/screen_helpers.h"
 #include "game/screens/victory_credits_screen.h"
-#include "presentation/small_font_renderer.h"
+#include "presentation/font_renderer.h"
 
 namespace kellogg::game {
 namespace {
@@ -63,8 +62,8 @@ struct GameSession::State {
   const GameStrings& strings;
 
   MenuAssets menu_assets;
-  presentation::SmallFont small_font;
-  assets::PccImage large_font_sheet;
+  presentation::BitmapFont small_font;
+  presentation::BitmapFont large_font;
 
   AudioController audio;
   engine::Framebuffer framebuffer;
@@ -95,7 +94,7 @@ struct GameSession::State {
         strings(Strings(config.locale)),
         menu_assets(LoadMenuAssets(archive)),
         small_font(LoadSmallFont(archive)),
-        large_font_sheet(archive.Decode("FON_2.PCC", assets::DecodePcc)),
+        large_font(LoadLargeFont(archive)),
         audio(archive, synthesizer),
         framebuffer(engine::kLogicalWidth, engine::kLogicalHeight),
         hiscores(
@@ -112,7 +111,7 @@ struct GameSession::State {
           .run_state = run_state,
         },
         intro(screen_ctx, archive, config.boot, navigator),
-        menus(screen_ctx, large_font_sheet, hiscores),
+        menus(screen_ctx, large_font, hiscores),
         overworld(screen_ctx, archive),
         gameplay(screen_ctx, archive),
         bonus_tally(screen_ctx, archive),

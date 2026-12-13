@@ -8,7 +8,7 @@
 #include "engine/blitter.h"
 #include "game/game_strings.h"
 #include "game/run_state.h"
-#include "presentation/small_font_renderer.h"
+#include "presentation/font_renderer.h"
 #include "world/level_world.h"
 
 namespace kellogg::game {
@@ -33,7 +33,7 @@ struct GameplayRenderView {
   const GameplaySpriteAssets& sprite_assets;
   const assets::PccImage& hud_bar;
   const assets::SpriteSheet& hud_sprites;
-  const presentation::SmallFont& small_font;
+  const presentation::BitmapFont& small_font;
   const GameStrings& strings;
   const RunState& run_state;
   int displayed_health_half_hearts = 0;

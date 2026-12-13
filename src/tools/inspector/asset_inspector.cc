@@ -38,11 +38,10 @@
 #include "engine/framebuffer.h"
 #include "platform/audio_output.h"
 #include "platform/sdl_session.h"
+#include "presentation/font_renderer.h"
 #include "presentation/hud_renderer.h"
-#include "presentation/large_font_renderer.h"
 #include "presentation/palette.h"
 #include "presentation/screen_layout.h"
-#include "presentation/small_font_renderer.h"
 #include "presentation/sprite_renderer.h"
 #include "presentation/surface_views.h"
 #include "presentation/tile_map_renderer.h"
@@ -504,8 +503,8 @@ struct AssetInspector::State {
   bool fonts_loaded = false;
   bool fonts_dirty = true;
   bool hud_dirty = true;
-  presentation::SmallFont small_font;
-  assets::PccImage large_font_sheet;
+  presentation::BitmapFont small_font;
+  presentation::BitmapFont large_font;
   assets::PccImage hud_bar;
   assets::SpriteSheet hud_sprites;
   int hud_cached_char = -1;
@@ -955,11 +954,13 @@ struct AssetInspector::State {
       return;
     }
 
-    small_font = {
-      .letters = archive->Decode("FON_1.PCC", assets::DecodePcc),
-      .symbols = archive->Decode("FON_1B.PCC", assets::DecodePcc),
-    };
-    large_font_sheet = archive->Decode("FON_2.PCC", assets::DecodePcc);
+    small_font = presentation::MakeSmallFont(
+      archive->Decode("FON_1.PCC", assets::DecodePcc),
+      archive->Decode("FON_1B.PCC", assets::DecodePcc)
+    );
+    large_font = presentation::MakeLargeFont(
+      archive->Decode("FON_2.PCC", assets::DecodePcc)
+    );
     hud_bar = archive->Decode("GAMEBAR.PCC", assets::DecodePcc);
     hud_sprites = archive->Decode("GAMEBAR.SRB", assets::DecodeSrb);
     fonts_loaded = true;
@@ -975,14 +976,14 @@ struct AssetInspector::State {
       engine::Framebuffer fb(kFontPreviewW, kSmallFontPreviewH);
       fb.Clear(0);
       engine::Blitter blitter(fb);
-      presentation::DrawSmallText(
+      presentation::DrawText(
         blitter,
         small_font,
         kFontPaddingX,
         kSmallFontPreviewY,
         small_text.data()
       );
-      const auto pal = presentation::ToRgbaPalette(small_font.letters.palette);
+      const auto pal = presentation::ToRgbaPalette(small_font.Palette());
       small_font_tex.Upload(renderer.get(), fb, pal);
     }
 
@@ -990,14 +991,15 @@ struct AssetInspector::State {
       engine::Framebuffer fb(kFontPreviewW, kLargeFontPreviewH);
       fb.Clear(0);
       engine::Blitter blitter(fb);
-      presentation::DrawLargeTextCentered(
+      presentation::DrawText(
         blitter,
-        large_font_sheet,
+        large_font,
         kFontCenterX,
         kLargeFontPreviewY,
-        large_text.data()
+        large_text.data(),
+        {.align = presentation::TextAlign::kCenter}
       );
-      const auto pal = presentation::ToRgbaPalette(large_font_sheet.palette);
+      const auto pal = presentation::ToRgbaPalette(large_font.Palette());
       large_font_tex.Upload(renderer.get(), fb, pal);
     }
 

@@ -16,7 +16,7 @@
 #include "engine/blitter.h"
 #include "engine/input_state.h"
 #include "game/game_strings.h"
-#include "presentation/small_font_renderer.h"
+#include "presentation/font_renderer.h"
 #include "presentation/surface_views.h"
 
 namespace kellogg::game {
@@ -171,7 +171,7 @@ std::vector<std::vector<std::string>> PaginateChocosDialog(
 
 ChocosDialogOverlay::ChocosDialogOverlay(
   const assets::FloppyArchive& archive,
-  const presentation::SmallFont& small_font,
+  const presentation::BitmapFont& small_font,
   const GameStrings& strings
 )
     : ChocosDialogOverlay(
@@ -182,7 +182,7 @@ ChocosDialogOverlay::ChocosDialogOverlay(
 
 ChocosDialogOverlay::ChocosDialogOverlay(
   ChocosDialogAssets assets,
-  const presentation::SmallFont& small_font,
+  const presentation::BitmapFont& small_font,
   const GameStrings& strings
 ) noexcept
     : assets_(std::move(assets)), small_font_(small_font), strings_(strings) {}
@@ -345,7 +345,7 @@ void ChocosDialogOverlay::Render(engine::Blitter& blitter) const noexcept {
 
   const auto& lines = pages_[page_index_];
   for (std::size_t i = 0; i < lines.size(); ++i) {
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       small_font_,
       kTextX,
@@ -355,7 +355,7 @@ void ChocosDialogOverlay::Render(engine::Blitter& blitter) const noexcept {
   }
 
   const bool last_page = (page_index_ + 1U >= pages_.size());
-  presentation::DrawSmallText(
+  presentation::DrawText(
     blitter,
     small_font_,
     last_page ? kPromptEndX : kPromptNextX,

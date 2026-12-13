@@ -7,7 +7,6 @@
 #include <string>
 #include <string_view>
 
-#include "assets/pcc.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -18,8 +17,8 @@
 #include "game/screen_types.h"
 #include "game/screens/screen.h"
 #include "game/screens/screen_helpers.h"
+#include "presentation/font_renderer.h"
 #include "presentation/palette.h"
-#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 namespace {
@@ -64,11 +63,11 @@ constexpr std::string_view kCheatExtraLives = "SMACKSAREGREAT";
 
 MenuScreens::MenuScreens(
   ScreenContext ctx,
-  const assets::PccImage& large_font_sheet,
+  const presentation::BitmapFont& large_font,
   const HiscoreTable& hiscores
 ) noexcept
     : ctx_(ctx),
-      large_font_sheet_(large_font_sheet),
+      large_font_(large_font),
       hiscores_(hiscores),
       palette_(presentation::ToRgbaPalette(ctx.menu_assets.background.palette)),
       selected_menu_(kMenuIdxStart) {}
@@ -132,7 +131,7 @@ void MenuScreens::RenderMainMenu(engine::Framebuffer& framebuffer) const {
   DrawMenuBackdrop(blitter, ctx_.menu_assets, true);
   DrawBlinkingMenu(
     blitter,
-    large_font_sheet_,
+    large_font_,
     ctx_.strings.main_menu_items,
     kMenuItemYs,
     selected_menu_,
@@ -140,12 +139,13 @@ void MenuScreens::RenderMainMenu(engine::Framebuffer& framebuffer) const {
   );
 
   if (banner_ticks_remaining_ > 0 && !banner_text_.empty()) {
-    presentation::DrawSmallTextCentered(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kScreenCenterX,
       kBannerY,
-      banner_text_
+      banner_text_,
+      {.align = presentation::TextAlign::kCenter}
     );
   }
 
@@ -182,7 +182,7 @@ void MenuScreens::RenderOptions(engine::Framebuffer& framebuffer) const {
   };
   DrawBlinkingMenu(
     blitter,
-    large_font_sheet_,
+    large_font_,
     labels,
     kOptionsItemYs,
     selected_option_,
@@ -208,7 +208,7 @@ void MenuScreens::RenderSoundTest(engine::Framebuffer& framebuffer) const {
   };
   DrawBlinkingMenu(
     blitter,
-    large_font_sheet_,
+    large_font_,
     labels,
     kSoundTestItemYs,
     sound_test_cursor_,
