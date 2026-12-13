@@ -1,4 +1,4 @@
-#include "game/gameplay_screen.h"
+#include "game/screens/gameplay_screen.h"
 
 #include <algorithm>
 #include <array>
@@ -18,15 +18,15 @@
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
-#include "game/audio_controller.h"
-#include "game/chocos_dialog_overlay.h"
 #include "game/game_strings.h"
-#include "game/gameplay_renderer.h"
 #include "game/overworld_data.h"
-#include "game/run_state.h"
-#include "game/screen_helpers.h"
 #include "game/screen_navigator.h"
-#include "game/switch_booth_overlay.h"
+#include "game/screen_types.h"
+#include "game/screens/chocos_dialog_overlay.h"
+#include "game/screens/gameplay_renderer.h"
+#include "game/screens/screen.h"
+#include "game/screens/screen_helpers.h"
+#include "game/screens/switch_booth_overlay.h"
 #include "presentation/palette.h"
 #include "presentation/small_font_renderer.h"
 #include "world/entity_ids.h"
@@ -147,30 +147,18 @@ constexpr std::array<WorldEventSfx, 14> kWorldEventSfxMap = {{
 }  // namespace
 
 GameplayScreen::GameplayScreen(
+  ScreenContext ctx,
   const assets::FloppyArchive& archive,
-  const assets::MenuAssets& menu_assets,
-  const assets::HudAssets& hud_assets,
-  const assets::GameplaySpriteAssets& sprite_assets,
-  const assets::SwitchBoothAssets& switch_booth_assets,
-  const assets::ChocosDialogAssets& chocos_assets,
-  const assets::SmallFontAssets& small_font,
-  const GameStrings& strings,
-  AudioController& audio,
-  RunState& run_state
+  GameplayAssets assets
 ) noexcept
-    : archive_(archive),
-      menu_assets_(menu_assets),
-      hud_assets_(hud_assets),
-      sprite_assets_(sprite_assets),
-      small_font_(small_font),
-      strings_(strings),
-      audio_(audio),
-      run_state_(run_state),
+    : ctx_(ctx),
+      archive_(archive),
+      assets_(assets),
       menu_palette_(
-        presentation::ToRgbaPalette(menu_assets.background.palette)
+        presentation::ToRgbaPalette(ctx.menu_assets.background.palette)
       ),
-      switch_booth_(switch_booth_assets, small_font, strings),
-      chocos_dialog_(chocos_assets, small_font, strings) {}
+      switch_booth_(assets.switch_booth, ctx.small_font, ctx.strings),
+      chocos_dialog_(assets.chocos, ctx.small_font, ctx.strings) {}
 
 const engine::RgbaPalette& GameplayScreen::ActivePalette() const noexcept {
   if (!data_.has_value()) {
@@ -202,14 +190,14 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
     const auto& node = OverworldNode(level_number);
     stem = node.code;
     world_id = node.world;
-    start_char = node.forced_character.value_or(run_state_.character);
+    start_char = node.forced_character.value_or(ctx_.run_state.character);
     track = node.music;
   }
 
   assets::LevelAssets loaded =
     assets::LoadLevel(archive_, stem, start_char, world_id);
   const int start_hp =
-    std::max(run_state_.health, world::kPlayerMinRespawnHealth);
+    std::max(ctx_.run_state.health, world::kPlayerMinRespawnHealth);
 
   assets::TileMap map = std::move(loaded.map);
   assets::AreaData area = std::move(loaded.area);
@@ -232,8 +220,8 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
       ),
       .base_palette = base_palette,
       .warp_nav = {},
-      .level_start_score = run_state_.score,
-      .level_start_total_items = run_state_.total_items,
+      .level_start_score = ctx_.run_state.score,
+      .level_start_total_items = ctx_.run_state.total_items,
       .cheat_select_level = std::nullopt,
       .intro_fanfare_frames = fanfare.duration_frames,
       .paused = false,
@@ -242,21 +230,21 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
   data_->warp_nav.SetImmediatePalette(data_->base_palette);
   SyncRunState(*data_);
 
-  audio_.PlayTrack(fanfare.track, false);
+  ctx_.audio.PlayTrack(fanfare.track, false);
   return ActivePalette();
 }
 
 void GameplayScreen::SyncRunState(const Data& data) noexcept {
-  run_state_.character = data.world.Player().character;
-  run_state_.health = data.world.Player().health;
-  run_state_.flakes =
+  ctx_.run_state.character = data.world.Player().character;
+  ctx_.run_state.health = data.world.Player().health;
+  ctx_.run_state.flakes =
     static_cast<std::uint16_t>(data.world.Inventory().collected_flakes);
 }
 
 void GameplayScreen::RestoreLevelStartSnapshot(const Data& data) noexcept {
-  run_state_.score = data.level_start_score;
-  run_state_.total_items = data.level_start_total_items;
-  run_state_.flakes = 0;
+  ctx_.run_state.score = data.level_start_score;
+  ctx_.run_state.total_items = data.level_start_total_items;
+  ctx_.run_state.flakes = 0;
 }
 
 void GameplayScreen::SwitchCharacter(assets::CharacterId next_character) {
@@ -275,33 +263,42 @@ void GameplayScreen::SwitchCharacter(assets::CharacterId next_character) {
 void GameplayScreen::ApplyWorldFeedback(
   const world::WorldFeedback& feedback
 ) noexcept {
-  run_state_.score += feedback.score_delta;
+  ctx_.run_state.score += feedback.score_delta;
 
   for (const WorldEventSfx& entry : kWorldEventSfxMap) {
     if (feedback.Has(entry.event)) {
-      audio_.TriggerSfx(entry.sfx);
+      ctx_.audio.TriggerSfx(entry.sfx);
     }
   }
 }
 
-GameplayStepResult GameplayScreen::MakeResult(
-  GameplayAction action,
-  int warp_level
+ScreenCommand GameplayScreen::MakeLevelCompleteCommand(
+  const Data& data
 ) const noexcept {
-  const Data& d = *data_;
-  return {
-    .action = action,
-    .warp_level = warp_level,
-    .collected_vitamins_mask = d.world.Inventory().vitamins_mask,
-    .total_vitamins = static_cast<int>(d.world.Area().vitamin_count),
-    .total_collectibles = static_cast<int>(d.world.Area().collectible_count),
-    .timed_out = d.world.TimedOut(),
+  if (data.level_number == kTutorialLevelNumber) {
+    return screen_cmd::GoToMainMenu{
+      .fade_out_frames = kMenuFadeFrames,
+      .allow_skip = false,
+      .reset_run = true,
+    };
+  }
+
+  return screen_cmd::EnterBonusTally{
+    .params =
+      {
+        .level_number = data.level_number,
+        .collected_flakes = static_cast<int>(ctx_.run_state.flakes),
+        .total_collectibles =
+          static_cast<int>(data.world.Area().collectible_count),
+        .collected_vitamins_mask = data.world.Inventory().vitamins_mask,
+        .total_vitamins = static_cast<int>(data.world.Area().vitamin_count),
+      },
   };
 }
 
-GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
+ScreenCommand GameplayScreen::Tick(const engine::InputState& input) {
   if (!data_.has_value()) {
-    return {};
+    return screen_cmd::Stay{};
   }
 
   Data& d = *data_;
@@ -317,16 +314,16 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
 
     if (d.clear_fanfare_frames <= 0) {
       d.level_clear_pending = false;
-      return MakeResult(GameplayAction::kCompletedLevel);
+      return MakeLevelCompleteCommand(d);
     }
 
-    return {};
+    return screen_cmd::Stay{};
   }
 
   if (d.cheat_select_level.has_value()) {
     if (input.back_pressed) {
       d.cheat_select_level.reset();
-      return {};
+      return screen_cmd::Stay{};
     }
 
     if (input.up_pressed) {
@@ -339,64 +336,80 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
         static_cast<int>(kCheatLevelCount)
       );
     } else if (input.confirm_pressed || input.special_pressed) {
-      const int chosen = *d.cheat_select_level;
+      const int chosen = std::clamp(
+        *d.cheat_select_level,
+        kTutorialLevelNumber,
+        assets::kCampaignLevelCount
+      );
       d.cheat_select_level.reset();
-      return MakeResult(GameplayAction::kCheatWarp, chosen);
+      const bool is_campaign = chosen != kTutorialLevelNumber;
+      return screen_cmd::EnterGameplay{
+        .level = chosen,
+        .fade_out_frames = kMenuFadeFrames,
+        .set_campaign_active = is_campaign,
+        .update_run_level = is_campaign,
+      };
     }
 
-    return {};
+    return screen_cmd::Stay{};
   }
 
   if (switch_booth_.IsOpen()) {
-    const auto chosen = switch_booth_.Tick(input, run_state_);
-    if (chosen.has_value()) {
+    if (
+      const auto chosen = switch_booth_.Tick(input, ctx_.run_state);
+      chosen.has_value()
+    ) {
       SwitchCharacter(*chosen);
-      audio_.TriggerSfx(audio::SfxId::kKeyOrHeal);
+      ctx_.audio.TriggerSfx(audio::SfxId::kKeyOrHeal);
     }
 
     if (!switch_booth_.IsOpen()) {
-      audio_.PlayTrack(d.level_music, true);
+      ctx_.audio.PlayTrack(d.level_music, true);
     }
 
-    return {};
+    return screen_cmd::Stay{};
   }
 
   if (chocos_dialog_.IsOpen()) {
     if (chocos_dialog_.Tick(input)) {
-      audio_.PlayTrack(d.level_music, true);
+      ctx_.audio.PlayTrack(d.level_music, true);
     }
 
-    return {};
+    return screen_cmd::Stay{};
   }
 
   if (input.back_pressed) {
     // Restore level-start score/items (FUN_1000_0773) and keep returning to
     // the map even on lives == 1 (matching READ.ME; see QUIRKS.md).
     RestoreLevelStartSnapshot(d);
-    run_state_.character = d.world.Player().character;
-    run_state_.health =
+    ctx_.run_state.character = d.world.Player().character;
+    ctx_.run_state.health =
       std::max(d.world.Player().health, world::kPlayerMinRespawnHealth);
-    return MakeResult(
-      d.level_number == kTutorialLevelNumber ? GameplayAction::kExitToMenu
-                                             : GameplayAction::kExitToOverworld
-    );
+    if (d.level_number == kTutorialLevelNumber) {
+      return screen_cmd::GoToMainMenu{.fade_out_frames = kMenuFadeFrames};
+    }
+
+    return screen_cmd::EnterOverworld{
+      .animate_walk = false,
+      .advance_level = false,
+    };
   }
 
   if (input.pause_pressed) {
     d.paused = !d.paused;
-    return {};
+    return screen_cmd::Stay{};
   }
 
   if (d.paused) {
-    return {};
+    return screen_cmd::Stay{};
   }
 
   if (d.warp_nav.Step(false)) {
-    return {};
+    return screen_cmd::Stay{};
   }
 
   // Original START.EXE in-game cheat hotkeys (Code1 1000:0d1f..0d66).
-  if (run_state_.cheats && d.world.Player().IsActive()) {
+  if (ctx_.run_state.cheats && d.world.Player().IsActive()) {
     switch (input.digit_pressed) {
       case '1':
         d.world.RestoreFullHealth();
@@ -404,7 +417,7 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
         break;
       case '2':
         SyncRunState(d);
-        return MakeResult(GameplayAction::kCompletedLevel);
+        return MakeLevelCompleteCommand(d);
       case '3':
         d.world.GrantAllKeys();
         break;
@@ -414,7 +427,7 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
           kTutorialLevelNumber,
           assets::kCampaignLevelCount
         );
-        return {};
+        return screen_cmd::Stay{};
       default:
         break;
     }
@@ -423,7 +436,7 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
   if (d.intro_fanfare_frames > 0) {
     --d.intro_fanfare_frames;
     if (d.intro_fanfare_frames == 0) {
-      audio_.PlayTrack(d.level_music, true);
+      ctx_.audio.PlayTrack(d.level_music, true);
     }
   }
 
@@ -440,19 +453,25 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
     chocos_dialog_.Open(d.level_number, *step.hint_trigger_id)
   ) {
     d.intro_fanfare_frames = 0;
-    audio_.PlayTrack(audio::MusicTrack::kChocosDialog, true);
-    return {};
+    ctx_.audio.PlayTrack(audio::MusicTrack::kChocosDialog, true);
+    return screen_cmd::Stay{};
   }
 
   if (step.door.kind == world::DoorInteractionKind::kSecretWarp) {
-    return MakeResult(GameplayAction::kSecretWarp, step.door.secret_warp_level);
+    return screen_cmd::EnterGameplay{
+      .level =
+        std::clamp(step.door.secret_warp_level, 1, assets::kCampaignLevelCount),
+      .fade_out_frames = kMenuFadeFrames,
+      .set_campaign_active = true,
+      .update_run_level = true,
+    };
   }
 
   if (step.door.kind == world::DoorInteractionKind::kSwitchBooth) {
     d.intro_fanfare_frames = 0;
     switch_booth_.Open(d.world.Player().character);
-    audio_.PlayTrack(audio::MusicTrack::kOverworld, true);
-    return {};
+    ctx_.audio.PlayTrack(audio::MusicTrack::kOverworld, true);
+    return screen_cmd::Stay{};
   }
 
   if (step.door.kind == world::DoorInteractionKind::kTeleport) {
@@ -470,7 +489,7 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
         d.world.TeleportPlayer(target_x, target_y);
         return d.base_palette;
       });
-    return {};
+    return screen_cmd::Stay{};
   }
 
   if (step.exit_door_finished) {
@@ -478,19 +497,19 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
       audio::CharacterFanfare(d.world.Player().character);
     d.intro_fanfare_frames = 0;
     d.level_clear_pending = true;
-    d.clear_fanfare_frames = audio_.Synthesizer().MusicEnabled()
+    d.clear_fanfare_frames = ctx_.audio.Synthesizer().MusicEnabled()
                                ? fanfare.duration_frames
                                : kSilentClearWaitFrames;
-    audio_.PlayTrack(fanfare.track, false);
-    return {};
+    ctx_.audio.PlayTrack(fanfare.track, false);
+    return screen_cmd::Stay{};
   }
 
   if (step.death_finished) {
     RestoreLevelStartSnapshot(d);
-    --run_state_.lives;
-    if (run_state_.lives <= 0) {
-      run_state_.lives = 0;
-      return MakeResult(GameplayAction::kGameOver);
+    --ctx_.run_state.lives;
+    if (ctx_.run_state.lives <= 0) {
+      ctx_.run_state.lives = 0;
+      return screen_cmd::EnterGameOver{.timed_out = d.world.TimedOut()};
     }
 
     d.world.RespawnAtStart(world::kPlayerMinRespawnHealth);
@@ -498,7 +517,7 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
     SyncRunState(d);
   }
 
-  return {};
+  return screen_cmd::Stay{};
 }
 
 void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
@@ -518,16 +537,16 @@ void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
   if (d.cheat_select_level.has_value()) {
     RenderCheatLevelSelect(
       blitter,
-      menu_assets_,
-      small_font_,
-      strings_,
+      ctx_.menu_assets,
+      ctx_.small_font,
+      ctx_.strings,
       *d.cheat_select_level
     );
     return;
   }
 
   if (switch_booth_.IsOpen()) {
-    switch_booth_.Render(blitter, run_state_);
+    switch_booth_.Render(blitter, ctx_.run_state);
     return;
   }
 
@@ -536,11 +555,11 @@ void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
     {
       .world = d.world,
       .level_assets = d.level_assets,
-      .sprite_assets = sprite_assets_,
-      .hud_assets = hud_assets_,
-      .small_font = small_font_,
-      .strings = strings_,
-      .run_state = run_state_,
+      .sprite_assets = assets_.sprites,
+      .hud_assets = assets_.hud,
+      .small_font = ctx_.small_font,
+      .strings = ctx_.strings,
+      .run_state = ctx_.run_state,
       .displayed_health_half_hearts = d.displayed_health_half_hearts,
       .paused = d.paused,
     }

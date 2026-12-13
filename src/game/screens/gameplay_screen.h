@@ -1,5 +1,5 @@
-#ifndef KELLOGG_GAME_GAMEPLAY_SCREEN_H_
-#define KELLOGG_GAME_GAMEPLAY_SCREEN_H_
+#ifndef KELLOGG_GAME_SCREENS_GAMEPLAY_SCREEN_H_
+#define KELLOGG_GAME_SCREENS_GAMEPLAY_SCREEN_H_
 
 #include <cstdint>
 #include <optional>
@@ -10,62 +10,46 @@
 #include "audio/audio_catalog.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
-#include "game/audio_controller.h"
-#include "game/chocos_dialog_overlay.h"
-#include "game/game_strings.h"
-#include "game/run_state.h"
 #include "game/screen_navigator.h"
-#include "game/switch_booth_overlay.h"
+#include "game/screen_types.h"
+#include "game/screens/chocos_dialog_overlay.h"
+#include "game/screens/screen.h"
+#include "game/screens/switch_booth_overlay.h"
 #include "world/level_world.h"
 #include "world/world_context.h"
 
 namespace kellogg::game {
 
-inline constexpr int kTutorialLevelNumber = 0;
-
-enum class GameplayAction : std::uint8_t {
-  kNone,
-  kCompletedLevel,
-  kSecretWarp,
-  kCheatWarp,
-  kGameOver,
-  kExitToOverworld,
-  kExitToMenu,
-};
-
-struct GameplayStepResult {
-  GameplayAction action = GameplayAction::kNone;
-  int warp_level = 0;
-  std::uint8_t collected_vitamins_mask = 0;
-  int total_vitamins = 0;
-  int total_collectibles = 0;
-  bool timed_out = false;
+struct GameplayAssets {
+  const assets::HudAssets& hud;
+  const assets::GameplaySpriteAssets& sprites;
+  const assets::SwitchBoothAssets& switch_booth;
+  const assets::ChocosDialogAssets& chocos;
 };
 
 // Thin screen coordinator for 70 Hz gameplay: owns level loading, pause,
 // door warp fade transitions, RunState sync, and audio feedback dispatch.
 // Delegates character-switch UI to SwitchBoothOverlay, frame rendering to
 // RenderGameplay, and gameplay simulation to world::LevelWorld.
-class GameplayScreen {
+class GameplayScreen final : public Screen {
  public:
   GameplayScreen(
+    ScreenContext ctx,
     const assets::FloppyArchive& archive,
-    const assets::MenuAssets& menu_assets,
-    const assets::HudAssets& hud_assets,
-    const assets::GameplaySpriteAssets& sprite_assets,
-    const assets::SwitchBoothAssets& switch_booth_assets,
-    const assets::ChocosDialogAssets& chocos_assets,
-    const assets::SmallFontAssets& small_font,
-    const GameStrings& strings,
-    AudioController& audio,
-    RunState& run_state
+    GameplayAssets assets
   ) noexcept;
 
   engine::RgbaPalette Enter(int level_number);
-  GameplayStepResult Tick(const engine::InputState& input);
-  void Render(engine::Framebuffer& framebuffer) const;
 
-  [[nodiscard]] const engine::RgbaPalette& ActivePalette() const noexcept;
+  [[nodiscard]] ScreenCommand Tick(const engine::InputState& input) override;
+  void Render(engine::Framebuffer& framebuffer) const override;
+
+  [[nodiscard]] const engine::RgbaPalette&
+  ActivePalette() const noexcept override;
+
+  [[nodiscard]] GameScreen CurrentScreen() const noexcept override {
+    return GameScreen::kGameplay;
+  }
 
   [[nodiscard]] int LevelNumber() const noexcept {
     return data_.has_value() ? data_->level_number : 1;
@@ -83,10 +67,6 @@ class GameplayScreen {
     return data_.has_value() && data_->paused;
   }
 
-  [[nodiscard]] const ChocosDialogOverlay& ChocosDialog() const noexcept {
-    return chocos_dialog_;
-  }
-
   [[nodiscard]] std::optional<int> CheatLevelSelectCursor() const noexcept {
     return data_.has_value() ? data_->cheat_select_level : std::nullopt;
   }
@@ -97,6 +77,10 @@ class GameplayScreen {
 
   [[nodiscard]] int DisplayedHealthHalfHearts() const noexcept {
     return data_.has_value() ? data_->displayed_health_half_hearts : 0;
+  }
+
+  [[nodiscard]] const ChocosDialogOverlay& ChocosDialog() const noexcept {
+    return chocos_dialog_;
   }
 
  private:
@@ -126,21 +110,15 @@ class GameplayScreen {
   void SyncRunState(const Data& data) noexcept;
   void RestoreLevelStartSnapshot(const Data& data) noexcept;
   void ApplyWorldFeedback(const world::WorldFeedback& feedback) noexcept;
-  [[nodiscard]] GameplayStepResult MakeResult(
-    GameplayAction action,
-    int warp_level = 0
+  [[nodiscard]] ScreenCommand MakeLevelCompleteCommand(
+    const Data& data
   ) const noexcept;
 
+  ScreenContext ctx_;
   const assets::FloppyArchive& archive_;
-  const assets::MenuAssets& menu_assets_;
-  const assets::HudAssets& hud_assets_;
-  const assets::GameplaySpriteAssets& sprite_assets_;
-  const assets::SmallFontAssets& small_font_;
-  const GameStrings& strings_;
-  AudioController& audio_;
-  RunState& run_state_;
-
+  GameplayAssets assets_;
   engine::RgbaPalette menu_palette_{};
+
   SwitchBoothOverlay switch_booth_;
   ChocosDialogOverlay chocos_dialog_;
   std::optional<Data> data_;

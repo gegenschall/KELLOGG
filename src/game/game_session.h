@@ -1,7 +1,6 @@
 #ifndef KELLOGG_GAME_GAME_SESSION_H_
 #define KELLOGG_GAME_GAME_SESSION_H_
 
-#include <cstdint>
 #include <filesystem>
 #include <memory>
 
@@ -12,35 +11,9 @@
 #include "game/game_strings.h"
 #include "game/hiscore_table.h"
 #include "game/run_state.h"
+#include "game/screen_types.h"
 
 namespace kellogg::game {
-
-enum class GameScreen : std::uint8_t {
-  kIntroRauser,
-  kIntroFactor5,
-  kIntroKelloggs,
-  kIntroTitle,
-  kIntroNotice,
-  kMainMenu,
-  kHighScores,
-  kManual,
-  kOptions,
-  kSoundTest,
-  kOverworld,
-  kGameplay,
-  kBonusTally,
-  kBossTally,
-  kVictoryCredits,
-  kGameOver,
-  kHighScoreEntry,
-};
-
-struct BootOptions {
-  bool skip_intro = false;     // -I
-  bool skip_rauser = false;    // -R
-  bool skip_title = false;     // -T
-  bool disable_sound = false;  // -S
-};
 
 #ifdef NDEBUG
 inline constexpr bool kDefaultCheatMode = false;
@@ -57,7 +30,8 @@ struct GameSessionConfig {
 
 // SDL-free 70 Hz game state machine covering the intro sequence, Main Menu,
 // High Scores, Manual, Options, hidden Sound Test, Overworld Map (KARTE),
-// and playable 70 Hz gameplay.
+// playable 70 Hz gameplay, post-level bonus/boss tallies, victory credits,
+// game over, and high score name entry.
 class GameSession {
  public:
   GameSession(

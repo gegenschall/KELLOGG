@@ -1,4 +1,4 @@
-#include "game/gameplay_renderer.h"
+#include "game/screens/gameplay_renderer.h"
 
 #include <array>
 #include <cstdint>
@@ -9,7 +9,7 @@
 #include "assets/level_loader.h"
 #include "assets/srb.h"
 #include "engine/blitter.h"
-#include "game/screen_helpers.h"
+#include "game/screens/screen_helpers.h"
 #include "presentation/hud_renderer.h"
 #include "presentation/screen_layout.h"
 #include "presentation/small_font_renderer.h"

@@ -1,4 +1,4 @@
-#include "game/intro_screen.h"
+#include "game/screens/intro_screen.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -10,11 +10,10 @@
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
-#include "game/audio_controller.h"
-#include "game/game_session.h"
-#include "game/game_strings.h"
-#include "game/screen_helpers.h"
 #include "game/screen_navigator.h"
+#include "game/screen_types.h"
+#include "game/screens/screen.h"
+#include "game/screens/screen_helpers.h"
 #include "presentation/palette.h"
 #include "presentation/surface_views.h"
 
@@ -51,7 +50,6 @@ constexpr int kFactor5HoldFrames = 280;
 constexpr int kKelloggsWhiteHoldFrames = 105;  // 70 + 35 frames before reveal
 constexpr int kKelloggsFadeFrames = 70;
 constexpr int kKelloggsHoldFrames = 100;
-constexpr int kNoticeFadeFrames = 35;
 
 constexpr int kKelloggsWhiteStart = 0x20;
 constexpr int kKelloggsWhiteEnd = 0x2F;
@@ -81,20 +79,14 @@ engine::RgbaPalette MakeSolidPalette(engine::RgbaColor color) noexcept {
 }  // namespace
 
 IntroSequence::IntroSequence(
+  ScreenContext ctx,
   const assets::IntroAssets& intro_assets,
-  const assets::MenuAssets& menu_assets,
-  const assets::SmallFontAssets& small_font,
-  const GameStrings& strings,
   const BootOptions& boot,
-  AudioController& audio,
   ScreenNavigator& navigator
 ) noexcept
-    : intro_assets_(intro_assets),
-      menu_assets_(menu_assets),
-      small_font_(small_font),
-      strings_(strings),
+    : ctx_(ctx),
+      intro_assets_(intro_assets),
       boot_(boot),
-      audio_(audio),
       navigator_(navigator) {}
 
 void IntroSequence::Start() {
@@ -121,7 +113,7 @@ engine::RgbaPalette IntroSequence::EnterFactor5() {
   phase_ = 0;
   // Original FUN_1008_1305 starts TITEL2 subsong 1 BEFORE the 70-frame black
   // lead-in so the swoosh swells during black and climaxes across the logo.
-  audio_.PlayTrack(audio::MusicTrack::kFactor5Logo, false);
+  ctx_.audio.PlayTrack(audio::MusicTrack::kFactor5Logo, false);
   const engine::RgbaPalette black{};
   local_fader_.SetImmediate(black);
   return black;
@@ -131,7 +123,7 @@ engine::RgbaPalette IntroSequence::EnterKelloggs() {
   screen_ = GameScreen::kIntroKelloggs;
   tick_ = 0;
   phase_ = 0;
-  audio_.PlayTrack(audio::MusicTrack::kTitleMenu, true);
+  ctx_.audio.PlayTrack(audio::MusicTrack::kTitleMenu, true);
 
   engine::RgbaPalette initial =
     presentation::ToRgbaPalette(intro_assets_.kelloggs.palette);
@@ -157,9 +149,9 @@ engine::RgbaPalette IntroSequence::EnterNotice() {
   screen_ = GameScreen::kIntroNotice;
   tick_ = 0;
   phase_ = 0;
-  audio_.PlayTrack(audio::MusicTrack::kTitleMenu, true);
+  ctx_.audio.PlayTrack(audio::MusicTrack::kTitleMenu, true);
   const engine::RgbaPalette pal =
-    presentation::ToRgbaPalette(menu_assets_.background.palette);
+    presentation::ToRgbaPalette(ctx_.menu_assets.background.palette);
   local_fader_.SetImmediate(pal);
   return pal;
 }
@@ -308,11 +300,11 @@ void IntroSequence::RenderNotice(engine::Framebuffer& framebuffer) const {
     engine::kLogicalHeight
   );
   engine::Blitter blitter(framebuffer);
-  DrawMenuBackdrop(blitter, menu_assets_, false);
-  DrawCompactLines(blitter, small_font_, strings_.freeware_notice);
+  DrawMenuBackdrop(blitter, ctx_.menu_assets, false);
+  DrawCompactLines(blitter, ctx_.small_font, ctx_.strings.freeware_notice);
 }
 
-bool IntroSequence::Tick(const engine::InputState& input) {
+ScreenCommand IntroSequence::Tick(const engine::InputState& input) {
   switch (screen_) {
     case GameScreen::kIntroRauser:
       if (input.confirm_pressed) {
@@ -321,12 +313,12 @@ bool IntroSequence::Tick(const engine::InputState& input) {
           TransitionSpec::Fade(kLogoFadeFrames, 0, true),
           [this] { return EnterFactor5(); }
         );
-        return false;
+        return screen_cmd::Stay{};
       }
 
       ++tick_;
       if (phase_ == 0 && tick_ == kRauserMusicFrame) {
-        audio_.PlayTrack(audio::MusicTrack::kRauserLogo, false);
+        ctx_.audio.PlayTrack(audio::MusicTrack::kRauserLogo, false);
       }
 
       if (phase_ == kRauserPhaseReveal && tick_ >= kRauserRevealFrames) {
@@ -351,11 +343,11 @@ bool IntroSequence::Tick(const engine::InputState& input) {
           TransitionSpec::Fade(kLogoFadeFrames, 0, true),
           [this] { return EnterFactor5(); }
         );
-        return false;
+        return screen_cmd::Stay{};
       }
 
       local_fader_.Step();
-      return false;
+      return screen_cmd::Stay{};
 
     case GameScreen::kIntroFactor5:
       if (input.confirm_pressed) {
@@ -365,7 +357,7 @@ bool IntroSequence::Tick(const engine::InputState& input) {
           TransitionSpec::Fade(out_frames, kLogoFadeFrames, true),
           [this] { return EnterKelloggs(); }
         );
-        return false;
+        return screen_cmd::Stay{};
       }
 
       ++tick_;
@@ -384,12 +376,12 @@ bool IntroSequence::Tick(const engine::InputState& input) {
         );
       }
 
-      return false;
+      return screen_cmd::Stay{};
 
     case GameScreen::kIntroKelloggs:
       if (input.confirm_pressed) {
         AdvanceAfterKelloggs();
-        return false;
+        return screen_cmd::Stay{};
       }
 
       ++tick_;
@@ -413,7 +405,7 @@ bool IntroSequence::Tick(const engine::InputState& input) {
         AdvanceAfterKelloggs();
       }
 
-      return false;
+      return screen_cmd::Stay{};
 
     case GameScreen::kIntroTitle: {
       const int wipe_done_ticks = kTitleHalfHeight;
@@ -426,21 +418,31 @@ bool IntroSequence::Tick(const engine::InputState& input) {
           TransitionSpec::Fade(kLogoFadeFrames, kNoticeFadeFrames, true),
           [this] { return EnterNotice(); }
         );
-        return false;
+        return screen_cmd::Stay{};
       }
 
       if (tick_ < std::numeric_limits<int>::max()) {
         ++tick_;
       }
 
-      return false;
+      return screen_cmd::Stay{};
     }
 
     case GameScreen::kIntroNotice:
-      return input.confirm_pressed || input.any_key_pressed;
+      if (input.confirm_pressed || input.any_key_pressed) {
+        return screen_cmd::GoToMainMenu{
+          .fade_out_frames = kNoticeFadeFrames,
+          .allow_skip = true,
+        };
+      }
+
+      return screen_cmd::Stay{};
 
     default:
-      return true;
+      return screen_cmd::GoToMainMenu{
+        .fade_out_frames = kNoticeFadeFrames,
+        .allow_skip = true,
+      };
   }
 }
 

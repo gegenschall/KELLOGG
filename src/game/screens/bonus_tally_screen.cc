@@ -1,4 +1,4 @@
-#include "game/bonus_tally_screen.h"
+#include "game/screens/bonus_tally_screen.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -13,10 +13,10 @@
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
-#include "game/audio_controller.h"
-#include "game/game_strings.h"
 #include "game/run_state.h"
-#include "game/screen_helpers.h"
+#include "game/screen_types.h"
+#include "game/screens/screen.h"
+#include "game/screens/screen_helpers.h"
 #include "presentation/palette.h"
 #include "presentation/small_font_renderer.h"
 #include "presentation/surface_views.h"
@@ -83,20 +83,14 @@ constexpr int kBossScoreY = 90;        // 0x5a
 }  // namespace
 
 BonusTallyScreen::BonusTallyScreen(
-  const assets::MenuAssets& menu_assets,
-  const assets::TallyAssets& tally_assets,
-  const assets::SmallFontAssets& small_font,
-  const GameStrings& strings,
-  AudioController& audio,
-  RunState& run_state
+  ScreenContext ctx,
+  const assets::TallyAssets& tally_assets
 ) noexcept
-    : menu_assets_(menu_assets),
+    : ctx_(ctx),
       tally_assets_(tally_assets),
-      small_font_(small_font),
-      strings_(strings),
-      audio_(audio),
-      run_state_(run_state),
-      palette_(presentation::ToRgbaPalette(menu_assets.background.palette)) {}
+      palette_(
+        presentation::ToRgbaPalette(ctx.menu_assets.background.palette)
+      ) {}
 
 engine::RgbaPalette BonusTallyScreen::Enter(const BonusTallyParams& params) {
   is_boss_ = IsBossLevel(params.level_number);
@@ -106,11 +100,12 @@ engine::RgbaPalette BonusTallyScreen::Enter(const BonusTallyParams& params) {
   extra_lives_earned_ = 0;
 
   const int collected = std::max(0, params.collected_flakes);
-  run_state_.total_items = SaturatingAddU16(run_state_.total_items, collected);
-  run_state_.flakes = 0;
+  ctx_.run_state.total_items =
+    SaturatingAddU16(ctx_.run_state.total_items, collected);
+  ctx_.run_state.flakes = 0;
 
-  audio_.EnsureBankLoaded(assets::AudioBankId::kOngame2);
-  audio_.Synthesizer().StopMusic();
+  ctx_.audio.EnsureBankLoaded(assets::AudioBankId::kOngame2);
+  ctx_.audio.Synthesizer().StopMusic();
 
   if (is_boss_) {
     const int world_index = std::max(1, level_number_ / kLevelsPerWorld);
@@ -144,33 +139,33 @@ engine::RgbaPalette BonusTallyScreen::Enter(const BonusTallyParams& params) {
 }
 
 void BonusTallyScreen::CheckExtraLifeThreshold(bool play_sfx) {
-  while (run_state_.score >= run_state_.next_extra_life_score) {
+  while (ctx_.run_state.score >= ctx_.run_state.next_extra_life_score) {
     if (play_sfx) {
-      audio_.TriggerSfx(audio::SfxId::kKeyOrHeal);
+      ctx_.audio.TriggerSfx(audio::SfxId::kKeyOrHeal);
     }
 
-    run_state_.next_extra_life_score += kExtraLifeScoreInterval;
+    ctx_.run_state.next_extra_life_score += kExtraLifeScoreInterval;
     ++extra_lives_earned_;
-    ++run_state_.lives;
+    ++ctx_.run_state.lives;
   }
 }
 
-bool BonusTallyScreen::Tick(const engine::InputState& input) {
+ScreenCommand BonusTallyScreen::Tick(const engine::InputState& input) {
   switch (phase_) {
     case Phase::kCountFlakes: {
       ++step_tick_;
       if (step_tick_ < kTallyStepTicks) {
-        return false;
+        return screen_cmd::Stay{};
       }
 
       step_tick_ = 0;
       if (remaining_flakes_ > 0) {
         if (flake_sfx_stride_ == 0) {
-          audio_.TriggerSfx(audio::SfxId::kFlake);
+          ctx_.audio.TriggerSfx(audio::SfxId::kFlake);
         }
 
         flake_sfx_stride_ = (flake_sfx_stride_ + 1) % kFlakeSfxPeriod;
-        run_state_.score += kPointsPerFlakeBonus;
+        ctx_.run_state.score += kPointsPerFlakeBonus;
         CheckExtraLifeThreshold(true);
         ++counted_flakes_;
         --remaining_flakes_;
@@ -181,13 +176,13 @@ bool BonusTallyScreen::Tick(const engine::InputState& input) {
         wait_ticks_ = 0;
       }
 
-      return false;
+      return screen_cmd::Stay{};
     }
 
     case Phase::kRevealVitamins: {
       if (wait_ticks_ > 0) {
         --wait_ticks_;
-        return false;
+        return screen_cmd::Stay{};
       }
 
       while (next_vitamin_idx_ < static_cast<int>(assets::kVitaminCount)) {
@@ -199,9 +194,9 @@ bool BonusTallyScreen::Tick(const engine::InputState& input) {
           revealed_vitamins_mask_ =
             static_cast<std::uint8_t>(revealed_vitamins_mask_ | bit);
           ++revealed_vitamin_count_;
-          audio_.TriggerSfx(audio::SfxId::kVitamin);
+          ctx_.audio.TriggerSfx(audio::SfxId::kVitamin);
           wait_ticks_ = kVitaminRevealTicks;
-          return false;
+          return screen_cmd::Stay{};
         }
       }
 
@@ -209,25 +204,25 @@ bool BonusTallyScreen::Tick(const engine::InputState& input) {
         revealed_vitamin_count_ > 0 &&
         revealed_vitamin_count_ == total_vitamins_
       ) {
-        audio_.TriggerSfx(audio::SfxId::kKeyOrHeal);
+        ctx_.audio.TriggerSfx(audio::SfxId::kKeyOrHeal);
         ++extra_lives_earned_;
-        ++run_state_.lives;
+        ++ctx_.run_state.lives;
       }
 
       phase_ = Phase::kPostTallyHold;
       wait_ticks_ = kPostTallyHoldTicks;
-      return false;
+      return screen_cmd::Stay{};
     }
 
     case Phase::kCountBossBonus: {
       ++step_tick_;
       if (step_tick_ < kTallyStepTicks) {
-        return false;
+        return screen_cmd::Stay{};
       }
 
       step_tick_ = 0;
       if (remaining_boss_steps_ > 0) {
-        run_state_.score += kBossPointsPerStep;
+        ctx_.run_state.score += kBossPointsPerStep;
         CheckExtraLifeThreshold(false);
         --remaining_boss_steps_;
       }
@@ -237,7 +232,7 @@ bool BonusTallyScreen::Tick(const engine::InputState& input) {
         wait_ticks_ = kPostTallyHoldTicks;
       }
 
-      return false;
+      return screen_cmd::Stay{};
     }
 
     case Phase::kPostTallyHold: {
@@ -246,24 +241,31 @@ bool BonusTallyScreen::Tick(const engine::InputState& input) {
       }
 
       if (wait_ticks_ == 0) {
-        audio_.PlayTrack(audio::MusicTrack::kScore, true);
+        ctx_.audio.PlayTrack(audio::MusicTrack::kScore, true);
         phase_ = Phase::kWaitForKey;
       }
 
-      return false;
+      return screen_cmd::Stay{};
     }
 
     case Phase::kWaitForKey: {
       if (input.confirm_pressed || input.any_key_pressed) {
-        audio_.Synthesizer().StopMusic();
-        return true;
+        ctx_.audio.Synthesizer().StopMusic();
+        if (level_number_ >= assets::kCampaignLevelCount) {
+          return screen_cmd::EnterVictoryCredits{};
+        }
+
+        return screen_cmd::EnterOverworld{
+          .animate_walk = true,
+          .advance_level = true,
+        };
       }
 
-      return false;
+      return screen_cmd::Stay{};
     }
   }
 
-  return false;
+  return screen_cmd::Stay{};
 }
 
 void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
@@ -273,20 +275,23 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
     engine::kLogicalHeight
   );
   engine::Blitter blitter(framebuffer);
-  DrawMenuBackdrop(blitter, menu_assets_, true);
+  DrawMenuBackdrop(blitter, ctx_.menu_assets, true);
 
-  const auto char_idx = static_cast<std::size_t>(run_state_.character);
-  const std::string score_text = std::format("{:6}", run_state_.score);
-  const std::string extra_life_text =
-    std::format("{}{}", extra_lives_earned_, strings_.tally_extra_life_suffix);
+  const auto char_idx = static_cast<std::size_t>(ctx_.run_state.character);
+  const std::string score_text = std::format("{:6}", ctx_.run_state.score);
+  const std::string extra_life_text = std::format(
+    "{}{}",
+    extra_lives_earned_,
+    ctx_.strings.tally_extra_life_suffix
+  );
 
   if (is_boss_) {
     presentation::DrawSmallText(
       blitter,
-      small_font_,
+      ctx_.small_font,
       kBossCongratsX,
       kBossCongratsY,
-      strings_.congratulations
+      ctx_.strings.congratulations
     );
 
     int boss_msg_x = kBossMsgCocoX;
@@ -294,15 +299,15 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
     switch (level_number_) {
       case kBoss1Level:
         boss_msg_x = kBossMsgCocoX;
-        boss_msg = strings_.boss_freed_coco;
+        boss_msg = ctx_.strings.boss_freed_coco;
         break;
       case kBoss2Level:
         boss_msg_x = kBossMsgToucanX;
-        boss_msg = strings_.boss_freed_toucan;
+        boss_msg = ctx_.strings.boss_freed_toucan;
         break;
       case kBoss3Level:
         boss_msg_x = kBossMsgDragonX;
-        boss_msg = strings_.boss_defeated_dragon;
+        boss_msg = ctx_.strings.boss_defeated_dragon;
         break;
       default:
         break;
@@ -311,7 +316,7 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
     if (!boss_msg.empty()) {
       presentation::DrawSmallText(
         blitter,
-        small_font_,
+        ctx_.small_font,
         boss_msg_x,
         kBossMsgY,
         boss_msg
@@ -320,14 +325,14 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
 
     presentation::DrawSmallText(
       blitter,
-      small_font_,
+      ctx_.small_font,
       kBossScoreLabelX,
       kBossScoreY,
-      strings_.score_label
+      ctx_.strings.score_label
     );
     presentation::DrawSmallText(
       blitter,
-      small_font_,
+      ctx_.small_font,
       kScoreValueX,
       kBossScoreY,
       score_text
@@ -335,14 +340,14 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
   } else {
     presentation::DrawSmallText(
       blitter,
-      small_font_,
+      ctx_.small_font,
       kScoreLabelX,
       kScoreLabelY,
-      strings_.score_label
+      ctx_.strings.score_label
     );
     presentation::DrawSmallText(
       blitter,
-      small_font_,
+      ctx_.small_font,
       kScoreValueX,
       kScoreLabelY,
       score_text
@@ -355,13 +360,13 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
 
     const std::string flakes_header = std::format(
       "{}{:3}{}",
-      strings_.tally_maximum_prefix,
+      ctx_.strings.tally_maximum_prefix,
       total_collectibles_,
-      strings_.tally_collected_suffix
+      ctx_.strings.tally_collected_suffix
     );
     presentation::DrawSmallText(
       blitter,
-      small_font_,
+      ctx_.small_font,
       kFlakesLineX,
       kFlakesLineY,
       flakes_header
@@ -370,17 +375,17 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
     const std::string counted_text = std::format("{:3}", counted_flakes_);
     presentation::DrawSmallText(
       blitter,
-      small_font_,
+      ctx_.small_font,
       kFlakesCountX,
       kFlakesLineY,
       counted_text
     );
 
     const std::string vitamins_header =
-      std::format("{}{}", strings_.tally_vitamins_prefix, total_vitamins_);
+      std::format("{}{}", ctx_.strings.tally_vitamins_prefix, total_vitamins_);
     presentation::DrawSmallText(
       blitter,
-      small_font_,
+      ctx_.small_font,
       kVitaminsHeaderX,
       kVitaminsHeaderY,
       vitamins_header
@@ -403,7 +408,7 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
 
   presentation::DrawSmallText(
     blitter,
-    small_font_,
+    ctx_.small_font,
     kExtraLifeX,
     kExtraLifeY,
     extra_life_text

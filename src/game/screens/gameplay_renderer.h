@@ -1,5 +1,5 @@
-#ifndef KELLOGG_GAME_GAMEPLAY_RENDERER_H_
-#define KELLOGG_GAME_GAMEPLAY_RENDERER_H_
+#ifndef KELLOGG_GAME_SCREENS_GAMEPLAY_RENDERER_H_
+#define KELLOGG_GAME_SCREENS_GAMEPLAY_RENDERER_H_
 
 #include "assets/asset_types.h"
 #include "assets/level_loader.h"

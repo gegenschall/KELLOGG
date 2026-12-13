@@ -124,23 +124,23 @@ target_link_libraries(kellogg_world
 
 add_library(kellogg_game STATIC
     src/game/audio_controller.cc
-    src/game/bonus_tally_screen.cc
-    src/game/chocos_dialog_overlay.cc
-    src/game/game_over_screen.cc
     src/game/game_session.cc
     src/game/game_strings.cc
-    src/game/gameplay_renderer.cc
-    src/game/gameplay_screen.cc
-    src/game/hiscore_entry_screen.cc
     src/game/hiscore_table.cc
-    src/game/intro_screen.cc
-    src/game/menu_screens.cc
     src/game/overworld_data.cc
-    src/game/overworld_screen.cc
-    src/game/screen_helpers.cc
     src/game/screen_navigator.cc
-    src/game/switch_booth_overlay.cc
-    src/game/victory_credits_screen.cc
+    src/game/screens/bonus_tally_screen.cc
+    src/game/screens/chocos_dialog_overlay.cc
+    src/game/screens/game_over_screen.cc
+    src/game/screens/gameplay_renderer.cc
+    src/game/screens/gameplay_screen.cc
+    src/game/screens/hiscore_entry_screen.cc
+    src/game/screens/intro_screen.cc
+    src/game/screens/menu_screens.cc
+    src/game/screens/overworld_screen.cc
+    src/game/screens/screen_helpers.cc
+    src/game/screens/switch_booth_overlay.cc
+    src/game/screens/victory_credits_screen.cc
 )
 target_include_directories(kellogg_game PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(kellogg_game

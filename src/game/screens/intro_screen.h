@@ -1,41 +1,36 @@
-#ifndef KELLOGG_GAME_INTRO_SCREEN_H_
-#define KELLOGG_GAME_INTRO_SCREEN_H_
+#ifndef KELLOGG_GAME_SCREENS_INTRO_SCREEN_H_
+#define KELLOGG_GAME_SCREENS_INTRO_SCREEN_H_
 
 #include "assets/asset_types.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "engine/palette_fader.h"
-#include "game/audio_controller.h"
-#include "game/game_session.h"
-#include "game/game_strings.h"
 #include "game/screen_navigator.h"
+#include "game/screen_types.h"
+#include "game/screens/screen.h"
 
 namespace kellogg::game {
 
-class IntroSequence {
+class IntroSequence final : public Screen {
  public:
   IntroSequence(
+    ScreenContext ctx,
     const assets::IntroAssets& intro_assets,
-    const assets::MenuAssets& menu_assets,
-    const assets::SmallFontAssets& small_font,
-    const GameStrings& strings,
     const BootOptions& boot,
-    AudioController& audio,
     ScreenNavigator& navigator
   ) noexcept;
 
   void Start();
 
-  // Returns true when the intro sequence completes.
-  bool Tick(const engine::InputState& input);
+  [[nodiscard]] ScreenCommand Tick(const engine::InputState& input) override;
+  void Render(engine::Framebuffer& framebuffer) const override;
 
-  void Render(engine::Framebuffer& framebuffer) const;
-
-  [[nodiscard]] GameScreen CurrentScreen() const noexcept {
+  [[nodiscard]] GameScreen CurrentScreen() const noexcept override {
     return screen_;
   }
 
-  [[nodiscard]] const engine::RgbaPalette& ActivePalette() const noexcept {
+  [[nodiscard]] const engine::RgbaPalette&
+  ActivePalette() const noexcept override {
     return local_fader_.Current();
   }
 
@@ -53,12 +48,9 @@ class IntroSequence {
   void RenderTitle(engine::Framebuffer& framebuffer) const;
   void RenderNotice(engine::Framebuffer& framebuffer) const;
 
+  ScreenContext ctx_;
   const assets::IntroAssets& intro_assets_;
-  const assets::MenuAssets& menu_assets_;
-  const assets::SmallFontAssets& small_font_;
-  const GameStrings& strings_;
   const BootOptions& boot_;
-  AudioController& audio_;
   ScreenNavigator& navigator_;
 
   engine::PaletteFader local_fader_;
