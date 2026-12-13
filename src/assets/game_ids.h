@@ -1,9 +1,8 @@
-#ifndef KELLOGG_ASSETS_ASSET_TYPES_H_
-#define KELLOGG_ASSETS_ASSET_TYPES_H_
+#ifndef KELLOGG_ASSETS_GAME_IDS_H_
+#define KELLOGG_ASSETS_GAME_IDS_H_
 
 #include <cstddef>
 #include <cstdint>
-#include <string_view>
 
 namespace kellogg::assets {
 
@@ -33,25 +32,6 @@ enum class WorldId : std::uint8_t {
   kWorld2 = 2,
   kWorld3 = 3,
 };
-
-struct CharacterAssetSpec {
-  std::string_view display_name;
-  std::string_view palette_file;
-  std::string_view srb_file;
-  std::string_view cereal_prefix;
-  std::string_view cereal_srb_file;
-};
-
-struct WorldAssetSpec {
-  WorldId id = WorldId::kWorld1;
-  std::string_view display_name;
-  std::string_view palette_file;
-  std::string_view tileset_file;
-  std::string_view animated_tileset_file;
-};
-
-[[nodiscard]] const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept;
-[[nodiscard]] const WorldAssetSpec& WorldSpec(WorldId id) noexcept;
 
 }  // namespace kellogg::assets
 

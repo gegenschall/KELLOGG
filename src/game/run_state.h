@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "game/overworld_data.h"
 #include "world/entity_ids.h"
 

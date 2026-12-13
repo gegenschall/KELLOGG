@@ -14,7 +14,7 @@
 #include <thread>
 #include <vector>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "assets/tfmx.h"
 #include "assets/zip_implode.h"
 #include "audio/audio_catalog.h"

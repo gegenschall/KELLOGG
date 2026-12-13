@@ -8,8 +8,8 @@
 #include <utility>
 #include <variant>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/level_loader.h"
 #include "assets/pcc.h"
 #include "audio/tfmx_synthesizer.h"

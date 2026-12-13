@@ -6,7 +6,7 @@
 #include <optional>
 #include <span>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "audio/audio_catalog.h"
 
 namespace kellogg::game {

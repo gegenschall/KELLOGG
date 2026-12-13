@@ -17,7 +17,7 @@ Keep library dependencies strictly layered without cross-layer leakage:
 - `src/world/`: SDL- and presentation-free 70 Hz gameplay simulation (tile collision, kinematics, player FSM, moving platforms, actors). Depends only on `assets` + `engine`.
 - `src/game/`: SDL-free 70 Hz game state machine and screens. No platform, app, tools, SDL3, or ImGui.
 - `src/platform/`: Thin SDL3 shell (window, renderer, audio output, input). Depends only on `engine` + SDL3.
-- `src/app/`: Composition root wiring everything into the `kellogg` binary. Strictly zero ImGui, debug UI, or synthetic demos.
+- `src/main.cc`: Composition root wiring everything into the `kellogg` binary. Strictly zero ImGui, debug UI, or synthetic demos.
 - `src/tools/inspector/`: Standalone debug-only asset inspector (`Release`-excluded) that reuses the shared libraries instead of duplicating decoding or rendering.
 
 ## Dependencies & Style

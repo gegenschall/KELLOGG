@@ -9,7 +9,7 @@
 #include <system_error>
 #include <variant>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"

@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <optional>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/level_loader.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"

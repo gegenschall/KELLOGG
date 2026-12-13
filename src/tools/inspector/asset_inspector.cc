@@ -23,8 +23,8 @@
 #include <utility>
 #include <vector>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/ico.h"
 #include "assets/level.h"
 #include "assets/level_loader.h"

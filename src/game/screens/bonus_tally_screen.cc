@@ -8,8 +8,8 @@
 #include <string>
 #include <string_view>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/pcc.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"

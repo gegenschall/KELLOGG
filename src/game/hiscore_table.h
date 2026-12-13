@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 
 namespace kellogg::game {
 

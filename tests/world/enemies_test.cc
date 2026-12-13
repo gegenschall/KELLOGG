@@ -7,7 +7,7 @@
 #include <variant>
 #include <vector>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "assets/level.h"
 #include "engine/framebuffer.h"
 #include "world/camera.h"

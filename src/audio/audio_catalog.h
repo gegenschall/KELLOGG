@@ -5,8 +5,8 @@
 #include <cstdint>
 #include <string_view>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/tfmx.h"
 
 namespace kellogg::audio {

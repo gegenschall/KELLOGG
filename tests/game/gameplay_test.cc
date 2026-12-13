@@ -8,8 +8,8 @@
 #include <variant>
 #include <vector>
 
-#include "assets/asset_types.h"
 #include "assets/chocos_dialogs.h"
+#include "assets/game_ids.h"
 #include "assets/level_loader.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"

@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
 #include "engine/blitter.h"

@@ -4,8 +4,8 @@
 #include <array>
 #include <optional>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/pcc.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
