@@ -37,6 +37,20 @@ namespace kellogg::game {
 namespace {
 
 constexpr int kDoorWarpFadeFrames = 14;
+constexpr int kSilentClearWaitFrames = 70;
+
+int StepDisplayedHealth(int displayed, int actual) noexcept {
+  const int target = std::clamp(actual, 0, world::kPlayerMaxHealth);
+  if (displayed < target) {
+    return displayed + 1;
+  }
+
+  if (displayed > target) {
+    return displayed - 1;
+  }
+
+  return displayed;
+}
 
 static_assert(
   kCheatLevelCount == static_cast<std::size_t>(assets::kCampaignLevelCount) + 1U
@@ -202,6 +216,8 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
   engine::RgbaPalette base_palette =
     presentation::ToRgbaPalette(loaded.palette);
 
+  const audio::CharacterFanfareSpec fanfare =
+    audio::CharacterFanfare(start_char);
   data_.emplace(
     Data{
       .level_number = level_number,
@@ -219,13 +235,14 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
       .level_start_score = run_state_.score,
       .level_start_total_items = run_state_.total_items,
       .cheat_select_level = std::nullopt,
+      .intro_fanfare_frames = fanfare.duration_frames,
       .paused = false,
     }
   );
   data_->warp_nav.SetImmediatePalette(data_->base_palette);
   SyncRunState(*data_);
 
-  audio_.PlayTrack(track, true);
+  audio_.PlayTrack(fanfare.track, false);
   return ActivePalette();
 }
 
@@ -287,6 +304,23 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
 
   Data& d = *data_;
 
+  if (d.level_clear_pending) {
+    d.displayed_health_half_hearts = StepDisplayedHealth(
+      d.displayed_health_half_hearts,
+      d.world.Player().health
+    );
+    if (d.clear_fanfare_frames > 0) {
+      --d.clear_fanfare_frames;
+    }
+
+    if (d.clear_fanfare_frames <= 0) {
+      d.level_clear_pending = false;
+      return MakeResult(GameplayAction::kCompletedLevel);
+    }
+
+    return {};
+  }
+
   if (d.cheat_select_level.has_value()) {
     if (input.back_pressed) {
       d.cheat_select_level.reset();
@@ -312,12 +346,14 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
   }
 
   if (switch_booth_.IsOpen()) {
-    if (
-      const auto chosen = switch_booth_.Tick(input, run_state_);
-      chosen.has_value()
-    ) {
+    const auto chosen = switch_booth_.Tick(input, run_state_);
+    if (chosen.has_value()) {
       SwitchCharacter(*chosen);
       audio_.TriggerSfx(audio::SfxId::kKeyOrHeal);
+    }
+
+    if (!switch_booth_.IsOpen()) {
+      audio_.PlayTrack(d.level_music, true);
     }
 
     return {};
@@ -382,14 +418,26 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
     }
   }
 
+  if (d.intro_fanfare_frames > 0) {
+    --d.intro_fanfare_frames;
+    if (d.intro_fanfare_frames == 0) {
+      audio_.PlayTrack(d.level_music, true);
+    }
+  }
+
   const world::WorldStepResult step = d.world.Step(input);
   ApplyWorldFeedback(step.feedback);
   SyncRunState(d);
+  d.displayed_health_half_hearts = StepDisplayedHealth(
+    d.displayed_health_half_hearts,
+    d.world.Player().health
+  );
 
   if (
     step.hint_trigger_id.has_value() &&
     chocos_dialog_.Open(d.level_number, *step.hint_trigger_id)
   ) {
+    d.intro_fanfare_frames = 0;
     audio_.PlayTrack(audio::MusicTrack::kChocosDialog, true);
     return {};
   }
@@ -399,7 +447,9 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
   }
 
   if (step.door.kind == world::DoorInteractionKind::kSwitchBooth) {
+    d.intro_fanfare_frames = 0;
     switch_booth_.Open(d.world.Player().character);
+    audio_.PlayTrack(audio::MusicTrack::kOverworld, true);
     return {};
   }
 
@@ -422,7 +472,15 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
   }
 
   if (step.exit_door_finished) {
-    return MakeResult(GameplayAction::kCompletedLevel);
+    const audio::CharacterFanfareSpec fanfare =
+      audio::CharacterFanfare(d.world.Player().character);
+    d.intro_fanfare_frames = 0;
+    d.level_clear_pending = true;
+    d.clear_fanfare_frames = audio_.Synthesizer().MusicEnabled()
+                               ? fanfare.duration_frames
+                               : kSilentClearWaitFrames;
+    audio_.PlayTrack(fanfare.track, false);
+    return {};
   }
 
   if (step.death_finished) {
@@ -434,6 +492,7 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
     }
 
     d.world.RespawnAtStart(world::kPlayerMinRespawnHealth);
+    d.displayed_health_half_hearts = 0;
     SyncRunState(d);
   }
 
@@ -480,6 +539,7 @@ void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
       .small_font = small_font_,
       .strings = strings_,
       .run_state = run_state_,
+      .displayed_health_half_hearts = d.displayed_health_half_hearts,
       .paused = d.paused,
     }
   );

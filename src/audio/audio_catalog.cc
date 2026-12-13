@@ -60,6 +60,30 @@ const MusicTrackSpec& MusicSpec(MusicTrack track) noexcept {
   return kMusicTracks[index < kMusicTracks.size() ? index : 0U];
 }
 
+CharacterFanfareSpec CharacterFanfare(assets::CharacterId character) noexcept {
+  switch (character) {
+    case assets::CharacterId::kTony:
+      return {.track = MusicTrack::kTonyFanfare,
+        .duration_frames = kTonyFanfareFrames};
+    case assets::CharacterId::kSmacks:
+      return {.track = MusicTrack::kSmacksFanfare,
+        .duration_frames = kSmacksFanfareFrames};
+    case assets::CharacterId::kToucan:
+      // Preserves START.EXE FUN_1000_094f quirk: Toucan (b564==2) plays
+      // ONGAME2 subsong 13 (labeled COCO in the Sound Test).
+      return {.track = MusicTrack::kToucanFanfare,
+        .duration_frames = kToucanFanfareFrames};
+    case assets::CharacterId::kCoco:
+      // Preserves START.EXE FUN_1000_094f quirk: Coco (b564==3) plays
+      // ONGAME2 subsong 12 (labeled TOUCAN-SAM in the Sound Test).
+      return {.track = MusicTrack::kCocoFanfare,
+        .duration_frames = kCocoFanfareFrames};
+  }
+
+  return {.track = MusicTrack::kTonyFanfare,
+    .duration_frames = kTonyFanfareFrames};
+}
+
 std::string_view SubsongLabel(
   assets::AudioBankId bank,
   std::size_t subsong

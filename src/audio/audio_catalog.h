@@ -52,13 +52,29 @@ enum class SfxId : std::uint8_t {
 inline constexpr std::size_t kMusicTrackCount = 19;
 inline constexpr std::size_t kOngame2SfxCount = 18;
 
+// 70 Hz fanfare countdowns from START.EXE FUN_1000_094f (1000:0a5f..0ad0)
+// and level clear (1000:11bc..1253).
+inline constexpr int kTonyFanfareFrames = 335;
+inline constexpr int kSmacksFanfareFrames = 370;
+inline constexpr int kToucanFanfareFrames = 335;
+inline constexpr int kCocoFanfareFrames = 215;
+
 struct MusicTrackSpec {
   assets::AudioBankId bank = assets::AudioBankId::kTitel;
   int subsong = 0;
   std::string_view label;
 };
 
+struct CharacterFanfareSpec {
+  MusicTrack track = MusicTrack::kTonyFanfare;
+  int duration_frames = kTonyFanfareFrames;
+};
+
 [[nodiscard]] const MusicTrackSpec& MusicSpec(MusicTrack track) noexcept;
+
+[[nodiscard]] CharacterFanfareSpec CharacterFanfare(
+  assets::CharacterId character
+) noexcept;
 
 [[nodiscard]] std::string_view SubsongLabel(
   assets::AudioBankId bank,

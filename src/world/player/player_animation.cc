@@ -18,10 +18,17 @@ constexpr std::uint16_t kSpriteJumpRise = 0x0008U;
 constexpr std::uint16_t kSpriteFall = 0x0009U;
 constexpr std::uint16_t kSpriteStand = 0x000AU;
 constexpr std::uint16_t kSpriteDuck = 0x000CU;
-constexpr std::uint16_t kSpriteHurt = 0x0011U;
+constexpr std::uint16_t kSpriteDeath1 = 0x0011U;
+constexpr std::uint16_t kSpriteDeath2 = 0x0012U;
+constexpr std::uint16_t kSpriteDeath3 = 0x0013U;
+constexpr std::uint16_t kSpriteDeathSparkleA = 0x0014U;
+constexpr std::uint16_t kSpriteDeathSparkleB = 0x0015U;
 constexpr std::uint16_t kSpriteToucanGlide = 0x001DU;
 constexpr std::uint16_t kSpriteToucanFlap = 0x0022U;
 constexpr std::uint16_t kSpriteExitDoor = 0x002DU;
+constexpr int kDeathFrame2Threshold = 20;
+constexpr int kDeathFrame3Threshold = 80;
+constexpr int kDeathSparkleToggleBit = 0x08;
 
 constexpr std::uint32_t kWalkAnimPeriod = 4U;
 constexpr std::uint32_t kSprintAnimPeriod = 4U;
@@ -128,8 +135,19 @@ std::uint16_t PlayerState::SpriteId() const noexcept {
   return std::visit(
     Overloaded{
       [](const ExitingDoorMode&) noexcept { return kSpriteExitDoor; },
-      [this](const DyingMode&) noexcept {
-        return ApplyFacingMirror(kSpriteHurt, facing);
+      [](const DyingMode& dying) noexcept {
+        // START.EXE 1010:6053..6083 uses unmirrored frames 0x11 -> 0x12 ->
+        // 0x13.
+        const int elapsed = kPlayerDeathDurationFrames - dying.timer;
+        if (elapsed >= kDeathFrame3Threshold) {
+          return kSpriteDeath3;
+        }
+
+        if (elapsed >= kDeathFrame2Threshold) {
+          return kSpriteDeath2;
+        }
+
+        return kSpriteDeath1;
       },
       [this](const ClimbingMode&) noexcept {
         return kCocoClimbClip.SpriteIdAtTick(anim_tick, facing);
@@ -178,6 +196,25 @@ std::uint16_t PlayerState::SpriteId() const noexcept {
 }
 
 void PlayerState::EmitSprite(std::vector<SpriteDrawCmd>& queue) const {
+  if (
+    const auto* dying = std::get_if<DyingMode>(&mode);
+    dying != nullptr && dying->sparkle_active
+  ) {
+    const int elapsed = kPlayerDeathDurationFrames - dying->timer;
+    const std::uint16_t sparkle_id = (elapsed & kDeathSparkleToggleBit) != 0
+                                       ? kSpriteDeathSparkleA
+                                       : kSpriteDeathSparkleB;
+    queue.push_back(
+      {
+        .layer = RenderLayer::kPlayer,
+        .bank = SpriteBankId::kCharacter,
+        .sprite_id = sparkle_id,
+        .world_x = dying->sparkle_body.PixelX(),
+        .world_y = dying->sparkle_body.PixelY(),
+      }
+    );
+  }
+
   if (!IsVisible()) {
     return;
   }

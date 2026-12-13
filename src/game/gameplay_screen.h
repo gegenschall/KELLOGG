@@ -73,6 +73,10 @@ class GameplayScreen {
     return data_.has_value() ? &data_->world : nullptr;
   }
 
+  [[nodiscard]] world::LevelWorld* World() noexcept {
+    return data_.has_value() ? &data_->world : nullptr;
+  }
+
   [[nodiscard]] bool IsPaused() const noexcept {
     return data_.has_value() && data_->paused;
   }
@@ -83,6 +87,14 @@ class GameplayScreen {
 
   [[nodiscard]] std::optional<int> CheatLevelSelectCursor() const noexcept {
     return data_.has_value() ? data_->cheat_select_level : std::nullopt;
+  }
+
+  [[nodiscard]] bool IsSwitchBoothOpen() const noexcept {
+    return switch_booth_.IsOpen();
+  }
+
+  [[nodiscard]] int DisplayedHealthHalfHearts() const noexcept {
+    return data_.has_value() ? data_->displayed_health_half_hearts : 0;
   }
 
  private:
@@ -101,6 +113,10 @@ class GameplayScreen {
     std::uint32_t level_start_score = 0;
     std::uint16_t level_start_total_items = 0;
     std::optional<int> cheat_select_level;
+    int intro_fanfare_frames = 0;
+    int clear_fanfare_frames = 0;
+    int displayed_health_half_hearts = 0;
+    bool level_clear_pending = false;
     bool paused = false;
   };
 

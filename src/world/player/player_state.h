@@ -92,6 +92,8 @@ struct ClimbingMode {
 
 struct DyingMode {
   int timer = 0;
+  KinematicBody sparkle_body{};
+  bool sparkle_active = false;
 };
 
 struct ExitingDoorMode {

@@ -1,6 +1,7 @@
 #ifndef KELLOGG_WORLD_LEVEL_WORLD_H_
 #define KELLOGG_WORLD_LEVEL_WORLD_H_
 
+#include <optional>
 #include <vector>
 
 #include "assets/asset_types.h"
@@ -87,6 +88,19 @@ class LevelWorld {
     return timed_out_;
   }
 
+  [[nodiscard]] int WaterWaveOffset() const noexcept {
+    return water_wave_offset_;
+  }
+
+  [[nodiscard]] std::optional<int> WaterWorldY() const noexcept {
+    const std::optional<int> base = area_.WaterLine();
+    if (!base.has_value()) {
+      return std::nullopt;
+    }
+
+    return *base + water_wave_offset_;
+  }
+
  private:
   assets::TileMap initial_map_;
   assets::TileMap map_;
@@ -108,6 +122,8 @@ class LevelWorld {
   int timer_seconds_ = kInitialTimerSeconds;
   int timer_ticks_ = 0;
   bool timed_out_ = false;
+  int water_wave_phase_ = 0;
+  int water_wave_offset_ = 0;
 };
 
 }  // namespace kellogg::world

@@ -22,6 +22,9 @@ constexpr int kJumpHeadroomMargin = 10;
 constexpr std::int32_t kTonySprintAnimThreshold = 0x00028000;  // 2.5 px/f
 constexpr int kGroundJumpBufferFrames = 14;
 constexpr std::int32_t kDeathGravity = 0x00000800;  // 0.03125 px/f^2
+constexpr std::int32_t kDeathMaxFallVy = 0x00030000;
+constexpr std::int32_t kDeathSparkleGravity = 0x00000700;
+constexpr std::int32_t kDeathSparkleMaxFallVy = 0x00020000;
 constexpr int kHintProbeOffsetY = 48;
 
 void TryJumpLiftoff(WorldStepContext& ctx) noexcept {
@@ -77,10 +80,20 @@ void StepDyingMode(
   DyingMode& dying,
   PlayerStepEvents& events
 ) noexcept {
+  player.body.vy_fp =
+    std::min(player.body.vy_fp + kDeathGravity, kDeathMaxFallVy);
   player.body.x_fp += player.body.vx_fp;
   player.body.y_fp += player.body.vy_fp;
-  player.body.vy_fp =
-    std::min(player.body.vy_fp + kDeathGravity, kPlayerMaxFallVy);
+
+  if (dying.sparkle_active) {
+    dying.sparkle_body.vy_fp = std::min(
+      dying.sparkle_body.vy_fp + kDeathSparkleGravity,
+      kDeathSparkleMaxFallVy
+    );
+    dying.sparkle_body.x_fp += dying.sparkle_body.vx_fp;
+    dying.sparkle_body.y_fp += dying.sparkle_body.vy_fp;
+  }
+
   if (dying.timer > 0) {
     --dying.timer;
   }

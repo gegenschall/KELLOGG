@@ -455,13 +455,17 @@ TEST_CASE(
   REQUIRE_FALSE(player.RidingPlatformId().has_value());
   REQUIRE(interactables.BouncingFlakes().size() == 5U);
 
-  // Milk invincibility stays solid (no hurt blink) until timer expires.
+  // Both Milk invincibility and hurt invulnerability blink on (timer & 2) != 0
+  // matching START.EXE 1010:5ae4..5afe.
   GrantMilkInvincibility(player);
   REQUIRE(player.IsMilkInvincible());
   player.invuln_timer = 2;
+  REQUIRE_FALSE(player.IsVisible());
+  player.invuln_timer = 4;
   REQUIRE(player.IsVisible());
   player.milk_invincible = false;
   REQUIRE_FALSE(player.IsMilkInvincible());
+  player.invuln_timer = 2;
   REQUIRE_FALSE(player.IsVisible());
 
   // Bouncing flakes are erased once collected (no tombstone accumulation).
@@ -573,6 +577,35 @@ TEST_CASE(
   REQUIRE(hurt_on_timeout);
   REQUIRE(world.Player().IsDying());
 
+  // Death arc spawns floating sparkle (0x14/0x15) alongside unmirrored death
+  // frames 0x11 -> 0x12 -> 0x13 (START.EXE 1010:4e8c, 1010:6053).
+  std::vector<SpriteDrawCmd> death_queue;
+  world.EmitSprites(death_queue);
+  const auto has_sprite = [&](std::uint16_t sid) {
+    return std::ranges::any_of(death_queue, [&](const SpriteDrawCmd& cmd) {
+      return cmd.bank == SpriteBankId::kCharacter && cmd.sprite_id == sid;
+    });
+  };
+  REQUIRE(has_sprite(0x0011U));
+  REQUIRE((has_sprite(0x0014U) || has_sprite(0x0015U)));
+
+  for (int i = 0; i < 25; ++i) {
+    (void)world.Step(idle);
+  }
+
+  death_queue.clear();
+  world.EmitSprites(death_queue);
+  REQUIRE(has_sprite(0x0012U));
+  REQUIRE((has_sprite(0x0014U) || has_sprite(0x0015U)));
+
+  for (int i = 0; i < 65; ++i) {
+    (void)world.Step(idle);
+  }
+
+  death_queue.clear();
+  world.EmitSprites(death_queue);
+  REQUIRE(has_sprite(0x0013U));
+
   // RespawnAtStart resets timer, clears TimedOut, restores player health, and
   // clears per-level inventory (flakes, keys, vitamins).
   world.GrantAllKeys();
@@ -636,6 +669,37 @@ TEST_CASE(
   std::vector<SpriteDrawCmd> queue;
   world.EmitSprites(queue);
   REQUIRE_FALSE(queue.empty());
+
+  // Sinusoidal water_wave oscillates across [-4..+3] over 256 ticks and moves
+  // Smacks' buoyant surface height with the wave.
+  assets::AreaData wet_area = area;
+  wet_area.water_y = 120U;
+  wet_area.spawns[0] = {.raw_x = 48, .raw_y = 100};
+  LevelWorld wet_world(
+    assets::WorldId::kWorld1,
+    MakeBlankMap(40, 20),
+    wet_area,
+    assets::CharacterId::kSmacks,
+    kPlayerMaxHealth
+  );
+  int min_wave = 0;
+  int max_wave = 0;
+  int min_smacks_y = 1000;
+  int max_smacks_y = 0;
+  for (int i = 0; i < 260; ++i) {
+    (void)wet_world.Step(idle);
+    min_wave = std::min(min_wave, wet_world.WaterWaveOffset());
+    max_wave = std::max(max_wave, wet_world.WaterWaveOffset());
+    if (wet_world.Player().IsInWater() && i >= 40) {
+      const int sy = wet_world.Player().body.PixelY();
+      min_smacks_y = std::min(min_smacks_y, sy);
+      max_smacks_y = std::max(max_smacks_y, sy);
+    }
+  }
+
+  REQUIRE(min_wave == -4);
+  REQUIRE(max_wave == 3);
+  REQUIRE(max_smacks_y - min_smacks_y >= 5);
 }
 
 TEST_CASE(

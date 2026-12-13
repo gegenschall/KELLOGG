@@ -1,5 +1,8 @@
 #include "world/level_world.h"
 
+#include <cmath>
+#include <numbers>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -22,6 +25,22 @@ namespace kellogg::world {
 namespace {
 
 constexpr int kTicksPerSecond = engine::kTickRateHz;
+// START.EXE 1010:5079..5092: phase += 8 & 0x7FF, sin_table[phase] >> 5.
+constexpr int kWaterWavePhaseStep = 8;
+constexpr int kWaterWavePhaseMask = 2047;
+constexpr double kWaterWavePeriod = 2048.0;
+constexpr double kTwoPiMultiplier = 2.0;
+constexpr double kSineTableMaxAmp = 127.0;
+constexpr int kWaterWaveRightShift = 5;
+
+[[nodiscard]] int ComputeWaterWaveOffset(int phase) noexcept {
+  const double rad =
+    (static_cast<double>(phase & kWaterWavePhaseMask) / kWaterWavePeriod) *
+    (kTwoPiMultiplier * std::numbers::pi);
+  const auto sample =
+    static_cast<int>(std::lround(std::sin(rad) * kSineTableMaxAmp));
+  return sample >> kWaterWaveRightShift;
+}
 
 }  // namespace
 
@@ -60,6 +79,10 @@ LevelWorld::LevelWorld(
 WorldStepResult LevelWorld::Step(const engine::InputState& input) {
   WorldStepResult result{};
 
+  water_wave_phase_ =
+    (water_wave_phase_ + kWaterWavePhaseStep) & kWaterWavePhaseMask;
+  water_wave_offset_ = ComputeWaterWaveOffset(water_wave_phase_);
+
   // Level timer (599 -> 0 s, 70 ticks/sec).
   if (player_.IsActive()) {
     ++timer_ticks_;
@@ -83,7 +106,7 @@ WorldStepResult LevelWorld::Step(const engine::InputState& input) {
         .map = map_,
         .collision = collision_,
         .camera = camera_,
-        .water_world_y = area_.WaterLine(),
+        .water_world_y = WaterWorldY(),
       },
     .player = player_,
     .inventory = inventory_,

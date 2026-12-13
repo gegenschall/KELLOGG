@@ -162,7 +162,7 @@ void DrawHud(
     .flakes = inv.collected_flakes,
     .keys_mask = inv.keys_mask,
     .score = view.run_state.score,
-    .health_half_hearts = view.world.Player().health,
+    .health_half_hearts = view.displayed_health_half_hearts,
     .lives = view.run_state.lives,
     .timer_seconds = view.world.TimerSeconds(),
   };
@@ -178,7 +178,7 @@ void DrawHud(
 
 void RenderGameplay(engine::Blitter& blitter, const GameplayRenderView& view) {
   const world::CameraState& camera = view.world.Camera();
-  const std::optional<int> water_world_y = view.world.Area().WaterLine();
+  const std::optional<int> water_world_y = view.world.WaterWorldY();
   const int water_screen_y = water_world_y.has_value()
                                ? (*water_world_y - camera.y)
                                : presentation::kNoWaterLine;

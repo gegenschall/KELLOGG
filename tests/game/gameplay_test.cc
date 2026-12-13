@@ -27,6 +27,7 @@
 #include "world/enemies/enemy_types.h"
 #include "world/entity_ids.h"
 #include "world/level_world.h"
+#include "world/player/player_state.h"
 #include "world/render_queue.h"
 
 namespace kellogg::game {
@@ -520,7 +521,7 @@ TEST_CASE(
   REQUIRE(screen.World() != nullptr);
   REQUIRE(
     synth.CurrentSubsong() ==
-    audio::MusicSpec(audio::MusicTrack::kNatur1).subsong
+    audio::MusicSpec(audio::MusicTrack::kTonyFanfare).subsong
   );
 
   // Walk slightly left under the first '?' block (tx=10, ty=23) and jump.
@@ -581,6 +582,161 @@ TEST_CASE(
     synth.CurrentSubsong() ==
     audio::MusicSpec(audio::MusicTrack::kNatur1).subsong
   );
+}
+
+TEST_CASE(
+  "GameplayScreen plays character fanfares, switch booth music, and steps HUD "
+  "hearts",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  const assets::MenuAssets menu_assets = assets::LoadMenuAssets(archive);
+  const assets::HudAssets hud = assets::LoadHudAssets(archive);
+  const assets::GameplaySpriteAssets gameplay_sprites =
+    assets::LoadGameplaySpriteAssets(archive);
+  const assets::SwitchBoothAssets switch_booth_assets =
+    assets::LoadSwitchBoothAssets(archive);
+  const assets::ChocosDialogAssets chocos_assets =
+    assets::LoadChocosDialogAssets(archive);
+  const assets::SmallFontAssets font = assets::LoadSmallFontAssets(archive);
+  audio::TfmxSynthesizer synth;
+  AudioController audio(archive, synth);
+  RunState run_state;
+
+  GameplayScreen screen(
+    archive,
+    menu_assets,
+    hud,
+    gameplay_sprites,
+    switch_booth_assets,
+    chocos_assets,
+    font,
+    Strings(Locale::kGerman),
+    audio,
+    run_state
+  );
+
+  // Level 8 (W2L1, Coco): plays Coco fanfare (subsong 12, 215 ticks), steps
+  // HUD hearts +1 half-heart/tick from 0 -> 12, then switches to kUrwald1.
+  (void)screen.Enter(8);
+  REQUIRE(screen.DisplayedHealthHalfHearts() == 0);
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kCocoFanfare).subsong
+  );
+  for (int i = 1; i <= world::kPlayerMaxHealth; ++i) {
+    (void)screen.Tick({});
+    REQUIRE(screen.DisplayedHealthHalfHearts() == i);
+  }
+
+  for (
+    int i = world::kPlayerMaxHealth; i < audio::kCocoFanfareFrames - 1; ++i
+  ) {
+    (void)screen.Tick({});
+  }
+
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kCocoFanfare).subsong
+  );
+  (void)screen.Tick({});
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kUrwald1).subsong
+  );
+
+  // Level 15 (W3L1, Toucan): plays Toucan fanfare (subsong 13, 335 ticks).
+  (void)screen.Enter(15);
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kToucanFanfare).subsong
+  );
+  for (int i = 0; i < audio::kToucanFanfareFrames; ++i) {
+    (void)screen.Tick({});
+  }
+
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kBurg1).subsong
+  );
+
+  // W1L0: Switch Booth switches music to kOverworld and restores kNatur1 on
+  // close; Exit Door plays Smacks clear fanfare before returning kCompleted.
+  (void)screen.Enter(kTutorialLevelNumber);
+  const auto find_entity = [&](std::uint8_t tid) {
+    const auto& ents = screen.World()->Area().entities;
+    const auto it = std::ranges::find_if(ents, [tid](const auto& e) {
+      return e.type_id == tid;
+    });
+    REQUIRE(it != ents.end());
+    return *it;
+  };
+
+  const auto switch_door = find_entity(world::kEntitySwitchDoor);
+  screen.World()->TeleportPlayer(
+    static_cast<int>(switch_door.x) + 16,
+    static_cast<int>(switch_door.y) + 24
+  );
+  for (int i = 0; i < 30 && !screen.World()->Player().IsGrounded(); ++i) {
+    (void)screen.Tick({});
+  }
+
+  REQUIRE(screen.World()->Player().IsGrounded());
+  engine::InputState press_alt;
+  press_alt.special = true;
+  press_alt.special_pressed = true;
+  (void)screen.Tick(press_alt);
+  REQUIRE(screen.IsSwitchBoothOpen());
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kOverworld).subsong
+  );
+
+  // Select Smacks (right once from Tony) and confirm -> restores kNatur1.
+  engine::InputState press_right;
+  press_right.right = true;
+  press_right.right_pressed = true;
+  (void)screen.Tick(press_right);
+  engine::InputState press_confirm;
+  press_confirm.confirm = true;
+  press_confirm.confirm_pressed = true;
+  (void)screen.Tick(press_confirm);
+  REQUIRE_FALSE(screen.IsSwitchBoothOpen());
+  REQUIRE(screen.World()->Player().character == assets::CharacterId::kSmacks);
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kNatur1).subsong
+  );
+
+  // Enter Exit Door -> 70-tick walk-in -> Smacks clear fanfare (370 ticks) ->
+  // kCompletedLevel.
+  const auto exit_door = find_entity(world::kEntityExitDoor);
+  screen.World()->TeleportPlayer(
+    static_cast<int>(exit_door.x) + 16,
+    static_cast<int>(exit_door.y) + 24
+  );
+  for (int i = 0; i < 30 && !screen.World()->Player().IsGrounded(); ++i) {
+    (void)screen.Tick({});
+  }
+
+  REQUIRE(screen.World()->Player().IsGrounded());
+  (void)screen.Tick(press_alt);
+  REQUIRE(screen.World()->Player().IsExitingDoor());
+  for (int i = 0; i < world::kPlayerExitDoorFrames - 1; ++i) {
+    const GameplayStepResult res = screen.Tick({});
+    REQUIRE(res.action == GameplayAction::kNone);
+  }
+
+  REQUIRE(
+    synth.CurrentSubsong() ==
+    audio::MusicSpec(audio::MusicTrack::kSmacksFanfare).subsong
+  );
+  for (int i = 0; i < audio::kSmacksFanfareFrames - 1; ++i) {
+    REQUIRE(screen.Tick({}).action == GameplayAction::kNone);
+  }
+
+  REQUIRE(screen.Tick({}).action == GameplayAction::kCompletedLevel);
 }
 
 }  // namespace

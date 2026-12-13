@@ -20,10 +20,12 @@ constexpr int kSmacksWaterOffset = 22;
 constexpr int kToucanStandingHeight = 32;
 constexpr int kToucanWaterOffset = 14;
 
-constexpr std::int32_t kKnockbackVx = 0x00018000;     // 1.5 px/f
-constexpr std::int32_t kKnockbackVy = -0x00028000;    // -2.5 px/f
-constexpr std::int32_t kDeathLaunchVy = -0x00020000;  // -2.0 px/f
-constexpr std::int32_t kDeathDriftVx = -0x00010000;   // -1.0 px/f
+constexpr std::int32_t kKnockbackVx = 0x00018000;            // 1.5 px/f
+constexpr std::int32_t kKnockbackVy = -0x00028000;           // -2.5 px/f
+constexpr std::int32_t kDeathLaunchVy = -0x00020000;         // -2.0 px/f
+constexpr std::int32_t kDeathDriftVx = -0x00010000;          // -1.0 px/f
+constexpr std::int32_t kDeathSparkleLaunchVy = -0x00020000;  // -2.0 px/f
+constexpr std::int32_t kDeathSparkleDriftVx = -0x0000A000;   // -0.625 px/f
 
 constexpr std::array<CharacterTraits, assets::kCharacterCount>
   kCharacterTraits = {{
@@ -96,7 +98,8 @@ Box PlayerState::Hitbox() const noexcept {
 }
 
 bool PlayerState::IsVisible() const noexcept {
-  if (invuln_timer > 0 && !IsMilkInvincible() && !IsDying()) {
+  // Matches START.EXE 1010:5ae4..5afe: both hurt and Milk Bottle invuln blink.
+  if (invuln_timer > 0 && !IsDying()) {
     return (invuln_timer & kInvulnBlinkMask) == 0;
   }
 
@@ -208,7 +211,16 @@ void StartPlayerDeath(PlayerState& player) noexcept {
   player.health = 0;
   player.body.vx_fp = kDeathDriftVx;
   player.body.vy_fp = kDeathLaunchVy;
-  player.mode = DyingMode{.timer = kPlayerDeathDurationFrames};
+  KinematicBody sparkle{};
+  sparkle.x_fp = player.body.x_fp;
+  sparkle.y_fp = player.body.y_fp;
+  sparkle.vx_fp = kDeathSparkleDriftVx;
+  sparkle.vy_fp = kDeathSparkleLaunchVy;
+  player.mode = DyingMode{
+    .timer = kPlayerDeathDurationFrames,
+    .sparkle_body = sparkle,
+    .sparkle_active = true,
+  };
 }
 
 void StartPlayerExitDoor(PlayerState& player) noexcept {
