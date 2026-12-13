@@ -5,6 +5,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -132,6 +133,7 @@ struct GameSession::State {
         overworld(overworld_assets, audio, run_state),
         gameplay(
           archive,
+          menu_assets,
           hud_assets,
           gameplay_sprites,
           switch_booth_assets,
@@ -274,19 +276,28 @@ struct GameSession::State {
       case Mode::kGameplay: {
         const GameplayStepResult res = gameplay.Tick(input);
         if (res.action == GameplayAction::kCompletedLevel) {
-          run_state.score +=
-            static_cast<std::uint32_t>(run_state.flakes) * kPointsPerFlakeBonus;
-          if (
-            res.total_vitamins > 0 &&
-            std::popcount(res.collected_vitamins_mask) >= res.total_vitamins
-          ) {
-            ++run_state.lives;
-          }
-
           const int cleared_level = gameplay.LevelNumber();
           if (cleared_level == kTutorialLevelNumber) {
             GoToMainMenu(kMenuFadeFrames);
           } else {
+            run_state.score += static_cast<std::uint32_t>(run_state.flakes) *
+                               kPointsPerFlakeBonus;
+            const std::uint32_t updated_items =
+              static_cast<std::uint32_t>(run_state.total_items) +
+              static_cast<std::uint32_t>(run_state.flakes);
+            run_state.total_items =
+              static_cast<std::uint16_t>(std::min<std::uint32_t>(
+                updated_items,
+                std::numeric_limits<std::uint16_t>::max()
+              ));
+            run_state.flakes = 0;
+            if (
+              res.total_vitamins > 0 &&
+              std::popcount(res.collected_vitamins_mask) >= res.total_vitamins
+            ) {
+              ++run_state.lives;
+            }
+
             Go(
               Mode::kOverworld,
               TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
@@ -302,7 +313,7 @@ struct GameSession::State {
           }
         } else if (res.action == GameplayAction::kSecretWarp) {
           const int target_level =
-            std::clamp(res.secret_warp_level, 1, assets::kCampaignLevelCount);
+            std::clamp(res.warp_level, 1, assets::kCampaignLevelCount);
           Go(
             Mode::kGameplay,
             TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
@@ -310,6 +321,24 @@ struct GameSession::State {
               run_state.level = target_level;
               run_state.UnlockForLevel(run_state.level);
               return gameplay.Enter(run_state.level);
+            }
+          );
+        } else if (res.action == GameplayAction::kCheatWarp) {
+          const int target_level = std::clamp(
+            res.warp_level,
+            kTutorialLevelNumber,
+            assets::kCampaignLevelCount
+          );
+          Go(
+            Mode::kGameplay,
+            TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
+            [this, target_level] {
+              if (target_level != kTutorialLevelNumber) {
+                run_state.level = target_level;
+                run_state.UnlockForLevel(run_state.level);
+              }
+
+              return gameplay.Enter(target_level);
             }
           );
         } else if (

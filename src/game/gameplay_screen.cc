@@ -2,7 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <format>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -24,6 +28,7 @@
 #include "game/screen_navigator.h"
 #include "game/switch_booth_overlay.h"
 #include "presentation/palette.h"
+#include "presentation/small_font_renderer.h"
 #include "world/entity_ids.h"
 #include "world/level_world.h"
 #include "world/world_context.h"
@@ -32,6 +37,76 @@ namespace kellogg::game {
 namespace {
 
 constexpr int kDoorWarpFadeFrames = 14;
+
+static_assert(
+  kCheatLevelCount == static_cast<std::size_t>(assets::kCampaignLevelCount) + 1U
+);
+
+constexpr int kCheatSelectTitleY = 46;
+constexpr int kCheatSelectPromptLine1Y = 66;
+constexpr int kCheatSelectPromptLine2Y = 76;
+constexpr int kCheatSelectLevelY = 100;
+constexpr int kCheatSelectHintY = 124;
+
+void RenderCheatLevelSelect(
+  engine::Blitter& blitter,
+  const assets::MenuAssets& menu_assets,
+  const assets::SmallFontAssets& small_font,
+  const GameStrings& strings,
+  int selected_level
+) {
+  DrawMenuBackdrop(blitter, menu_assets, false);
+  presentation::DrawSmallTextCentered(
+    blitter,
+    small_font,
+    kScreenCenterX,
+    kCheatSelectTitleY,
+    strings.cheat_level_select_title,
+    kCompactFontAdvance
+  );
+  presentation::DrawSmallTextCentered(
+    blitter,
+    small_font,
+    kScreenCenterX,
+    kCheatSelectPromptLine1Y,
+    strings.cheat_level_select_prompt_line1,
+    kCompactFontAdvance
+  );
+  presentation::DrawSmallTextCentered(
+    blitter,
+    small_font,
+    kScreenCenterX,
+    kCheatSelectPromptLine2Y,
+    strings.cheat_level_select_prompt_line2,
+    kCompactFontAdvance
+  );
+
+  const int clamped = std::clamp(
+    selected_level,
+    kTutorialLevelNumber,
+    assets::kCampaignLevelCount
+  );
+  const std::string level_line = std::format(
+    "{:02} - {}",
+    clamped,
+    strings.cheat_level_names[static_cast<std::size_t>(clamped)]
+  );
+  presentation::DrawSmallTextCentered(
+    blitter,
+    small_font,
+    kScreenCenterX,
+    kCheatSelectLevelY,
+    level_line
+  );
+  presentation::DrawSmallTextCentered(
+    blitter,
+    small_font,
+    kScreenCenterX,
+    kCheatSelectHintY,
+    strings.cheat_level_select_hint,
+    kCompactFontAdvance
+  );
+}
 
 struct WorldEventSfx {
   world::WorldEvent event;
@@ -59,6 +134,7 @@ constexpr std::array<WorldEventSfx, 14> kWorldEventSfxMap = {{
 
 GameplayScreen::GameplayScreen(
   const assets::FloppyArchive& archive,
+  const assets::MenuAssets& menu_assets,
   const assets::HudAssets& hud_assets,
   const assets::GameplaySpriteAssets& sprite_assets,
   const assets::SwitchBoothAssets& switch_booth_assets,
@@ -69,12 +145,16 @@ GameplayScreen::GameplayScreen(
   RunState& run_state
 ) noexcept
     : archive_(archive),
+      menu_assets_(menu_assets),
       hud_assets_(hud_assets),
       sprite_assets_(sprite_assets),
       small_font_(small_font),
       strings_(strings),
       audio_(audio),
       run_state_(run_state),
+      menu_palette_(
+        presentation::ToRgbaPalette(menu_assets.background.palette)
+      ),
       switch_booth_(switch_booth_assets, small_font, strings),
       chocos_dialog_(chocos_assets, small_font, strings) {}
 
@@ -82,6 +162,10 @@ const engine::RgbaPalette& GameplayScreen::ActivePalette() const noexcept {
   if (!data_.has_value()) {
     static constexpr engine::RgbaPalette kEmptyPalette{};
     return kEmptyPalette;
+  }
+
+  if (data_->cheat_select_level.has_value()) {
+    return menu_palette_;
   }
 
   if (switch_booth_.IsOpen()) {
@@ -132,6 +216,10 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
       ),
       .base_palette = base_palette,
       .warp_nav = {},
+      .level_start_score = run_state_.score,
+      .level_start_total_items = run_state_.total_items,
+      .cheat_select_level = std::nullopt,
+      .paused = false,
     }
   );
   data_->warp_nav.SetImmediatePalette(data_->base_palette);
@@ -146,6 +234,12 @@ void GameplayScreen::SyncRunState(const Data& data) noexcept {
   run_state_.health = data.world.Player().health;
   run_state_.flakes =
     static_cast<std::uint16_t>(data.world.Inventory().collected_flakes);
+}
+
+void GameplayScreen::RestoreLevelStartSnapshot(const Data& data) noexcept {
+  run_state_.score = data.level_start_score;
+  run_state_.total_items = data.level_start_total_items;
+  run_state_.flakes = 0;
 }
 
 void GameplayScreen::SwitchCharacter(assets::CharacterId next_character) {
@@ -175,12 +269,12 @@ void GameplayScreen::ApplyWorldFeedback(
 
 GameplayStepResult GameplayScreen::MakeResult(
   GameplayAction action,
-  int secret_warp_level
+  int warp_level
 ) const noexcept {
   const Data& d = *data_;
   return {
     .action = action,
-    .secret_warp_level = secret_warp_level,
+    .warp_level = warp_level,
     .collected_vitamins_mask = d.world.Inventory().vitamins_mask,
     .total_vitamins = static_cast<int>(d.world.Area().vitamin_count),
   };
@@ -192,6 +286,30 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
   }
 
   Data& d = *data_;
+
+  if (d.cheat_select_level.has_value()) {
+    if (input.back_pressed) {
+      d.cheat_select_level.reset();
+      return {};
+    }
+
+    if (input.up_pressed) {
+      d.cheat_select_level =
+        WrapIndex(*d.cheat_select_level, 1, static_cast<int>(kCheatLevelCount));
+    } else if (input.down_pressed) {
+      d.cheat_select_level = WrapIndex(
+        *d.cheat_select_level,
+        -1,
+        static_cast<int>(kCheatLevelCount)
+      );
+    } else if (input.confirm_pressed || input.special_pressed) {
+      const int chosen = *d.cheat_select_level;
+      d.cheat_select_level.reset();
+      return MakeResult(GameplayAction::kCheatWarp, chosen);
+    }
+
+    return {};
+  }
 
   if (switch_booth_.IsOpen()) {
     if (
@@ -214,7 +332,12 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
   }
 
   if (input.back_pressed) {
-    SyncRunState(d);
+    // Restore level-start score/items (FUN_1000_0773) and keep returning to
+    // the map even on lives == 1 (matching READ.ME; see QUIRKS.md).
+    RestoreLevelStartSnapshot(d);
+    run_state_.character = d.world.Player().character;
+    run_state_.health =
+      std::max(d.world.Player().health, world::kPlayerMinRespawnHealth);
     return MakeResult(
       d.level_number == kTutorialLevelNumber ? GameplayAction::kExitToMenu
                                              : GameplayAction::kExitToOverworld
@@ -230,16 +353,33 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
     return {};
   }
 
-  if (
-    run_state_.cheats && input.digit_pressed >= '1' &&
-    input.digit_pressed <= '4'
-  ) {
-    const auto idx = static_cast<std::uint8_t>(input.digit_pressed - '1');
-    SwitchCharacter(static_cast<assets::CharacterId>(idx));
-  }
-
   if (d.warp_nav.Step(false)) {
     return {};
+  }
+
+  // Original START.EXE in-game cheat hotkeys (Code1 1000:0d1f..0d66).
+  if (run_state_.cheats && d.world.Player().IsActive()) {
+    switch (input.digit_pressed) {
+      case '1':
+        d.world.RestoreFullHealth();
+        SyncRunState(d);
+        break;
+      case '2':
+        SyncRunState(d);
+        return MakeResult(GameplayAction::kCompletedLevel);
+      case '3':
+        d.world.GrantAllKeys();
+        break;
+      case '4':
+        d.cheat_select_level = std::clamp(
+          d.level_number,
+          kTutorialLevelNumber,
+          assets::kCampaignLevelCount
+        );
+        return {};
+      default:
+        break;
+    }
   }
 
   const world::WorldStepResult step = d.world.Step(input);
@@ -286,6 +426,7 @@ GameplayStepResult GameplayScreen::Tick(const engine::InputState& input) {
   }
 
   if (step.death_finished) {
+    RestoreLevelStartSnapshot(d);
     --run_state_.lives;
     if (run_state_.lives <= 0) {
       run_state_.lives = 0;
@@ -312,12 +453,23 @@ void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
   framebuffer.Clear(0);
   engine::Blitter blitter(framebuffer);
 
+  const Data& d = *data_;
+  if (d.cheat_select_level.has_value()) {
+    RenderCheatLevelSelect(
+      blitter,
+      menu_assets_,
+      small_font_,
+      strings_,
+      *d.cheat_select_level
+    );
+    return;
+  }
+
   if (switch_booth_.IsOpen()) {
     switch_booth_.Render(blitter, run_state_);
     return;
   }
 
-  const Data& d = *data_;
   RenderGameplay(
     blitter,
     {

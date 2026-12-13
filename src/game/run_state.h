@@ -60,6 +60,7 @@ struct RunState {
   int health = world::kPlayerMaxHealth;
   std::uint32_t score = 0;
   std::uint16_t flakes = 0;
+  std::uint16_t total_items = 0;
   std::uint8_t unlocked_chars_mask = kInitialUnlockedCharactersMask;
   bool cheats = false;
 
@@ -70,6 +71,7 @@ struct RunState {
     health = world::kPlayerMaxHealth;
     score = 0;
     flakes = 0;
+    total_items = 0;
     unlocked_chars_mask = kInitialUnlockedCharactersMask;
   }
 
