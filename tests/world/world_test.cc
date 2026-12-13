@@ -339,6 +339,77 @@ TEST_CASE("PlayerController FSM handles Smacks, Toucan Sam, and Coco modes") {
   REQUIRE(coco.IsGrounded());
 }
 
+TEST_CASE("Tony standing jump height and water damage bounce match START.EXE") {
+  const TileCollision w1(assets::WorldId::kWorld1);
+  assets::TileMap map = MakeBlankMap(20, 20);
+  for (int x = 0; x < 20; ++x) {
+    map.SetWord(x, 12, 0x05U);
+  }
+
+  // Standing full jump on flat ground: 83.25 px apex (START.EXE 1010:56da).
+  PlayerState tony;
+  ResetPlayerAt(tony, assets::CharacterId::kTony, 80, 192, kPlayerMaxHealth);
+  tony.mode = GroundedMode{};
+  TestWorldContext test_ctx;
+  WorldStepContext ground_ctx = test_ctx.Bind(map, w1, tony);
+
+  engine::InputState hold_jump;
+  hold_jump.confirm = true;
+  hold_jump.confirm_pressed = true;
+  std::int32_t min_y_fp = tony.body.y_fp;
+  for (int i = 0; i < 60; ++i) {
+    (void)StepPlayerController(ground_ctx, hold_jump);
+    hold_jump.confirm_pressed = false;
+    min_y_fp = std::min(min_y_fp, tony.body.y_fp);
+  }
+
+  // 83.25 px = 0x00534000 in 16.16 fixed point.
+  REQUIRE(FixedFromPx(192) - min_y_fp == 0x00534000);
+
+  // Water bounce: triggers at water_y + 20, applies 2 HP damage, and launches
+  // with full jump impulse on the first hit (clearing a ledge 32 px above).
+  assets::TileMap open_map = MakeBlankMap(20, 20);
+  const int water_y = 200;
+  ResetPlayerAt(
+    tony,
+    assets::CharacterId::kTony,
+    80,
+    water_y + 18,
+    kPlayerMaxHealth
+  );
+  tony.body.vy_fp = kPlayerMaxFallVy;
+  test_ctx.feedback = {};
+  WorldStepContext water_ctx = test_ctx.Bind(open_map, w1, tony, water_y);
+
+  const engine::InputState idle;
+  (void)StepPlayerController(water_ctx, idle);
+  REQUIRE(tony.health == kPlayerMaxHealth - 2);
+  REQUIRE(tony.body.vy_fp == kPlayerJumpVy);
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kPlayerHurt));
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kJump));
+
+  // Holding jump rises 83.25 px from water_y + 22 -> well above water_y - 32.
+  engine::InputState water_jump;
+  water_jump.confirm = true;
+  std::int32_t water_min_y_fp = tony.body.y_fp;
+  for (int i = 0; i < 45; ++i) {
+    (void)StepPlayerController(water_ctx, water_jump);
+    water_min_y_fp = std::min(water_min_y_fp, tony.body.y_fp);
+  }
+
+  REQUIRE(PxFromFixed(water_min_y_fp) < water_y - 32);
+
+  // Fatal water hit enters DyingMode without launching.
+  ResetPlayerAt(tony, assets::CharacterId::kTony, 80, water_y + 18, 2);
+  tony.health = 2;
+  tony.body.vy_fp = kPlayerMaxFallVy;
+  test_ctx.feedback = {};
+  (void)StepPlayerController(water_ctx, idle);
+  REQUIRE(tony.IsDying());
+  REQUIRE(test_ctx.feedback.Has(WorldEvent::kPlayerHurt));
+  REQUIRE_FALSE(test_ctx.feedback.Has(WorldEvent::kJump));
+}
+
 TEST_CASE(
   "TileEffects, MovingPlatforms, Doors, Interactables, Projectiles cooperate"
 ) {

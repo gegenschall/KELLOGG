@@ -34,7 +34,9 @@ inline constexpr int kPlayerDeathDurationFrames = 350;
 inline constexpr int kPlayerExitDoorFrames = 70;
 inline constexpr int kPlayerHalfWidth = 10;
 inline constexpr int kDefaultStandingHeight = 40;
-inline constexpr int kDefaultWaterOffset = 42;
+// START.EXE 1010:55e5: water-hit threshold is (Y - 20) >= water_y + wave
+// (es:[di+0x6a] = 0x2a is only read by the swim/float buoyancy path).
+inline constexpr int kDefaultWaterOffset = 20;
 inline constexpr int kLookDownHoldFrames = 140;
 
 enum class WaterPolicy : std::uint8_t {
