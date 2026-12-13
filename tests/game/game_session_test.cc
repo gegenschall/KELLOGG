@@ -307,6 +307,7 @@ TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
   run.health = 4;
   run.score = 9999U;
   run.flakes = 42U;
+  run.total_items = 123U;
   run.unlocked_chars_mask = kAllUnlockedCharactersMask;
   run.cheats = true;
   run.ResetForNewGame();
@@ -316,6 +317,7 @@ TEST_CASE("OverworldData exposes all 21 sequential level nodes") {
   REQUIRE(run.health == world::kPlayerMaxHealth);
   REQUIRE(run.score == 0U);
   REQUIRE(run.flakes == 0U);
+  REQUIRE(run.total_items == 0U);
   REQUIRE(run.unlocked_chars_mask == kInitialUnlockedCharactersMask);
   REQUIRE(run.cheats);
 
@@ -542,12 +544,33 @@ TEST_CASE(
     REQUIRE(session.Run().character == assets::CharacterId::kTony);
     session.Render();
 
-    // Confirm on Overworld enters Gameplay with level music; Back returns.
+    // Confirm on Overworld enters Gameplay; test cheat level select ('4')
+    // warping to Level 15 (W3L1, Toucan Sam) and instant clear ('2') advancing
+    // to Level 16 on Overworld.
     session.Tick(PressConfirm());
     REQUIRE(AdvanceUntil(session, GameScreen::kGameplay, 100));
     session.Render();
-    session.Tick(PressBack());
+
+    engine::InputState cheat_4;
+    cheat_4.digit_pressed = '4';
+    session.Tick(cheat_4);
+    for (int step = 0; step < 9; ++step) {
+      session.Tick(PressUp());
+    }
+
+    session.Render();
+    session.Tick(PressConfirm());
+    AdvanceTicks(session, 50);
+    REQUIRE(session.Screen() == GameScreen::kGameplay);
+    REQUIRE(session.Run().level == 15);
+    REQUIRE(session.Run().character == assets::CharacterId::kToucan);
+    REQUIRE(session.Run().IsCharacterUnlocked(assets::CharacterId::kToucan));
+
+    engine::InputState cheat_2;
+    cheat_2.digit_pressed = '2';
+    session.Tick(cheat_2);
     REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
+    REQUIRE(session.Run().level == 16);
 
     session.Tick(PressBack());
     REQUIRE(AdvanceUntil(session, GameScreen::kMainMenu, 100));

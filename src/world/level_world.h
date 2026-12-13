@@ -50,6 +50,8 @@ class LevelWorld {
   void TeleportPlayer(int world_x, int world_y);
   void RespawnAtStart(int health);
   void SwitchCharacter(assets::CharacterId next_character) noexcept;
+  void RestoreFullHealth() noexcept;
+  void GrantAllKeys() noexcept;
 
   void EmitSprites(std::vector<SpriteDrawCmd>& queue) const;
 
@@ -86,6 +88,7 @@ class LevelWorld {
   }
 
  private:
+  assets::TileMap initial_map_;
   assets::TileMap map_;
   assets::AreaData area_;
   TileCollision collision_;

@@ -18,6 +18,7 @@ inline constexpr std::size_t kNoticeLineCount = 11;
 inline constexpr std::size_t kRollingCreditCount = 12;
 inline constexpr std::size_t kManualPageCount = 3;
 inline constexpr std::size_t kSoundTestMusicCount = 14;
+inline constexpr std::size_t kCheatLevelCount = 22;
 
 struct PositionedLine {
   int y = 0;
@@ -51,6 +52,12 @@ struct GameStrings {
   std::string_view switch_character_prompt;
   std::string_view chocos_button_next;
   std::string_view chocos_button_end;
+
+  std::string_view cheat_level_select_title;
+  std::string_view cheat_level_select_prompt_line1;
+  std::string_view cheat_level_select_prompt_line2;
+  std::string_view cheat_level_select_hint;
+  std::array<std::string_view, kCheatLevelCount> cheat_level_names;
 };
 
 [[nodiscard]] const GameStrings& Strings(

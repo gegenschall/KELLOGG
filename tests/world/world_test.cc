@@ -573,12 +573,20 @@ TEST_CASE(
   REQUIRE(hurt_on_timeout);
   REQUIRE(world.Player().IsDying());
 
-  // RespawnAtStart resets timer, clears TimedOut, and restores player health.
+  // RespawnAtStart resets timer, clears TimedOut, restores player health, and
+  // clears per-level inventory (flakes, keys, vitamins).
+  world.GrantAllKeys();
+  REQUIRE(world.Inventory().keys_mask == assets::kAllKeysMask);
   world.RespawnAtStart(kPlayerMinRespawnHealth);
   REQUIRE(world.TimerSeconds() == 1);
   REQUIRE_FALSE(world.TimedOut());
   REQUIRE(world.Player().IsActive());
   REQUIRE(world.Player().health == kPlayerMinRespawnHealth);
+  REQUIRE(world.Inventory().keys_mask == 0U);
+  REQUIRE(world.Inventory().collected_flakes == 0);
+
+  world.RestoreFullHealth();
+  REQUIRE(world.Player().health == kPlayerMaxHealth);
 
   // Settle onto floor, then activate exit door -> ExitingDoorMode completes.
   for (int i = 0; i < 20; ++i) {

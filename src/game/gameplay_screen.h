@@ -27,6 +27,7 @@ enum class GameplayAction : std::uint8_t {
   kNone,
   kCompletedLevel,
   kSecretWarp,
+  kCheatWarp,
   kGameOver,
   kExitToOverworld,
   kExitToMenu,
@@ -34,7 +35,7 @@ enum class GameplayAction : std::uint8_t {
 
 struct GameplayStepResult {
   GameplayAction action = GameplayAction::kNone;
-  int secret_warp_level = 0;
+  int warp_level = 0;
   std::uint8_t collected_vitamins_mask = 0;
   int total_vitamins = 0;
 };
@@ -47,6 +48,7 @@ class GameplayScreen {
  public:
   GameplayScreen(
     const assets::FloppyArchive& archive,
+    const assets::MenuAssets& menu_assets,
     const assets::HudAssets& hud_assets,
     const assets::GameplaySpriteAssets& sprite_assets,
     const assets::SwitchBoothAssets& switch_booth_assets,
@@ -79,6 +81,10 @@ class GameplayScreen {
     return chocos_dialog_;
   }
 
+  [[nodiscard]] std::optional<int> CheatLevelSelectCursor() const noexcept {
+    return data_.has_value() ? data_->cheat_select_level : std::nullopt;
+  }
+
  private:
   struct Data {
     int level_number = 1;
@@ -92,18 +98,23 @@ class GameplayScreen {
     engine::RgbaPalette base_palette{};
     ScreenNavigator warp_nav;
 
+    std::uint32_t level_start_score = 0;
+    std::uint16_t level_start_total_items = 0;
+    std::optional<int> cheat_select_level;
     bool paused = false;
   };
 
   void SwitchCharacter(assets::CharacterId next_character);
   void SyncRunState(const Data& data) noexcept;
+  void RestoreLevelStartSnapshot(const Data& data) noexcept;
   void ApplyWorldFeedback(const world::WorldFeedback& feedback) noexcept;
   [[nodiscard]] GameplayStepResult MakeResult(
     GameplayAction action,
-    int secret_warp_level = 0
+    int warp_level = 0
   ) const noexcept;
 
   const assets::FloppyArchive& archive_;
+  const assets::MenuAssets& menu_assets_;
   const assets::HudAssets& hud_assets_;
   const assets::GameplaySpriteAssets& sprite_assets_;
   const assets::SmallFontAssets& small_font_;
@@ -111,6 +122,7 @@ class GameplayScreen {
   AudioController& audio_;
   RunState& run_state_;
 
+  engine::RgbaPalette menu_palette_{};
   SwitchBoothOverlay switch_booth_;
   ChocosDialogOverlay chocos_dialog_;
   std::optional<Data> data_;

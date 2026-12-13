@@ -10,6 +10,7 @@
 #include "engine/input_state.h"
 #include "engine/tick_clock.h"
 #include "world/camera.h"
+#include "world/entity_ids.h"
 #include "world/player/player_controller.h"
 #include "world/player/player_state.h"
 #include "world/render_queue.h"
@@ -32,7 +33,8 @@ LevelWorld::LevelWorld(
   int initial_health,
   int initial_timer_seconds
 )
-    : map_(std::move(map)),
+    : initial_map_(map),
+      map_(std::move(map)),
       area_(std::move(area)),
       collision_(world_id),
       initial_timer_seconds_(initial_timer_seconds),
@@ -177,11 +179,15 @@ void LevelWorld::TeleportPlayer(int world_x, int world_y) {
 }
 
 void LevelWorld::RespawnAtStart(int health) {
+  map_ = initial_map_;
+  inventory_ = {};
   const int spawn_x = static_cast<int>(area_.spawns[0].WorldX());
   const int spawn_y = static_cast<int>(area_.spawns[0].WorldY());
   ResetPlayerAt(player_, player_.character, spawn_x, spawn_y, health);
+  tile_effects_.PopulateFromArea(area_, map_);
   platforms_.ResetAll();
-  interactables_.ClearBouncingFlakes();
+  doors_.PopulateFromArea(area_, map_, collision_);
+  interactables_.PopulateFromArea(area_);
   bubbles_.Clear();
   hostile_projectiles_.Clear();
   enemies_.ResetAll();
@@ -199,6 +205,14 @@ void LevelWorld::RespawnAtStart(int health) {
 
 void LevelWorld::SwitchCharacter(assets::CharacterId next_character) noexcept {
   SwitchPlayerCharacter(player_, next_character);
+}
+
+void LevelWorld::RestoreFullHealth() noexcept {
+  HealPlayer(player_, kPlayerMaxHealth);
+}
+
+void LevelWorld::GrantAllKeys() noexcept {
+  inventory_.keys_mask = assets::kAllKeysMask;
 }
 
 void LevelWorld::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {

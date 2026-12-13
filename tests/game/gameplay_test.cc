@@ -33,11 +33,12 @@ namespace kellogg::game {
 namespace {
 
 TEST_CASE(
-  "GameplayScreen runs W1L0 and W1L1 with movement, pause, cheat swap, timer",
+  "GameplayScreen runs W1L1 with movement, pause, cheat hotkeys, and snapshots",
   "[original_data]"
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
+  const assets::MenuAssets menu_assets = assets::LoadMenuAssets(archive);
   const assets::HudAssets hud = assets::LoadHudAssets(archive);
   const assets::GameplaySpriteAssets gameplay_sprites =
     assets::LoadGameplaySpriteAssets(archive);
@@ -50,9 +51,13 @@ TEST_CASE(
   AudioController audio(archive, synth);
   RunState run_state;
   run_state.cheats = true;
+  run_state.health = world::kPlayerMinRespawnHealth;
+  run_state.score = 1200U;
+  run_state.total_items = 45U;
 
   GameplayScreen screen(
     archive,
+    menu_assets,
     hud,
     gameplay_sprites,
     switch_booth_assets,
@@ -67,6 +72,7 @@ TEST_CASE(
   REQUIRE(screen.LevelNumber() == 1);
   REQUIRE(screen.World() != nullptr);
   REQUIRE(screen.World()->Player().character == assets::CharacterId::kTony);
+  REQUIRE(screen.World()->Player().health == world::kPlayerMinRespawnHealth);
   REQUIRE(screen.World()->TimerSeconds() == 599);
 
   const int start_x = screen.World()->Player().body.PixelX();
@@ -103,15 +109,148 @@ TEST_CASE(
   REQUIRE(screen.World()->Player().body.PixelX() == paused_x);
   REQUIRE(screen.World()->TimerSeconds() == 598);
 
-  // Unpause and test cheat character switch ('2' -> Smacks).
+  // Unpause and verify original START.EXE cheat hotkeys 1-4.
   (void)screen.Tick(toggle_pause);
   REQUIRE_FALSE(screen.IsPaused());
 
-  engine::InputState swap_smacks;
-  swap_smacks.digit_pressed = '2';
-  (void)screen.Tick(swap_smacks);
-  REQUIRE(screen.World()->Player().character == assets::CharacterId::kSmacks);
-  REQUIRE(run_state.character == assets::CharacterId::kSmacks);
+  // Cheats disabled ignores hotkeys 1-4.
+  run_state.cheats = false;
+  engine::InputState key_1;
+  key_1.digit_pressed = '1';
+  (void)screen.Tick(key_1);
+  REQUIRE(screen.World()->Player().health == world::kPlayerMinRespawnHealth);
+  run_state.cheats = true;
+
+  // '1': Full Health (12 half-hearts = 6 full hearts).
+  REQUIRE(screen.Tick(key_1).action == GameplayAction::kNone);
+  REQUIRE(screen.World()->Player().health == world::kPlayerMaxHealth);
+  REQUIRE(run_state.health == world::kPlayerMaxHealth);
+
+  // '3': Grant all 3 keys (0x07).
+  engine::InputState key_3;
+  key_3.digit_pressed = '3';
+  REQUIRE(screen.Tick(key_3).action == GameplayAction::kNone);
+  REQUIRE(screen.World()->Inventory().keys_mask == assets::kAllKeysMask);
+
+  // '4': Level select overlay (0..21 wrapping both directions, ESC cancels,
+  // Confirm returns kCheatWarp).
+  engine::InputState key_4;
+  key_4.digit_pressed = '4';
+  REQUIRE(screen.Tick(key_4).action == GameplayAction::kNone);
+  REQUIRE(screen.CheatLevelSelectCursor() == 1);
+  screen.Render(fb);
+
+  engine::InputState press_down;
+  press_down.down = true;
+  press_down.down_pressed = true;
+  (void)screen.Tick(press_down);
+  REQUIRE(screen.CheatLevelSelectCursor() == 0);
+  (void)screen.Tick(press_down);
+  REQUIRE(screen.CheatLevelSelectCursor() == assets::kCampaignLevelCount);
+
+  engine::InputState press_up;
+  press_up.up = true;
+  press_up.up_pressed = true;
+  (void)screen.Tick(press_up);
+  REQUIRE(screen.CheatLevelSelectCursor() == 0);
+
+  engine::InputState press_back;
+  press_back.back_pressed = true;
+  REQUIRE(screen.Tick(press_back).action == GameplayAction::kNone);
+  REQUIRE_FALSE(screen.CheatLevelSelectCursor().has_value());
+
+  REQUIRE(screen.Tick(key_4).action == GameplayAction::kNone);
+  REQUIRE(screen.CheatLevelSelectCursor() == 1);
+  (void)screen.Tick(press_up);
+  REQUIRE(screen.CheatLevelSelectCursor() == 2);
+  engine::InputState press_confirm;
+  press_confirm.confirm = true;
+  press_confirm.confirm_pressed = true;
+  const GameplayStepResult warp_res = screen.Tick(press_confirm);
+  REQUIRE(warp_res.action == GameplayAction::kCheatWarp);
+  REQUIRE(warp_res.warp_level == 2);
+  REQUIRE_FALSE(screen.CheatLevelSelectCursor().has_value());
+
+  // '2': Instant level clear triggers kCompletedLevel.
+  engine::InputState key_2;
+  key_2.digit_pressed = '2';
+  const GameplayStepResult clear_res = screen.Tick(key_2);
+  REQUIRE(clear_res.action == GameplayAction::kCompletedLevel);
+
+  // ESC restores level-start score/items snapshot and returns to overworld even
+  // on lives == 1 without losing a life (matching READ.ME; see QUIRKS.md).
+  run_state.lives = 1;
+  run_state.score += 350U;
+  run_state.total_items += 10U;
+  run_state.flakes = 10U;
+  const GameplayStepResult esc_res = screen.Tick(press_back);
+  REQUIRE(esc_res.action == GameplayAction::kExitToOverworld);
+  REQUIRE(run_state.lives == 1);
+  REQUIRE(run_state.score == 1200U);
+  REQUIRE(run_state.total_items == 45U);
+  REQUIRE(run_state.flakes == 0U);
+}
+
+TEST_CASE(
+  "GameplayScreen restores level-start score/items snapshot on player death",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  const assets::MenuAssets menu_assets = assets::LoadMenuAssets(archive);
+  const assets::HudAssets hud = assets::LoadHudAssets(archive);
+  const assets::GameplaySpriteAssets gameplay_sprites =
+    assets::LoadGameplaySpriteAssets(archive);
+  const assets::SwitchBoothAssets switch_booth_assets =
+    assets::LoadSwitchBoothAssets(archive);
+  const assets::ChocosDialogAssets chocos_assets =
+    assets::LoadChocosDialogAssets(archive);
+  const assets::SmallFontAssets font = assets::LoadSmallFontAssets(archive);
+  audio::TfmxSynthesizer synth;
+  AudioController audio(archive, synth);
+  RunState run_state;
+  run_state.lives = 3;
+  run_state.score = 500U;
+  run_state.total_items = 12U;
+
+  GameplayScreen screen(
+    archive,
+    menu_assets,
+    hud,
+    gameplay_sprites,
+    switch_booth_assets,
+    chocos_assets,
+    font,
+    Strings(Locale::kGerman),
+    audio,
+    run_state
+  );
+
+  (void)screen.Enter(1);
+  run_state.score += 250U;
+  run_state.total_items += 7U;
+
+  // Walk right in W1L1 until Tony takes fatal damage / falls into a pit and
+  // finishes the 350-frame death sequence, losing 1 life and respawning.
+  engine::InputState walk_right;
+  walk_right.right = true;
+  bool respawned = false;
+  for (int i = 0; i < 4000; ++i) {
+    (void)screen.Tick(walk_right);
+    if (run_state.lives < 3) {
+      respawned = true;
+      break;
+    }
+  }
+
+  REQUIRE(respawned);
+  REQUIRE(run_state.lives == 2);
+  REQUIRE(run_state.score == 500U);
+  REQUIRE(run_state.total_items == 12U);
+  REQUIRE(run_state.flakes == 0U);
+  REQUIRE(screen.World()->Inventory().collected_flakes == 0);
+  REQUIRE(screen.World()->Inventory().keys_mask == 0U);
+  REQUIRE(screen.World()->Player().health == world::kPlayerMinRespawnHealth);
 }
 
 TEST_CASE(
@@ -342,6 +481,7 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
+  const assets::MenuAssets menu_assets = assets::LoadMenuAssets(archive);
   const assets::HudAssets hud = assets::LoadHudAssets(archive);
   const assets::GameplaySpriteAssets gameplay_sprites =
     assets::LoadGameplaySpriteAssets(archive);
@@ -365,6 +505,7 @@ TEST_CASE(
 
   GameplayScreen screen(
     archive,
+    menu_assets,
     hud,
     gameplay_sprites,
     switch_booth_assets,

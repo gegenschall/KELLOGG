@@ -190,6 +190,37 @@ constexpr GameStrings kGermanStrings{
   .switch_character_prompt = "FIGUR WÄHLEN",
   .chocos_button_next = "- BUTTON WEITER -",
   .chocos_button_end = "- BUTTON ENDE -",
+
+  // START.EXE Code1 (1000:07e7..089b) and Data6:0x0010 (22 level names).
+  .cheat_level_select_title = "WILLKOMMEN IM KELLOGGS CHEAT-MODE",
+  .cheat_level_select_prompt_line1 = "BENUTZE DIE PFEILTASTEN, UM EINEN",
+  .cheat_level_select_prompt_line2 = "ANDEREN LEVEL ZU WÄHLEN.",
+  .cheat_level_select_hint = "LEERTASTE: START - ESC: ZURÜCK",
+  .cheat_level_names =
+    {
+      "ANLEITUNGSLEVEL",
+      "NATURLEVEL 1",
+      "NATURLEVEL 2",
+      "NATURLEVEL 3",
+      "NATURLEVEL 4",
+      "NATURLEVEL 5",
+      "NATURLEVEL 6",
+      "KROKODIL",
+      "JUNGELLEVEL 1",
+      "JUNGELLEVEL 2",
+      "JUNGELLEVEL 3",
+      "JUNGELLEVEL 4",
+      "JUNGELLEVEL 5",
+      "JUNGELLEVEL 6",
+      "SCHLANGE",
+      "BURGLEVEL 1",
+      "BURGLEVEL 2",
+      "BURGLEVEL 3",
+      "BURGLEVEL 4",
+      "BURGLEVEL 5",
+      "BURGLEVEL 6",
+      "ENDGEGNER",
+    },
 };
 
 }  // namespace
