@@ -169,6 +169,28 @@ TEST_CASE("AudioCatalog exposes valid metadata without original data") {
       static_cast<std::size_t>(SfxId::kJump)
     ) == "Player Jump"
   );
+
+  // Character fanfares match START.EXE FUN_1000_094f (including Toucan/Coco
+  // subsong swap quirk).
+  const auto tony = CharacterFanfare(assets::CharacterId::kTony);
+  REQUIRE(tony.track == MusicTrack::kTonyFanfare);
+  REQUIRE(tony.duration_frames == kTonyFanfareFrames);
+  REQUIRE(MusicSpec(tony.track).subsong == 2);
+
+  const auto smacks = CharacterFanfare(assets::CharacterId::kSmacks);
+  REQUIRE(smacks.track == MusicTrack::kSmacksFanfare);
+  REQUIRE(smacks.duration_frames == kSmacksFanfareFrames);
+  REQUIRE(MusicSpec(smacks.track).subsong == 11);
+
+  const auto toucan = CharacterFanfare(assets::CharacterId::kToucan);
+  REQUIRE(toucan.track == MusicTrack::kToucanFanfare);
+  REQUIRE(toucan.duration_frames == kToucanFanfareFrames);
+  REQUIRE(MusicSpec(toucan.track).subsong == 13);
+
+  const auto coco = CharacterFanfare(assets::CharacterId::kCoco);
+  REQUIRE(coco.track == MusicTrack::kCocoFanfare);
+  REQUIRE(coco.duration_frames == kCocoFanfareFrames);
+  REQUIRE(MusicSpec(coco.track).subsong == 12);
 }
 
 TEST_CASE(

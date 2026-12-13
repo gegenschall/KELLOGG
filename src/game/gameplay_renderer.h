@@ -18,6 +18,7 @@ struct GameplayRenderView {
   const assets::SmallFontAssets& small_font;
   const GameStrings& strings;
   const RunState& run_state;
+  int displayed_health_half_hearts = 0;
   bool paused = false;
 };
 

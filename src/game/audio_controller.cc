@@ -49,10 +49,10 @@ void AudioController::PlayBankSubsong(
   EnsureBankLoaded(bank_id);
 
   if (
-    same_bank && synthesizer_.IsMusicPlaying() &&
+    loop && same_bank && synthesizer_.IsMusicPlaying() &&
     synthesizer_.CurrentSubsong() == subsong
   ) {
-    synthesizer_.SetMusicLoop(loop);
+    synthesizer_.SetMusicLoop(true);
     return;
   }
 
