@@ -24,6 +24,8 @@ struct InputState {
   bool up_pressed = false;
   bool down_pressed = false;
   bool confirm_pressed = false;
+  bool enter_pressed = false;
+  bool backspace_pressed = false;
   bool back_pressed = false;
   bool special_pressed = false;
   bool pause_pressed = false;  // P
@@ -31,7 +33,8 @@ struct InputState {
   // confirm, and back. Check specific keys (e.g. left_pressed) before this.
   bool any_key_pressed = false;
 
-  // Uppercase ASCII letters ('A'..'Z') pressed this tick, in press order.
+  // Printable uppercase ASCII characters ('A'..'Z', ' ', ',', '.', '-')
+  // pressed this tick, in press order.
   std::array<char, kMaxTypedCharsPerTick> typed_chars{};
   std::uint8_t typed_count = 0;
   // ASCII digit ('0'..'9') pressed this tick, or '\0' if none.
@@ -50,6 +53,8 @@ struct InputState {
     up_pressed = false;
     down_pressed = false;
     confirm_pressed = false;
+    enter_pressed = false;
+    backspace_pressed = false;
     back_pressed = false;
     special_pressed = false;
     pause_pressed = false;

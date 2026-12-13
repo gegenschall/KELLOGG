@@ -287,6 +287,34 @@ ChocosDialogAssets LoadChocosDialogAssets(const FloppyArchive& archive) {
   };
 }
 
+TallyAssets LoadTallyAssets(const FloppyArchive& archive) {
+  return {
+    .item_icons =
+      {
+        DecodeAsset(archive, "ITE0.PCC", DecodePcc),
+        DecodeAsset(archive, "ITE1.PCC", DecodePcc),
+        DecodeAsset(archive, "ITE2.PCC", DecodePcc),
+        DecodeAsset(archive, "ITE3.PCC", DecodePcc),
+      },
+    .face_icons =
+      {
+        DecodeAsset(archive, "FAC0.PCC", DecodePcc),
+        DecodeAsset(archive, "FAC1.PCC", DecodePcc),
+        DecodeAsset(archive, "FAC2.PCC", DecodePcc),
+        DecodeAsset(archive, "FAC3.PCC", DecodePcc),
+      },
+    .vitamins =
+      {
+        DecodeAsset(archive, "VIT1.PCC", DecodePcc),
+        DecodeAsset(archive, "VIT2.PCC", DecodePcc),
+        DecodeAsset(archive, "VIT3.PCC", DecodePcc),
+        DecodeAsset(archive, "VIT4.PCC", DecodePcc),
+        DecodeAsset(archive, "VIT5.PCC", DecodePcc),
+        DecodeAsset(archive, "VIT6.PCC", DecodePcc),
+      },
+  };
+}
+
 SpriteSheet LoadCharacterSprites(
   const FloppyArchive& archive,
   CharacterId character

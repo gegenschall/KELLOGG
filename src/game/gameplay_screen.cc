@@ -294,6 +294,8 @@ GameplayStepResult GameplayScreen::MakeResult(
     .warp_level = warp_level,
     .collected_vitamins_mask = d.world.Inventory().vitamins_mask,
     .total_vitamins = static_cast<int>(d.world.Area().vitamin_count),
+    .total_collectibles = static_cast<int>(d.world.Area().collectible_count),
+    .timed_out = d.world.TimedOut(),
   };
 }
 

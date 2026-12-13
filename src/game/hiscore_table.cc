@@ -207,6 +207,14 @@ std::array<std::uint8_t, kHiscoreFileSize> HiscoreTable::Serialize() const {
 }
 
 bool HiscoreTable::SaveToFile(const std::filesystem::path& path) const {
+  if (path.has_parent_path()) {
+    std::error_code dir_ec;
+    std::filesystem::create_directories(path.parent_path(), dir_ec);
+    if (dir_ec) {
+      return false;
+    }
+  }
+
   std::filesystem::path tmp_path = path;
   tmp_path += ".tmp";
 
@@ -269,6 +277,12 @@ std::size_t HiscoreTable::Insert(
     .level_reached = std::min(level_reached, kMaxRecordedLevel),
   };
   return rank;
+}
+
+void HiscoreTable::SetEntryName(std::size_t rank, std::string_view name) {
+  if (rank < entries_.size()) {
+    entries_[rank].name = SanitizeName(name);
+  }
 }
 
 }  // namespace kellogg::game
