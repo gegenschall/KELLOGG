@@ -20,6 +20,7 @@ struct Door {
   std::uint8_t spawn_target = 0;
   std::uint8_t secret_warp_level = 0;
   bool unlocked = false;
+  bool opened = false;
 };
 
 // Static level portals: exit door (194), locked key doors (196..198),
@@ -38,6 +39,8 @@ class DoorSystem {
     const engine::InputState& input,
     const assets::AreaData& area
   ) noexcept;
+
+  void CloseAll() noexcept;
 
   void EmitSprites(std::vector<SpriteDrawCmd>& queue) const;
 
