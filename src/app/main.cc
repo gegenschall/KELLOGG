@@ -183,6 +183,16 @@ int main(int argc, char* argv[]) {
       return EXIT_FAILURE;
     }
 
+    if (game_cfg.hiscore_path.empty()) {
+      if (
+        const auto pref_dir =
+          kellogg::platform::PreferencesDirectory(kPrefOrg, kPrefApp);
+        !pref_dir.empty()
+      ) {
+        game_cfg.hiscore_path = pref_dir / "HISCORE.DAT";
+      }
+    }
+
     resolved_archive = kellogg::assets::FloppyArchive::ResolvePath(data_dir);
     const auto archive =
       kellogg::assets::FloppyArchive::LoadFromFile(resolved_archive);

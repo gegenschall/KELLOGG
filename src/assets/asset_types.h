@@ -21,6 +21,7 @@ inline constexpr std::size_t kChocosFrameTileCount = 9;
 inline constexpr std::size_t kChocosMouthFrameCount = 4;
 inline constexpr std::size_t kChocosHandFrameCount = 2;
 inline constexpr std::size_t kChocosEyeFrameCount = 3;
+inline constexpr std::size_t kVitaminCount = 6;
 inline constexpr int kCampaignLevelCount = 21;
 inline constexpr int kTitleScreenWidth = 320;
 inline constexpr int kTitleScreenHeight = 480;
@@ -134,6 +135,12 @@ struct ChocosDialogAssets {
   std::array<PccImage, kChocosHandFrameCount> hand;    // CHOCOS6..7.PCC
   std::array<PccImage, kChocosEyeFrameCount> eyes;     // CHOCOS8..10.PCC
   ChocosDialogMap dialogs;                             // START.EXE Data6
+};
+
+struct TallyAssets {
+  std::array<PccImage, kCharacterCount> item_icons;  // ITE0..3.PCC
+  std::array<PccImage, kCharacterCount> face_icons;  // FAC0..3.PCC
+  std::array<PccImage, kVitaminCount> vitamins;      // VIT1..6.PCC
 };
 
 [[nodiscard]] const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept;

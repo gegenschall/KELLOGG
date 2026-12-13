@@ -11,6 +11,7 @@ namespace kellogg::game {
 
 inline constexpr int kDefaultStartingLives = 3;
 inline constexpr int kCheatStartingLives = 6;
+inline constexpr std::uint32_t kExtraLifeScoreInterval = 10000U;
 
 [[nodiscard]] constexpr std::uint8_t CharacterUnlockBit(
   assets::CharacterId id
@@ -61,6 +62,7 @@ struct RunState {
   std::uint32_t score = 0;
   std::uint16_t flakes = 0;
   std::uint16_t total_items = 0;
+  std::uint32_t next_extra_life_score = kExtraLifeScoreInterval;
   std::uint8_t unlocked_chars_mask = kInitialUnlockedCharactersMask;
   bool cheats = false;
 
@@ -72,6 +74,7 @@ struct RunState {
     score = 0;
     flakes = 0;
     total_items = 0;
+    next_extra_life_score = kExtraLifeScoreInterval;
     unlocked_chars_mask = kInitialUnlockedCharactersMask;
   }
 

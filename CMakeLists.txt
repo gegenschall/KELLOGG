@@ -124,11 +124,14 @@ target_link_libraries(kellogg_world
 
 add_library(kellogg_game STATIC
     src/game/audio_controller.cc
+    src/game/bonus_tally_screen.cc
     src/game/chocos_dialog_overlay.cc
+    src/game/game_over_screen.cc
     src/game/game_session.cc
     src/game/game_strings.cc
     src/game/gameplay_renderer.cc
     src/game/gameplay_screen.cc
+    src/game/hiscore_entry_screen.cc
     src/game/hiscore_table.cc
     src/game/intro_screen.cc
     src/game/menu_screens.cc
@@ -137,6 +140,7 @@ add_library(kellogg_game STATIC
     src/game/screen_helpers.cc
     src/game/screen_navigator.cc
     src/game/switch_booth_overlay.cc
+    src/game/victory_credits_screen.cc
 )
 target_include_directories(kellogg_game PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(kellogg_game

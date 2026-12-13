@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <format>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "assets/asset_types.h"
@@ -10,6 +12,7 @@
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "game/game_strings.h"
+#include "game/hiscore_table.h"
 #include "presentation/large_font_renderer.h"
 #include "presentation/small_font_renderer.h"
 #include "presentation/surface_views.h"
@@ -115,6 +118,41 @@ void DrawRollingCredits(
       kCreditCenterX,
       line.y,
       line.text
+    );
+  }
+}
+
+void DrawHighscoreTable(
+  engine::Blitter& blitter,
+  const assets::SmallFontAssets& font,
+  const GameStrings& strings,
+  const HiscoreTable& hiscores
+) {
+  presentation::DrawSmallText(
+    blitter,
+    font,
+    kHighscoreX,
+    kHighscoreHeaderY,
+    strings.highscores_header
+  );
+
+  const auto& entries = hiscores.Entries();
+  for (std::size_t i = 0; i < entries.size(); ++i) {
+    const HiscoreEntry& e = entries[i];
+    const std::string line = std::format(
+      "{}. {:<8}{:7}{:7}{:4}",
+      i + 1U,
+      e.name,
+      e.score,
+      e.total_items,
+      e.level_reached
+    );
+    presentation::DrawSmallText(
+      blitter,
+      font,
+      kHighscoreX,
+      kHighscoreRowStartY + static_cast<int>(i) * kHighscoreRowStepY,
+      line
     );
   }
 }

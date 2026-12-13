@@ -10,6 +10,7 @@
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/game_strings.h"
+#include "game/hiscore_table.h"
 #include "game/run_state.h"
 
 namespace kellogg::game {
@@ -27,6 +28,11 @@ enum class GameScreen : std::uint8_t {
   kSoundTest,
   kOverworld,
   kGameplay,
+  kBonusTally,
+  kBossTally,
+  kVictoryCredits,
+  kGameOver,
+  kHighScoreEntry,
 };
 
 struct BootOptions {
@@ -79,6 +85,7 @@ class GameSession {
   [[nodiscard]] GameScreen Screen() const noexcept;
   [[nodiscard]] int SelectedMenuItem() const noexcept;
   [[nodiscard]] const RunState& Run() const noexcept;
+  [[nodiscard]] const HiscoreTable& Hiscores() const noexcept;
 
  private:
   struct State;

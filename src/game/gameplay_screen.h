@@ -38,6 +38,8 @@ struct GameplayStepResult {
   int warp_level = 0;
   std::uint8_t collected_vitamins_mask = 0;
   int total_vitamins = 0;
+  int total_collectibles = 0;
+  bool timed_out = false;
 };
 
 // Thin screen coordinator for 70 Hz gameplay: owns level loading, pause,

@@ -2,10 +2,8 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -19,8 +17,11 @@
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/audio_controller.h"
+#include "game/bonus_tally_screen.h"
+#include "game/game_over_screen.h"
 #include "game/game_strings.h"
 #include "game/gameplay_screen.h"
+#include "game/hiscore_entry_screen.h"
 #include "game/hiscore_table.h"
 #include "game/intro_screen.h"
 #include "game/menu_screens.h"
@@ -28,6 +29,7 @@
 #include "game/overworld_screen.h"
 #include "game/run_state.h"
 #include "game/screen_navigator.h"
+#include "game/victory_credits_screen.h"
 
 namespace kellogg::game {
 namespace {
@@ -35,13 +37,16 @@ namespace {
 constexpr int kMenuFadeFrames = 20;
 constexpr int kOverworldFadeFrames = 35;
 constexpr int kNoticeFadeFrames = 35;
-constexpr std::uint32_t kPointsPerFlakeBonus = 10U;
 
 enum class Mode {
   kIntro,
   kMenu,
   kOverworld,
   kGameplay,
+  kBonusTally,
+  kVictoryCredits,
+  kGameOver,
+  kHighScoreEntry,
 };
 
 void ValidateAllGameLevelAssets(const assets::FloppyArchive& archive) {
@@ -71,6 +76,7 @@ struct GameSession::State {
   assets::GameplaySpriteAssets gameplay_sprites;
   assets::SwitchBoothAssets switch_booth_assets;
   assets::ChocosDialogAssets chocos_assets;
+  assets::TallyAssets tally_assets;
   assets::SmallFontAssets small_font;
   assets::PccImage large_font_sheet;
 
@@ -84,8 +90,13 @@ struct GameSession::State {
   MenuScreens menus;
   OverworldScreen overworld;
   GameplayScreen gameplay;
+  BonusTallyScreen bonus_tally;
+  VictoryCreditsScreen victory_credits;
+  GameOverScreen game_over;
+  HiscoreEntryScreen hiscore_entry;
 
   Mode mode = Mode::kMenu;
+  bool campaign_active = false;
   bool should_quit = false;
 
   State(
@@ -102,6 +113,7 @@ struct GameSession::State {
         gameplay_sprites(assets::LoadGameplaySpriteAssets(archive)),
         switch_booth_assets(assets::LoadSwitchBoothAssets(archive)),
         chocos_assets(assets::LoadChocosDialogAssets(archive)),
+        tally_assets(assets::LoadTallyAssets(archive)),
         small_font(assets::LoadSmallFontAssets(archive)),
         large_font_sheet(assets::LoadLargeFontSheet(archive)),
         audio(archive, synthesizer),
@@ -142,6 +154,24 @@ struct GameSession::State {
           strings,
           audio,
           run_state
+        ),
+        bonus_tally(
+          menu_assets,
+          tally_assets,
+          small_font,
+          strings,
+          audio,
+          run_state
+        ),
+        victory_credits(menu_assets, small_font, strings, audio),
+        game_over(menu_assets, small_font, strings, audio),
+        hiscore_entry(
+          menu_assets,
+          small_font,
+          strings,
+          hiscores,
+          config.hiscore_path,
+          audio
         ) {
     ValidateAllGameLevelAssets(archive);
 
@@ -174,11 +204,31 @@ struct GameSession::State {
   }
 
   void GoToMainMenu(int fade_out_frames, bool allow_skip = false) {
+    campaign_active = false;
     Go(
       Mode::kMenu,
       TransitionSpec::Fade(fade_out_frames, kMenuFadeFrames, allow_skip),
       [this] { return menus.EnterMainMenu(); }
     );
+  }
+
+  void GoToHighScoreOrMainMenu(int fade_out_frames) {
+    if (campaign_active && hiscores.Qualifies(run_state.score)) {
+      campaign_active = false;
+      const std::uint32_t final_score = run_state.score;
+      const std::uint16_t final_items = run_state.total_items;
+      const int final_level = run_state.level;
+      Go(
+        Mode::kHighScoreEntry,
+        TransitionSpec::Fade(fade_out_frames, kMenuFadeFrames),
+        [this, final_score, final_items, final_level] {
+          return hiscore_entry.Enter(final_score, final_items, final_level);
+        }
+      );
+      return;
+    }
+
+    GoToMainMenu(fade_out_frames);
   }
 
   [[nodiscard]] const engine::RgbaPalette&
@@ -192,6 +242,14 @@ struct GameSession::State {
         return overworld.ActivePalette();
       case Mode::kGameplay:
         return gameplay.ActivePalette();
+      case Mode::kBonusTally:
+        return bonus_tally.ActivePalette();
+      case Mode::kVictoryCredits:
+        return victory_credits.ActivePalette();
+      case Mode::kGameOver:
+        return game_over.ActivePalette();
+      case Mode::kHighScoreEntry:
+        return hiscore_entry.ActivePalette();
     }
 
     return menus.ActivePalette();
@@ -229,6 +287,7 @@ struct GameSession::State {
             TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
             [this] {
               run_state.ResetForNewGame();
+              campaign_active = true;
               return overworld.Enter(false);
             }
           );
@@ -238,6 +297,7 @@ struct GameSession::State {
             TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
             [this] {
               run_state.ResetForNewGame();
+              campaign_active = false;
               return gameplay.Enter(kTutorialLevelNumber);
             }
           );
@@ -258,7 +318,7 @@ struct GameSession::State {
       case Mode::kOverworld: {
         const OverworldAction action = overworld.Tick(input);
         if (action == OverworldAction::kReturnToMenu) {
-          GoToMainMenu(kOverworldFadeFrames);
+          GoToHighScoreOrMainMenu(kOverworldFadeFrames);
         } else if (action == OverworldAction::kStartLevel) {
           Go(
             Mode::kGameplay,
@@ -278,37 +338,20 @@ struct GameSession::State {
         if (res.action == GameplayAction::kCompletedLevel) {
           const int cleared_level = gameplay.LevelNumber();
           if (cleared_level == kTutorialLevelNumber) {
+            run_state.ResetForNewGame();
             GoToMainMenu(kMenuFadeFrames);
           } else {
-            run_state.score += static_cast<std::uint32_t>(run_state.flakes) *
-                               kPointsPerFlakeBonus;
-            const std::uint32_t updated_items =
-              static_cast<std::uint32_t>(run_state.total_items) +
-              static_cast<std::uint32_t>(run_state.flakes);
-            run_state.total_items =
-              static_cast<std::uint16_t>(std::min<std::uint32_t>(
-                updated_items,
-                std::numeric_limits<std::uint16_t>::max()
-              ));
-            run_state.flakes = 0;
-            if (
-              res.total_vitamins > 0 &&
-              std::popcount(res.collected_vitamins_mask) >= res.total_vitamins
-            ) {
-              ++run_state.lives;
-            }
-
+            const BonusTallyParams tally_params{
+              .level_number = cleared_level,
+              .collected_flakes = static_cast<int>(run_state.flakes),
+              .total_collectibles = res.total_collectibles,
+              .collected_vitamins_mask = res.collected_vitamins_mask,
+              .total_vitamins = res.total_vitamins,
+            };
             Go(
-              Mode::kOverworld,
-              TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
-              [this] {
-                if (run_state.level < assets::kCampaignLevelCount) {
-                  ++run_state.level;
-                }
-
-                run_state.UnlockForLevel(run_state.level);
-                return overworld.Enter(true);
-              }
+              Mode::kBonusTally,
+              TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
+              [this, tally_params] { return bonus_tally.Enter(tally_params); }
             );
           }
         } else if (res.action == GameplayAction::kSecretWarp) {
@@ -318,6 +361,7 @@ struct GameSession::State {
             Mode::kGameplay,
             TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
             [this, target_level] {
+              campaign_active = true;
               run_state.level = target_level;
               run_state.UnlockForLevel(run_state.level);
               return gameplay.Enter(run_state.level);
@@ -334,17 +378,24 @@ struct GameSession::State {
             TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
             [this, target_level] {
               if (target_level != kTutorialLevelNumber) {
+                campaign_active = true;
                 run_state.level = target_level;
                 run_state.UnlockForLevel(run_state.level);
+              } else {
+                campaign_active = false;
               }
 
               return gameplay.Enter(target_level);
             }
           );
-        } else if (
-          res.action == GameplayAction::kGameOver ||
-          res.action == GameplayAction::kExitToMenu
-        ) {
+        } else if (res.action == GameplayAction::kGameOver) {
+          const bool timed_out = res.timed_out;
+          Go(
+            Mode::kGameOver,
+            TransitionSpec::Fade(kOverworldFadeFrames, kMenuFadeFrames),
+            [this, timed_out] { return game_over.Enter(timed_out); }
+          );
+        } else if (res.action == GameplayAction::kExitToMenu) {
           GoToMainMenu(kMenuFadeFrames);
         } else if (res.action == GameplayAction::kExitToOverworld) {
           Go(
@@ -352,6 +403,54 @@ struct GameSession::State {
             TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
             [this] { return overworld.Enter(false); }
           );
+        }
+
+        break;
+      }
+
+      case Mode::kBonusTally: {
+        if (bonus_tally.Tick(input)) {
+          if (bonus_tally.ClearedLevel() >= assets::kCampaignLevelCount) {
+            mode = Mode::kVictoryCredits;
+            navigator.SetImmediatePalette(victory_credits.Enter());
+          } else {
+            Go(
+              Mode::kOverworld,
+              TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
+              [this] {
+                if (run_state.level < assets::kCampaignLevelCount) {
+                  ++run_state.level;
+                }
+
+                run_state.UnlockForLevel(run_state.level);
+                return overworld.Enter(true);
+              }
+            );
+          }
+        }
+
+        break;
+      }
+
+      case Mode::kVictoryCredits: {
+        if (victory_credits.Tick(input)) {
+          GoToHighScoreOrMainMenu(kMenuFadeFrames);
+        }
+
+        break;
+      }
+
+      case Mode::kGameOver: {
+        if (game_over.Tick(input)) {
+          GoToHighScoreOrMainMenu(kOverworldFadeFrames);
+        }
+
+        break;
+      }
+
+      case Mode::kHighScoreEntry: {
+        if (hiscore_entry.Tick(input)) {
+          GoToMainMenu(kMenuFadeFrames);
         }
 
         break;
@@ -373,6 +472,18 @@ struct GameSession::State {
       case Mode::kGameplay:
         gameplay.Render(framebuffer);
         break;
+      case Mode::kBonusTally:
+        bonus_tally.Render(framebuffer);
+        break;
+      case Mode::kVictoryCredits:
+        victory_credits.Render(framebuffer);
+        break;
+      case Mode::kGameOver:
+        game_over.Render(framebuffer);
+        break;
+      case Mode::kHighScoreEntry:
+        hiscore_entry.Render(framebuffer);
+        break;
     }
   }
 
@@ -386,6 +497,15 @@ struct GameSession::State {
         return GameScreen::kOverworld;
       case Mode::kGameplay:
         return GameScreen::kGameplay;
+      case Mode::kBonusTally:
+        return bonus_tally.IsBossTally() ? GameScreen::kBossTally
+                                         : GameScreen::kBonusTally;
+      case Mode::kVictoryCredits:
+        return GameScreen::kVictoryCredits;
+      case Mode::kGameOver:
+        return GameScreen::kGameOver;
+      case Mode::kHighScoreEntry:
+        return GameScreen::kHighScoreEntry;
     }
 
     return GameScreen::kMainMenu;
@@ -434,6 +554,10 @@ int GameSession::SelectedMenuItem() const noexcept {
 
 const RunState& GameSession::Run() const noexcept {
   return state_->run_state;
+}
+
+const HiscoreTable& GameSession::Hiscores() const noexcept {
+  return state_->hiscores;
 }
 
 }  // namespace kellogg::game

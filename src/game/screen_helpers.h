@@ -10,6 +10,7 @@
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "game/game_strings.h"
+#include "game/hiscore_table.h"
 
 namespace kellogg::game {
 
@@ -25,7 +26,11 @@ inline constexpr int kBlinkPeriodFrames = 30;
 inline constexpr int kBlinkHiddenFrames = 14;
 inline constexpr int kCreditCycleFrames = 140;
 inline constexpr int kCreditBlankFrames = 20;
-inline constexpr int kCreditCenterX = 156;  // 0x9c in FUN_1008_1abe
+inline constexpr int kCreditCenterX = 156;      // 0x9c in FUN_1008_1abe
+inline constexpr int kHighscoreX = 29;          // 0x1d in FUN_1008_25bd / 2354
+inline constexpr int kHighscoreHeaderY = 44;    // 0x2c
+inline constexpr int kHighscoreRowStartY = 58;  // 0x3a
+inline constexpr int kHighscoreRowStepY = 10;
 
 [[nodiscard]] constexpr int WrapIndex(
   int current,
@@ -78,6 +83,15 @@ void DrawRollingCredits(
   const GameStrings& strings,
   int credit_tick
 ) noexcept;
+
+// Draws the 8-row high score header and table (shared by FUN_1008_25bd and
+// FUN_1008_2354).
+void DrawHighscoreTable(
+  engine::Blitter& blitter,
+  const assets::SmallFontAssets& font,
+  const GameStrings& strings,
+  const HiscoreTable& hiscores
+);
 
 }  // namespace kellogg::game
 

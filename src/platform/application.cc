@@ -56,9 +56,15 @@ void ApplyKeyDownEdge(
       input.down_pressed = true;
       break;
     case SDL_SCANCODE_SPACE:
+      input.confirm_pressed = true;
+      break;
     case SDL_SCANCODE_RETURN:
     case SDL_SCANCODE_KP_ENTER:
       input.confirm_pressed = true;
+      input.enter_pressed = true;
+      break;
+    case SDL_SCANCODE_BACKSPACE:
+      input.backspace_pressed = true;
       break;
     case SDL_SCANCODE_ESCAPE:
       input.back_pressed = true;
@@ -82,6 +88,14 @@ void ApplyKeyDownEdge(
 
   if (key_event.key >= SDLK_A && key_event.key <= SDLK_Z) {
     input.PushTypedChar(static_cast<char>('A' + (key_event.key - SDLK_A)));
+  } else if (key_event.key == SDLK_SPACE) {
+    input.PushTypedChar(' ');
+  } else if (key_event.key == SDLK_COMMA) {
+    input.PushTypedChar(',');
+  } else if (key_event.key == SDLK_PERIOD) {
+    input.PushTypedChar('.');
+  } else if (key_event.key == SDLK_MINUS) {
+    input.PushTypedChar('-');
   } else if (key_event.key >= SDLK_0 && key_event.key <= SDLK_9) {
     input.digit_pressed = static_cast<char>('0' + (key_event.key - SDLK_0));
   }

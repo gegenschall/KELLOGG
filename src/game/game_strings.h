@@ -19,8 +19,15 @@ inline constexpr std::size_t kRollingCreditCount = 12;
 inline constexpr std::size_t kManualPageCount = 3;
 inline constexpr std::size_t kSoundTestMusicCount = 14;
 inline constexpr std::size_t kCheatLevelCount = 22;
+inline constexpr std::size_t kVictoryCreditsPageCount = 5;
 
 struct PositionedLine {
+  int y = 0;
+  std::string_view text;
+};
+
+struct PositionedText {
+  int x = 0;
   int y = 0;
   std::string_view text;
 };
@@ -44,6 +51,19 @@ struct GameStrings {
   std::array<std::span<const PositionedLine>, kRollingCreditCount>
     rolling_credits;
   std::array<std::span<const PositionedLine>, kManualPageCount> manual_pages;
+  std::array<std::span<const PositionedText>, kVictoryCreditsPageCount>
+    victory_credits_pages;
+
+  std::string_view score_label;
+  std::string_view tally_maximum_prefix;
+  std::string_view tally_collected_suffix;
+  std::string_view tally_vitamins_prefix;
+  std::string_view tally_extra_life_suffix;
+  std::string_view congratulations;
+  std::string_view boss_freed_coco;
+  std::string_view boss_freed_toucan;
+  std::string_view boss_defeated_dragon;
+  std::string_view game_over_banner;
 
   std::string_view cheat_enabled_banner;
   std::string_view extra_lives_banner;

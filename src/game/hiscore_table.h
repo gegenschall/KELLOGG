@@ -54,6 +54,7 @@ class HiscoreTable {
     std::uint16_t total_items,
     std::uint8_t level_reached
   );
+  void SetEntryName(std::size_t rank, std::string_view name);
 
  private:
   std::array<HiscoreEntry, kHiscoreEntryCount> entries_{};

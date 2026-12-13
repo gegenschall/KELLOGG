@@ -108,6 +108,61 @@ constexpr std::array<PositionedLine, 2> kCredit12De = {{
   {180, "     BEI KELLOGG  UWE DITTMAR     "},
 }};
 
+// Exact 1994 verbatim 5-page victory & credits ending from START.EXE
+// FUN_1008_108a (Code2:0x0cb3..0x108a).
+constexpr std::array<PositionedText, 8> kVictoryPage1De = {{
+  {110, 50, "GRATULATION!"},
+  {30, 63, "DU HAST DEINE FREUNDE BEFREIT"},
+  {30, 71, "UND DAS KELLOGGSLAND GERETTET!"},
+  {30, 82, "WENN DIR DAS SPIEL GEFALLEN HAT,"},
+  {30, 90, "SCHREIB DOCH EINFACH AN:"},
+  {90, 106, "KELLOGG"},
+  {90, 114, "DEUTSCHLAND GMBH"},
+  {90, 122, "28042 BREMEN"},
+}};
+
+constexpr std::array<PositionedText, 6> kVictoryPage2De = {{
+  {30, 50, "DAS KELLOGGSTEAM IST:"},
+  {30, 65, "DIE PROGRAMMIERER:"},
+  {30, 80, "MATTHIAS WIEDERWACH:     PC-GAME"},
+  {30, 92, "JAN JÖCKEL            AMIGA-GAME"},
+  {30, 104, "MARC KAMRADT           PC-SYSTEM"},
+  {30, 116, "MICHAEL BÜTTNER     AMIGA-SYSTEM"},
+}};
+
+constexpr std::array<PositionedText, 7> kVictoryPage3De = {{
+  {30, 50, "DIE GRAFIKER:"},
+  {30, 73, "HARTWIG NIEDERGASSEL"},
+  {30, 83, "FIGUREN, AMEISEN, KELLOGSGRAFIKEN"},
+  {30, 95, "SEBASTIAN STEINBERG"},
+  {30, 105, "                   JUNGELGRAFIKEN"},
+  {30, 117, "DETLEV HASTIK"},
+  {30, 127, "       NATUR UND BURGHINTERGRÜNDE"},
+}};
+
+constexpr std::array<PositionedText, 7> kVictoryPage4De = {{
+  {30, 50, "DIE SONSTIGEN:"},
+  {30, 73, "RUDI STEMBER"},
+  {30, 83, "           MUSIK UND SOUNDEFFEKTE"},
+  {30, 95, "TEUT WEIDEMANN"},
+  {30, 105, "                 DESIGN, PRODUCER"},
+  {30, 117, "JULIAN EGGEBRECHT"},
+  {30, 127, "               PROJEKTÜBERWACHUNG"},
+}};
+
+constexpr std::array<PositionedText, 10> kVictoryPage5De = {{
+  {30, 40, "DIE SPIELABSCHNITTE (LEVELS):"},
+  {30, 50, "ANDREAS LIEBESKIND:"},
+  {30, 60, "       LEVELS 1-2/1-5/1-6/2-4/3-5"},
+  {30, 70, "THOMAS POTTKÄMPER"},
+  {30, 80, "   LEVELS 1-4/2-1/2-2/2-3/3-1/3-4"},
+  {30, 90, "SANDER KARL        LEVELS 2-5/2-6"},
+  {30, 100, "BORIS TRIEBEL      LEVELS 3-2/3-3"},
+  {30, 110, "MATTHIAS WIEDERWACH     LEVEL 2-6"},
+  {30, 120, "TEUT WEIDEMANN     LEVELS 1-0/1-1"},
+  {30, 130, "ANTONY CHRISTOULAKIS    LEVEL 1-3"},
+}};
+
 constexpr GameStrings kGermanStrings{
   .main_menu_items =
     {
@@ -182,6 +237,26 @@ constexpr GameStrings kGermanStrings{
       kManualPage2De,
       kManualPage3De,
     },
+
+  .victory_credits_pages =
+    {
+      kVictoryPage1De,
+      kVictoryPage2De,
+      kVictoryPage3De,
+      kVictoryPage4De,
+      kVictoryPage5De,
+    },
+
+  .score_label = "SCORE:",
+  .tally_maximum_prefix = "MAXIMUM ",
+  .tally_collected_suffix = "   GESAMMELT",
+  .tally_vitamins_prefix = "VITAMINE ",
+  .tally_extra_life_suffix = " X",
+  .congratulations = "GRATULATION!",
+  .boss_freed_coco = "DU HAST COCO BEFREIT!",
+  .boss_freed_toucan = "DU HAST TOUCAN SAM BEFREIT!",
+  .boss_defeated_dragon = "DU HAST DEN DRACHEN BESIEGT!",
+  .game_over_banner = "GAME OVER",
 
   .cheat_enabled_banner = "CHEAT-MODE AKTIV",
   .extra_lives_banner = "6 LEBEN AKTIV",

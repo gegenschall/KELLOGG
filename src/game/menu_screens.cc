@@ -53,11 +53,6 @@ constexpr std::array<int, kSoundTestItemCount> kSoundTestItemYs = {
 };
 constexpr int kSoundTestMaxSfx = 15;  // FX 0..14 in original Sound Test
 
-constexpr int kHighscoreX = 29;          // 0x1d in FUN_1008_25bd
-constexpr int kHighscoreHeaderY = 44;    // 0x2c
-constexpr int kHighscoreRowStartY = 58;  // 0x3a
-constexpr int kHighscoreRowStepY = 10;
-
 constexpr int kBannerFrames = 140;
 constexpr int kBannerY = 34;
 
@@ -169,35 +164,7 @@ void MenuScreens::RenderMainMenu(engine::Framebuffer& framebuffer) const {
 void MenuScreens::RenderHighScores(engine::Framebuffer& framebuffer) const {
   engine::Blitter blitter(framebuffer);
   DrawMenuBackdrop(blitter, menu_assets_, false);
-
-  presentation::DrawSmallText(
-    blitter,
-    small_font_,
-    kHighscoreX,
-    kHighscoreHeaderY,
-    strings_.highscores_header
-  );
-
-  const auto& entries = hiscores_.Entries();
-  for (std::size_t i = 0; i < entries.size(); ++i) {
-    const HiscoreEntry& e = entries[i];
-    const std::string line = std::format(
-      "{}. {:<8}{:7}{:7}{:4}",
-      i + 1U,
-      e.name,
-      e.score,
-      e.total_items,
-      e.level_reached
-    );
-    presentation::DrawSmallText(
-      blitter,
-      small_font_,
-      kHighscoreX,
-      kHighscoreRowStartY + static_cast<int>(i) * kHighscoreRowStepY,
-      line
-    );
-  }
-
+  DrawHighscoreTable(blitter, small_font_, strings_, hiscores_);
   DrawRollingCredits(blitter, small_font_, strings_, credit_tick_);
 }
 

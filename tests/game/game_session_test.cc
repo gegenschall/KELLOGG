@@ -8,16 +8,23 @@
 #include <string_view>
 #include <system_error>
 
+#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "engine/palette_fader.h"
+#include "game/audio_controller.h"
+#include "game/bonus_tally_screen.h"
+#include "game/game_over_screen.h"
+#include "game/game_strings.h"
+#include "game/hiscore_entry_screen.h"
 #include "game/hiscore_table.h"
 #include "game/overworld_data.h"
 #include "game/run_state.h"
 #include "game/screen_navigator.h"
+#include "game/victory_credits_screen.h"
 #include "support/original_data.h"
 #include "world/entity_ids.h"
 
@@ -569,6 +576,9 @@ TEST_CASE(
     engine::InputState cheat_2;
     cheat_2.digit_pressed = '2';
     session.Tick(cheat_2);
+    REQUIRE(AdvanceUntil(session, GameScreen::kBonusTally, 100));
+    AdvanceTicks(session, 80);
+    session.Tick(PressConfirm());
     REQUIRE(AdvanceUntil(session, GameScreen::kOverworld, 100));
     REQUIRE(session.Run().level == 16);
 
@@ -605,6 +615,165 @@ TEST_CASE(
   session.Tick(PressRight());
   REQUIRE(session.Run().level == 2);
 #endif
+}
+
+TEST_CASE(
+  "Campaign screens: BonusTally, BossTally, VictoryCredits, GameOver, "
+  "HiscoreEntry",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  const assets::MenuAssets menu_assets = assets::LoadMenuAssets(archive);
+  const assets::TallyAssets tally_assets = assets::LoadTallyAssets(archive);
+  const assets::SmallFontAssets small_font =
+    assets::LoadSmallFontAssets(archive);
+  const GameStrings& strings = Strings(Locale::kGerman);
+  audio::TfmxSynthesizer synth;
+  AudioController audio(archive, synth);
+  engine::Framebuffer fb(engine::kLogicalWidth, engine::kLogicalHeight);
+  const engine::InputState idle;
+
+  SECTION("Regular bonus tally counts flakes, 10k life, and all-vitamin life") {
+    RunState run;
+    run.score = 9950U;
+    run.lives = 3;
+    run.flakes = 10U;
+
+    BonusTallyScreen
+      tally(menu_assets, tally_assets, small_font, strings, audio, run);
+    (void)tally.Enter(
+      {
+        .level_number = 1,
+        .collected_flakes = 10,
+        .total_collectibles = 158,
+        .collected_vitamins_mask = 0x03U,
+        .total_vitamins = 2,
+      }
+    );
+    REQUIRE_FALSE(tally.IsBossTally());
+    REQUIRE(run.total_items == 10U);
+    REQUIRE(run.flakes == 0U);
+
+    // 10 flakes * 2 ticks + 2 vitamins * 40 ticks + 70 hold ticks = 170 ticks.
+    for (int i = 0; i < 180; ++i) {
+      REQUIRE_FALSE(tally.Tick(idle));
+    }
+
+    REQUIRE(run.score == 10050U);
+    REQUIRE(run.lives == 5);  // +1 from 10,000 pts, +1 from all 2/2 vitamins
+    REQUIRE(run.next_extra_life_score == 20000U);
+    REQUIRE(synth.IsMusicPlaying());
+    REQUIRE(synth.CurrentSubsong() == 10);  // ONGAME2 SCORE
+    tally.Render(fb);
+    REQUIRE(tally.Tick(PressConfirm()));
+    REQUIRE_FALSE(synth.IsMusicPlaying());
+  }
+
+  SECTION("Boss clear tally awards 5000 / 10000 / 15000 points and 10k lives") {
+    RunState run;
+    run.lives = 3;
+    BonusTallyScreen
+      tally(menu_assets, tally_assets, small_font, strings, audio, run);
+
+    (void)tally.Enter({.level_number = kBoss3Level});
+    REQUIRE(tally.IsBossTally());
+    // 150 steps * 2 ticks + 70 hold ticks = 370 ticks.
+    for (int i = 0; i < 380; ++i) {
+      REQUIRE_FALSE(tally.Tick(idle));
+    }
+
+    REQUIRE(run.score == 15000U);
+    REQUIRE(run.lives == 4);  // crossed 10,000 pts
+    REQUIRE(run.next_extra_life_score == 20000U);
+    tally.Render(fb);
+    REQUIRE(tally.Tick(PressConfirm()));
+  }
+
+  SECTION("VictoryCreditsScreen steps through all 5 pages with guard delay") {
+    VictoryCreditsScreen credits(menu_assets, small_font, strings, audio);
+    (void)credits.Enter();
+    REQUIRE(synth.IsMusicPlaying());
+    REQUIRE(synth.CurrentSubsong() == 1);  // TITEL subsong 1
+
+    for (std::size_t page = 0; page < kVictoryCreditsPageCount; ++page) {
+      REQUIRE(credits.Page() == page);
+      credits.Render(fb);
+      // Input ignored during 35-tick guard.
+      REQUIRE_FALSE(credits.Tick(PressConfirm()));
+      for (int i = 0; i < 35; ++i) {
+        REQUIRE_FALSE(credits.Tick(idle));
+      }
+
+      const bool finished = credits.Tick(PressConfirm());
+      REQUIRE(finished == (page + 1U == kVictoryCreditsPageCount));
+    }
+  }
+
+  SECTION("GameOverScreen transitions TIME OUT -> GAME OVER -> done") {
+    GameOverScreen screen(menu_assets, small_font, strings, audio);
+    (void)screen.Enter(true);
+    REQUIRE(screen.ShowingTimeOut());
+    REQUIRE(synth.IsMusicPlaying());
+    REQUIRE(synth.CurrentSubsong() == 3);  // ONGAME2 GAME OVER
+    screen.Render(fb);
+
+    REQUIRE_FALSE(screen.Tick(PressConfirm()));
+    REQUIRE_FALSE(screen.ShowingTimeOut());
+    screen.Render(fb);
+    REQUIRE(screen.Tick(PressConfirm()));
+  }
+
+  SECTION("HiscoreEntryScreen edits, clamps, saves, and reloads HISCORE.DAT") {
+    const std::filesystem::path save_path =
+      std::filesystem::temp_directory_path() / "kellogg_entry_test" /
+      "HISCORE.DAT";
+    std::error_code ec;
+    std::filesystem::remove_all(save_path.parent_path(), ec);
+
+    HiscoreTable table;
+    HiscoreEntryScreen
+      entry(menu_assets, small_font, strings, table, save_path, audio);
+    (void)entry.Enter(150000U, 420U, 21);
+    REQUIRE(entry.IsEditing());
+    REQUIRE(synth.IsMusicPlaying());
+    REQUIRE(synth.CurrentSubsong() == 2);  // TITEL subsong 2
+
+    auto type_key = [&](char ch) {
+      engine::InputState in;
+      in.PushTypedChar(ch);
+      in.any_key_pressed = true;
+      REQUIRE_FALSE(entry.Tick(in));
+    };
+    type_key('T');
+    type_key('O');
+    type_key('X');
+
+    engine::InputState bs;
+    bs.backspace_pressed = true;
+    bs.any_key_pressed = true;
+    REQUIRE_FALSE(entry.Tick(bs));
+
+    type_key('N');
+    type_key('Y');
+    entry.Render(fb);
+
+    engine::InputState enter;
+    enter.enter_pressed = true;
+    enter.confirm_pressed = true;
+    enter.any_key_pressed = true;
+    REQUIRE_FALSE(entry.Tick(enter));
+    REQUIRE_FALSE(entry.IsEditing());
+    REQUIRE(entry.Tick(PressConfirm()));
+
+    const HiscoreTable reloaded = HiscoreTable::LoadOrDefault(save_path);
+    REQUIRE(reloaded.Entries()[0].name == "TONY");
+    REQUIRE(reloaded.Entries()[0].score == 150000U);
+    REQUIRE(reloaded.Entries()[0].total_items == 420U);
+    REQUIRE(reloaded.Entries()[0].level_reached == 21U);
+
+    std::filesystem::remove_all(save_path.parent_path(), ec);
+  }
 }
 
 }  // namespace
