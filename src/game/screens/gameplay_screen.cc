@@ -203,6 +203,7 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
   const int start_hp =
     std::max(ctx_.run_state.health, world::kPlayerMinRespawnHealth);
 
+  const assets::BossId boss_id = loaded.boss;
   assets::TileMap map = std::move(loaded.map);
   assets::AreaData area = std::move(loaded.area);
   engine::RgbaPalette base_palette =
@@ -220,7 +221,9 @@ engine::RgbaPalette GameplayScreen::Enter(int level_number) {
         std::move(map),
         std::move(area),
         start_char,
-        start_hp
+        start_hp,
+        world::kInitialTimerSeconds,
+        boss_id
       ),
       .base_palette = base_palette,
       .warp_nav = {},
@@ -497,7 +500,7 @@ ScreenCommand GameplayScreen::Tick(const engine::InputState& input) {
     return screen_cmd::Stay{};
   }
 
-  if (step.exit_door_finished) {
+  if (step.exit_door_finished || step.boss_defeated) {
     const audio::CharacterFanfareSpec fanfare =
       audio::CharacterFanfare(d.world.Player().character);
     d.intro_fanfare_frames = 0;

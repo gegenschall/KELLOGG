@@ -641,6 +641,13 @@ TEST_CASE(
   REQUIRE(TryWorldFromStem("W2L7") == WorldId::kWorld2);
   REQUIRE(TryWorldFromStem("w3l5") == WorldId::kWorld3);
   REQUIRE(TryWorldFromStem("BAD") == std::nullopt);
+  REQUIRE(BossForLevelStem("W1L7") == BossId::kKrokodil);
+  REQUIRE(BossForLevelStem("W2L7") == BossId::kSchlange);
+  REQUIRE(BossForLevelStem("w3l7") == BossId::kDragon);
+  REQUIRE(BossForLevelStem("W2L6") == BossId::kNone);
+  REQUIRE(BossSrbFile(BossId::kKrokodil) == "KROKO.SRB");
+  REQUIRE(BossSrbFile(BossId::kSchlange) == "BOSSNAKE.SRB");
+  REQUIRE(BossSrbFile(BossId::kDragon) == "DRAGON.SRB");
   REQUIRE(LevelUsesBossSnake("W2L7"));
   REQUIRE(LevelUsesBossSnake("w2l7"));
   REQUIRE_FALSE(LevelUsesBossSnake("W2L6"));

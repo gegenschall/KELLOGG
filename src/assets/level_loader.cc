@@ -24,7 +24,25 @@
 namespace kellogg::assets {
 namespace {
 
+constexpr std::string_view kBossKrokodilStem = "W1L7";
 constexpr std::string_view kBossSnakeStem = "W2L7";
+constexpr std::string_view kBossDragonStem = "W3L7";
+
+constexpr std::array<BossId, kWorldCount> kAllBosses = {
+  BossId::kKrokodil,
+  BossId::kSchlange,
+  BossId::kDragon,
+};
+
+[[nodiscard]] bool EqualsAsciiIgnoreCase(
+  std::string_view lhs,
+  std::string_view rhs
+) noexcept {
+  return std::ranges::equal(lhs, rhs, [](char a, char b) noexcept {
+    return std::toupper(static_cast<unsigned char>(a)) ==
+           std::toupper(static_cast<unsigned char>(b));
+  });
+}
 
 constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
   {
@@ -155,11 +173,39 @@ std::optional<WorldId> TryWorldFromStem(std::string_view stem) noexcept {
   }
 }
 
+BossId BossForLevelStem(std::string_view stem) noexcept {
+  if (EqualsAsciiIgnoreCase(stem, kBossKrokodilStem)) {
+    return BossId::kKrokodil;
+  }
+
+  if (EqualsAsciiIgnoreCase(stem, kBossSnakeStem)) {
+    return BossId::kSchlange;
+  }
+
+  if (EqualsAsciiIgnoreCase(stem, kBossDragonStem)) {
+    return BossId::kDragon;
+  }
+
+  return BossId::kNone;
+}
+
+std::string_view BossSrbFile(BossId boss) noexcept {
+  switch (boss) {
+    case BossId::kKrokodil:
+      return "KROKO.SRB";
+    case BossId::kSchlange:
+      return "BOSSNAKE.SRB";
+    case BossId::kDragon:
+      return "DRAGON.SRB";
+    case BossId::kNone:
+      return "";
+  }
+
+  return "";
+}
+
 bool LevelUsesBossSnake(std::string_view stem) noexcept {
-  return std::ranges::equal(stem, kBossSnakeStem, [](char lhs, char rhs) {
-    return std::toupper(static_cast<unsigned char>(lhs)) ==
-           std::toupper(static_cast<unsigned char>(rhs));
-  });
+  return BossForLevelStem(stem) == BossId::kSchlange;
 }
 
 Palette LoadWorldGameplayPalette(
@@ -235,18 +281,23 @@ LevelAssets LoadLevel(
   LevelAssets out;
   out.world = *world;
   out.character = character;
+  out.boss = BossForLevelStem(stem);
   out.map = std::move(map);
   out.area = std::move(area);
   out.tiles = LoadTileBankForLevel(
     archive,
     out.world,
     out.character,
-    LevelUsesBossSnake(stem)
+    out.boss == BossId::kSchlange
   );
   out.character_sprites =
     archive.Decode(CharacterSpec(out.character).srb_file, DecodeSrb);
   out.cereal_sprites =
     archive.Decode(CharacterSpec(out.character).cereal_srb_file, DecodeSrb);
+  if (out.boss != BossId::kNone) {
+    out.boss_sprites = archive.Decode(BossSrbFile(out.boss), DecodeSrb);
+  }
+
   out.palette = LoadWorldGameplayPalette(archive, out.world, out.character);
   return out;
 }
@@ -312,6 +363,10 @@ void ValidateLevelAssets(
 
   TileBank snake_bank;
   snake_bank.SetBossSnake(archive.Decode("W2SNAKE.ICO", DecodeIco));
+
+  for (const BossId boss : kAllBosses) {
+    (void)archive.Decode(BossSrbFile(boss), DecodeSrb);
+  }
 }
 
 }  // namespace kellogg::assets

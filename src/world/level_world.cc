@@ -50,7 +50,8 @@ LevelWorld::LevelWorld(
   assets::AreaData area,
   assets::CharacterId initial_character,
   int initial_health,
-  int initial_timer_seconds
+  int initial_timer_seconds,
+  assets::BossId boss_id
 )
     : initial_map_(map),
       map_(std::move(map)),
@@ -74,6 +75,7 @@ LevelWorld::LevelWorld(
   interactables_.PopulateFromArea(area_);
   enemies_.PopulateFromArea(area_);
   enemies_.SyncSpawnWindow(camera_, area_.WaterLine());
+  boss_.Initialize(boss_id, area_.WaterLine());
 }
 
 WorldStepResult LevelWorld::Step(const engine::InputState& input) {
@@ -113,8 +115,11 @@ WorldStepResult LevelWorld::Step(const engine::InputState& input) {
     .feedback = result.feedback,
   };
 
+  const engine::InputState effective_input =
+    boss_.LocksPlayerInput() ? engine::InputState{} : input;
+
   // Phase 0: Stationary door interaction before movement.
-  result.door = doors_.TryInteract(ctx, input, area_);
+  result.door = doors_.TryInteract(ctx, effective_input, area_);
   if (result.door.kind == DoorInteractionKind::kExitDoor) {
     StartPlayerExitDoor(player_);
   } else if (result.door.kind != DoorInteractionKind::kNone) {
@@ -125,7 +130,7 @@ WorldStepResult LevelWorld::Step(const engine::InputState& input) {
   platforms_.StepAndCarry(ctx);
 
   // Phase 2: Player FSM and kinematics.
-  const PlayerStepEvents events = StepPlayerController(ctx, input);
+  const PlayerStepEvents events = StepPlayerController(ctx, effective_input);
 
   if (events.spawn_bubble) {
     bubbles_.Spawn(player_, result.feedback, enemies_.TrappedBubbleCount());
@@ -168,6 +173,7 @@ WorldStepResult LevelWorld::Step(const engine::InputState& input) {
   tile_effects_.Step(ctx, map_);
   interactables_.Step(ctx);
   enemies_.Step(ctx, hostile_projectiles_, bubbles_);
+  result.boss_defeated = boss_.Step(ctx, map_);
   bubbles_.Step(ctx.env.water_world_y);
   hostile_projectiles_.Step(ctx);
 
@@ -219,6 +225,7 @@ void LevelWorld::RespawnAtStart(int health) {
   bubbles_.Clear();
   hostile_projectiles_.Clear();
   enemies_.ResetAll();
+  boss_.Reset(area_.WaterLine());
   timer_seconds_ = initial_timer_seconds_;
   timer_ticks_ = 0;
   timed_out_ = false;
@@ -248,6 +255,7 @@ void LevelWorld::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {
   platforms_.EmitSprites(queue);
   interactables_.EmitSprites(queue);
   enemies_.EmitSprites(queue);
+  boss_.EmitSprites(queue);
   bubbles_.EmitSprites(queue);
   hostile_projectiles_.EmitSprites(queue);
   player_.EmitSprite(queue);

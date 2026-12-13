@@ -33,6 +33,13 @@ enum class WorldId : std::uint8_t {
   kWorld3 = 3,
 };
 
+enum class BossId : std::uint8_t {
+  kNone = 0,
+  kKrokodil = 1,
+  kSchlange = 2,
+  kDragon = 3,
+};
+
 }  // namespace kellogg::assets
 
 #endif

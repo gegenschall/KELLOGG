@@ -85,6 +85,10 @@ target_link_libraries(kellogg_presentation
 )
 
 add_library(kellogg_world STATIC
+    src/world/bosses/boss_dragon.cc
+    src/world/bosses/boss_krokodil.cc
+    src/world/bosses/boss_schlange.cc
+    src/world/bosses/boss_system.cc
     src/world/camera.cc
     src/world/combat.cc
     src/world/doors.cc
@@ -306,6 +310,7 @@ if(BUILD_TESTING)
 
     add_executable(kellogg_world_tests
         tests/world/anim_sequence_test.cc
+        tests/world/boss_test.cc
         tests/world/enemies_test.cc
         tests/world/world_test.cc
     )

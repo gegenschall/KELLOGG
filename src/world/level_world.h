@@ -7,6 +7,7 @@
 #include "assets/game_ids.h"
 #include "assets/level.h"
 #include "engine/input_state.h"
+#include "world/bosses/boss_system.h"
 #include "world/camera.h"
 #include "world/doors.h"
 #include "world/enemies/enemy_system.h"
@@ -29,6 +30,7 @@ struct WorldStepResult {
   std::optional<std::uint8_t> hint_trigger_id;
   bool death_finished = false;
   bool exit_door_finished = false;
+  bool boss_defeated = false;
 };
 
 // Complete 70 Hz gameplay simulation facade for a single loaded level.
@@ -43,7 +45,8 @@ class LevelWorld {
     assets::AreaData area,
     assets::CharacterId initial_character,
     int initial_health,
-    int initial_timer_seconds = kInitialTimerSeconds
+    int initial_timer_seconds = kInitialTimerSeconds,
+    assets::BossId boss_id = assets::BossId::kNone
   );
 
   [[nodiscard]] WorldStepResult Step(const engine::InputState& input);
@@ -81,6 +84,10 @@ class LevelWorld {
     return enemies_;
   }
 
+  [[nodiscard]] const BossSystem& Boss() const noexcept {
+    return boss_;
+  }
+
   [[nodiscard]] int TimerSeconds() const noexcept {
     return timer_seconds_;
   }
@@ -116,6 +123,7 @@ class LevelWorld {
   DoorSystem doors_;
   LevelInteractables interactables_;
   EnemySystem enemies_;
+  BossSystem boss_;
   WaterBubblePool bubbles_;
   HostileProjectilePool hostile_projectiles_;
 
