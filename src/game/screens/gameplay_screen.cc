@@ -29,8 +29,8 @@
 #include "game/screens/screen.h"
 #include "game/screens/screen_helpers.h"
 #include "game/screens/switch_booth_overlay.h"
+#include "presentation/font_renderer.h"
 #include "presentation/palette.h"
-#include "presentation/small_font_renderer.h"
 #include "world/entity_ids.h"
 #include "world/level_world.h"
 #include "world/world_context.h"
@@ -67,34 +67,34 @@ constexpr int kCheatSelectHintY = 124;
 void RenderCheatLevelSelect(
   engine::Blitter& blitter,
   const MenuAssets& menu_assets,
-  const presentation::SmallFont& small_font,
+  const presentation::BitmapFont& small_font,
   const GameStrings& strings,
   int selected_level
 ) {
   DrawMenuBackdrop(blitter, menu_assets, false);
-  presentation::DrawSmallTextCentered(
+  presentation::DrawText(
     blitter,
     small_font,
     kScreenCenterX,
     kCheatSelectTitleY,
     strings.cheat_level_select_title,
-    kCompactFontAdvance
+    {.align = presentation::TextAlign::kCenter, .advance = kCompactFontAdvance}
   );
-  presentation::DrawSmallTextCentered(
+  presentation::DrawText(
     blitter,
     small_font,
     kScreenCenterX,
     kCheatSelectPromptLine1Y,
     strings.cheat_level_select_prompt_line1,
-    kCompactFontAdvance
+    {.align = presentation::TextAlign::kCenter, .advance = kCompactFontAdvance}
   );
-  presentation::DrawSmallTextCentered(
+  presentation::DrawText(
     blitter,
     small_font,
     kScreenCenterX,
     kCheatSelectPromptLine2Y,
     strings.cheat_level_select_prompt_line2,
-    kCompactFontAdvance
+    {.align = presentation::TextAlign::kCenter, .advance = kCompactFontAdvance}
   );
 
   const int clamped = std::clamp(
@@ -107,20 +107,21 @@ void RenderCheatLevelSelect(
     clamped,
     strings.cheat_level_names[static_cast<std::size_t>(clamped)]
   );
-  presentation::DrawSmallTextCentered(
+  presentation::DrawText(
     blitter,
     small_font,
     kScreenCenterX,
     kCheatSelectLevelY,
-    level_line
+    level_line,
+    {.align = presentation::TextAlign::kCenter}
   );
-  presentation::DrawSmallTextCentered(
+  presentation::DrawText(
     blitter,
     small_font,
     kScreenCenterX,
     kCheatSelectHintY,
     strings.cheat_level_select_hint,
-    kCompactFontAdvance
+    {.align = presentation::TextAlign::kCenter, .advance = kCompactFontAdvance}
   );
 }
 

@@ -8,8 +8,8 @@
 #include "game/screen_types.h"
 #include "game/screens/screen.h"
 #include "game/screens/screen_helpers.h"
+#include "presentation/font_renderer.h"
 #include "presentation/palette.h"
-#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 namespace {
@@ -71,13 +71,13 @@ void VictoryCreditsScreen::Render(engine::Framebuffer& framebuffer) const {
   DrawMenuBackdrop(blitter, ctx_.menu_assets, false);
 
   for (const PositionedText& line : ctx_.strings.victory_credits_pages[page_]) {
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       line.x,
       line.y,
       line.text,
-      kCompactFontAdvance
+      {.advance = kCompactFontAdvance}
     );
   }
 }

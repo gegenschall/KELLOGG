@@ -7,8 +7,8 @@
 #include "game/screen_types.h"
 #include "game/screens/screen.h"
 #include "game/screens/screen_helpers.h"
+#include "presentation/font_renderer.h"
 #include "presentation/palette.h"
-#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 namespace {
@@ -55,7 +55,7 @@ void GameOverScreen::Render(engine::Framebuffer& framebuffer) const {
   DrawMenuBackdrop(blitter, ctx_.menu_assets, false);
 
   if (showing_timeout_) {
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kTimeOutX,
@@ -63,7 +63,7 @@ void GameOverScreen::Render(engine::Framebuffer& framebuffer) const {
       ctx_.strings.time_out_banner
     );
   } else {
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kGameOverX,

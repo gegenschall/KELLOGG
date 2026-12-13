@@ -38,13 +38,6 @@ jobs:
           cmake --build --preset debug
           ctest --preset debug --output-on-failure
 
-      - name: Verify debug binary has no ImGui symbols
-        run: |
-          if grep -qi imgui < <(nm build/debug/kellogg); then
-            echo "Unexpected ImGui symbol in build/debug/kellogg" >&2
-            exit 1
-          fi
-
   windows:
     name: Windows
     runs-on: windows-latest

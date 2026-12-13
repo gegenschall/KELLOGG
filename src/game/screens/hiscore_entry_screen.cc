@@ -14,8 +14,8 @@
 #include "game/screen_types.h"
 #include "game/screens/screen.h"
 #include "game/screens/screen_helpers.h"
+#include "presentation/font_renderer.h"
 #include "presentation/palette.h"
-#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 namespace {
@@ -125,7 +125,7 @@ void HiscoreEntryScreen::Render(engine::Framebuffer& framebuffer) const {
       static_cast<int>(name_.size()) * presentation::kSmallFontDefaultAdvance;
     const int cursor_y =
       kHighscoreRowStartY + static_cast<int>(rank_) * kHighscoreRowStepY;
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       cursor_x,

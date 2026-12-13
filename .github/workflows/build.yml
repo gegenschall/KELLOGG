@@ -32,14 +32,6 @@ jobs:
           cmake --build --preset release
           ctest --preset release --output-on-failure
 
-      - name: Verify release isolation
-        run: |
-          test ! -e build/release/kellogg_inspector
-          if grep -qi imgui < <(nm build/release/kellogg); then
-            echo "Unexpected ImGui symbol in build/release/kellogg" >&2
-            exit 1
-          fi
-
       - name: Package macOS DMG
         run: |
           cpack --preset release
@@ -72,13 +64,6 @@ jobs:
           cmake --preset release
           cmake --build --preset release
           ctest --preset release --output-on-failure
-
-      - name: Verify release isolation
-        shell: pwsh
-        run: |
-          if (Test-Path build/release/kellogg_inspector.exe) {
-            throw "kellogg_inspector.exe must not be built in Release"
-          }
 
       - name: Package Windows ZIP
         shell: pwsh

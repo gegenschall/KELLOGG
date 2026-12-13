@@ -29,7 +29,7 @@
 #include "game/screens/screen.h"
 #include "game/screens/screen_helpers.h"
 #include "game/screens/victory_credits_screen.h"
-#include "presentation/small_font_renderer.h"
+#include "presentation/font_renderer.h"
 #include "support/original_data.h"
 #include "world/entity_ids.h"
 
@@ -630,7 +630,7 @@ TEST_CASE(
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
   const MenuAssets menu_assets = LoadMenuAssets(archive);
-  const presentation::SmallFont small_font = LoadSmallFont(archive);
+  const presentation::BitmapFont small_font = LoadSmallFont(archive);
   const GameStrings& strings = Strings(Locale::kGerman);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);

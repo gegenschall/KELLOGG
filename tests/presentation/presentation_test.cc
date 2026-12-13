@@ -19,11 +19,10 @@
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "engine/palette_fader.h"
+#include "presentation/font_renderer.h"
 #include "presentation/hud_renderer.h"
-#include "presentation/large_font_renderer.h"
 #include "presentation/palette.h"
 #include "presentation/screen_layout.h"
-#include "presentation/small_font_renderer.h"
 #include "presentation/sprite_renderer.h"
 #include "presentation/surface_views.h"
 #include "presentation/tile_map_renderer.h"
@@ -243,19 +242,26 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const SmallFont small_font{
-    .letters = archive.Decode("FON_1.PCC", assets::DecodePcc),
-    .symbols = archive.Decode("FON_1B.PCC", assets::DecodePcc),
-  };
-  const assets::PccImage large_font_sheet =
-    archive.Decode("FON_2.PCC", assets::DecodePcc);
+  const BitmapFont small_font = MakeSmallFont(
+    archive.Decode("FON_1.PCC", assets::DecodePcc),
+    archive.Decode("FON_1B.PCC", assets::DecodePcc)
+  );
+  const BitmapFont large_font =
+    MakeLargeFont(archive.Decode("FON_2.PCC", assets::DecodePcc));
 
   engine::Framebuffer fb(320, 200);
   engine::Blitter blitter(fb);
 
   fb.Clear(0);
-  REQUIRE(MeasureSmallFontWidth("ÄÖÜß 123!") == 9 * 9);
-  DrawSmallTextCentered(blitter, small_font, 160, 8, "HALLO ÄÖÜß 123!");
+  REQUIRE(MeasureTextWidth(small_font, "ÄÖÜß 123!") == 9 * 9);
+  DrawText(
+    blitter,
+    small_font,
+    160,
+    8,
+    "HALLO ÄÖÜß 123!",
+    {.align = TextAlign::kCenter}
+  );
   const auto small_drawn =
     std::count_if(fb.Pixels().begin(), fb.Pixels().end(), [](std::uint8_t px) {
       return px != 0;
@@ -265,7 +271,8 @@ TEST_CASE(
 
   // Explicit advance parameter renders without copying the font.
   fb.Clear(0);
-  DrawSmallText(blitter, small_font, 10, 8, "HALLO", 8);
+  REQUIRE(MeasureTextWidth(small_font, "HALLO", 8) == 5 * 8);
+  DrawText(blitter, small_font, 10, 8, "HALLO", {.advance = 8});
   const auto compact_drawn =
     std::count_if(fb.Pixels().begin(), fb.Pixels().end(), [](std::uint8_t px) {
       return px != 0;
@@ -274,8 +281,15 @@ TEST_CASE(
   REQUIRE(assets::ComputeCrc32(fb.Pixels()) == 0x7C97A29DU);
 
   fb.Clear(0);
-  REQUIRE(MeasureLargeFontWidth("START") == 5 * 16);
-  DrawLargeTextCentered(blitter, large_font_sheet, 160, 40, "START");
+  REQUIRE(MeasureTextWidth(large_font, "START") == 5 * 16);
+  DrawText(
+    blitter,
+    large_font,
+    160,
+    40,
+    "START",
+    {.align = TextAlign::kCenter}
+  );
   const auto large_drawn =
     std::count_if(fb.Pixels().begin(), fb.Pixels().end(), [](std::uint8_t px) {
       return px != 0;
