@@ -19,8 +19,8 @@
 #include "game/screen_types.h"
 #include "game/screens/screen.h"
 #include "game/screens/screen_helpers.h"
+#include "presentation/font_renderer.h"
 #include "presentation/palette.h"
-#include "presentation/small_font_renderer.h"
 #include "presentation/surface_views.h"
 
 namespace kellogg::game {
@@ -312,7 +312,7 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
   );
 
   if (is_boss_) {
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kBossCongratsX,
@@ -340,7 +340,7 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
     }
 
     if (!boss_msg.empty()) {
-      presentation::DrawSmallText(
+      presentation::DrawText(
         blitter,
         ctx_.small_font,
         boss_msg_x,
@@ -349,14 +349,14 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
       );
     }
 
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kBossScoreLabelX,
       kBossScoreY,
       ctx_.strings.score_label
     );
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kScoreValueX,
@@ -364,14 +364,14 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
       score_text
     );
   } else {
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kScoreLabelX,
       kScoreLabelY,
       ctx_.strings.score_label
     );
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kScoreValueX,
@@ -390,7 +390,7 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
       total_collectibles_,
       ctx_.strings.tally_collected_suffix
     );
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kFlakesLineX,
@@ -399,7 +399,7 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
     );
 
     const std::string counted_text = std::format("{:3}", counted_flakes_);
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kFlakesCountX,
@@ -409,7 +409,7 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
 
     const std::string vitamins_header =
       std::format("{}{}", ctx_.strings.tally_vitamins_prefix, total_vitamins_);
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       ctx_.small_font,
       kVitaminsHeaderX,
@@ -432,7 +432,7 @@ void BonusTallyScreen::Render(engine::Framebuffer& framebuffer) const {
     }
   }
 
-  presentation::DrawSmallText(
+  presentation::DrawText(
     blitter,
     ctx_.small_font,
     kExtraLifeX,

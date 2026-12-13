@@ -13,8 +13,7 @@
 #include "engine/framebuffer.h"
 #include "game/game_strings.h"
 #include "game/hiscore_table.h"
-#include "presentation/large_font_renderer.h"
-#include "presentation/small_font_renderer.h"
+#include "presentation/font_renderer.h"
 #include "presentation/surface_views.h"
 
 namespace kellogg::game {
@@ -27,11 +26,17 @@ MenuAssets LoadMenuAssets(const assets::FloppyArchive& archive) {
   };
 }
 
-presentation::SmallFont LoadSmallFont(const assets::FloppyArchive& archive) {
-  return {
-    .letters = archive.Decode("FON_1.PCC", assets::DecodePcc),
-    .symbols = archive.Decode("FON_1B.PCC", assets::DecodePcc),
-  };
+presentation::BitmapFont LoadSmallFont(const assets::FloppyArchive& archive) {
+  return presentation::MakeSmallFont(
+    archive.Decode("FON_1.PCC", assets::DecodePcc),
+    archive.Decode("FON_1B.PCC", assets::DecodePcc)
+  );
+}
+
+presentation::BitmapFont LoadLargeFont(const assets::FloppyArchive& archive) {
+  return presentation::MakeLargeFont(
+    archive.Decode("FON_2.PCC", assets::DecodePcc)
+  );
 }
 
 void EnsureFramebufferSize(
@@ -69,25 +74,25 @@ void DrawMenuBackdrop(
 
 void DrawCompactLines(
   engine::Blitter& blitter,
-  const presentation::SmallFont& font,
+  const presentation::BitmapFont& font,
   std::span<const PositionedLine> lines,
   int x
 ) noexcept {
   for (const PositionedLine& line : lines) {
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       font,
       x,
       line.y,
       line.text,
-      kCompactFontAdvance
+      {.advance = kCompactFontAdvance}
     );
   }
 }
 
 void DrawBlinkingMenu(
   engine::Blitter& blitter,
-  const assets::PccImage& font_sheet,
+  const presentation::BitmapFont& font,
   std::span<const std::string_view> labels,
   std::span<const int> item_ys,
   int selected_index,
@@ -102,19 +107,20 @@ void DrawBlinkingMenu(
       continue;
     }
 
-    presentation::DrawLargeTextCentered(
+    presentation::DrawText(
       blitter,
-      font_sheet,
+      font,
       kScreenCenterX,
       item_ys[i],
-      labels[i]
+      labels[i],
+      {.align = presentation::TextAlign::kCenter}
     );
   }
 }
 
 void DrawRollingCredits(
   engine::Blitter& blitter,
-  const presentation::SmallFont& font,
+  const presentation::BitmapFont& font,
   const GameStrings& strings,
   int credit_tick
 ) noexcept {
@@ -127,23 +133,24 @@ void DrawRollingCredits(
     static_cast<std::size_t>(credit_tick / kCreditCycleFrames) %
     strings.rolling_credits.size();
   for (const PositionedLine& line : strings.rolling_credits[block_idx]) {
-    presentation::DrawSmallTextCentered(
+    presentation::DrawText(
       blitter,
       font,
       kCreditCenterX,
       line.y,
-      line.text
+      line.text,
+      {.align = presentation::TextAlign::kCenter}
     );
   }
 }
 
 void DrawHighscoreTable(
   engine::Blitter& blitter,
-  const presentation::SmallFont& font,
+  const presentation::BitmapFont& font,
   const GameStrings& strings,
   const HiscoreTable& hiscores
 ) {
-  presentation::DrawSmallText(
+  presentation::DrawText(
     blitter,
     font,
     kHighscoreX,
@@ -162,7 +169,7 @@ void DrawHighscoreTable(
       e.total_items,
       e.level_reached
     );
-    presentation::DrawSmallText(
+    presentation::DrawText(
       blitter,
       font,
       kHighscoreX,

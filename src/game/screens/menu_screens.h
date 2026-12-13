@@ -5,12 +5,12 @@
 #include <string>
 #include <string_view>
 
-#include "assets/pcc.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/hiscore_table.h"
 #include "game/screen_types.h"
 #include "game/screens/screen.h"
+#include "presentation/font_renderer.h"
 
 namespace kellogg::game {
 
@@ -20,7 +20,7 @@ class MenuScreens final : public Screen {
  public:
   MenuScreens(
     ScreenContext ctx,
-    const assets::PccImage& large_font_sheet,
+    const presentation::BitmapFont& large_font,
     const HiscoreTable& hiscores
   ) noexcept;
 
@@ -63,7 +63,7 @@ class MenuScreens final : public Screen {
   void AdvanceMenuTicks() noexcept;
 
   ScreenContext ctx_;
-  const assets::PccImage& large_font_sheet_;
+  const presentation::BitmapFont& large_font_;
   const HiscoreTable& hiscores_;
 
   engine::RgbaPalette palette_{};

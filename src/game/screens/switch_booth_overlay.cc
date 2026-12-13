@@ -15,8 +15,8 @@
 #include "game/game_strings.h"
 #include "game/run_state.h"
 #include "game/screens/screen_helpers.h"
+#include "presentation/font_renderer.h"
 #include "presentation/palette.h"
-#include "presentation/small_font_renderer.h"
 #include "presentation/surface_views.h"
 
 namespace kellogg::game {
@@ -64,7 +64,7 @@ void DrawOutlineRect(
 
 SwitchBoothOverlay::SwitchBoothOverlay(
   const assets::FloppyArchive& archive,
-  const presentation::SmallFont& small_font,
+  const presentation::BitmapFont& small_font,
   const GameStrings& strings
 )
     : assets_{
@@ -128,12 +128,13 @@ void SwitchBoothOverlay::Render(
   engine::Blitter& blitter,
   const RunState& run_state
 ) const noexcept {
-  presentation::DrawSmallTextCentered(
+  presentation::DrawText(
     blitter,
     small_font_,
     kScreenCenterX,
     kSwitchPromptY,
-    strings_.switch_character_prompt
+    strings_.switch_character_prompt,
+    {.align = presentation::TextAlign::kCenter}
   );
 
   for (std::size_t i = 0; i < assets::kCharacterCount; ++i) {

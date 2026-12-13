@@ -16,7 +16,7 @@
 #include "engine/blitter.h"
 #include "engine/input_state.h"
 #include "game/game_strings.h"
-#include "presentation/small_font_renderer.h"
+#include "presentation/font_renderer.h"
 
 namespace kellogg::game {
 
@@ -54,13 +54,13 @@ class ChocosDialogOverlay {
  public:
   ChocosDialogOverlay(
     const assets::FloppyArchive& archive,
-    const presentation::SmallFont& small_font,
+    const presentation::BitmapFont& small_font,
     const GameStrings& strings
   );
 
   ChocosDialogOverlay(
     ChocosDialogAssets assets,
-    const presentation::SmallFont& small_font,
+    const presentation::BitmapFont& small_font,
     const GameStrings& strings
   ) noexcept;
 
@@ -95,7 +95,7 @@ class ChocosDialogOverlay {
   void StepAnimations() noexcept;
 
   ChocosDialogAssets assets_;
-  const presentation::SmallFont& small_font_;
+  const presentation::BitmapFont& small_font_;
   const GameStrings& strings_;
 
   bool open_ = false;

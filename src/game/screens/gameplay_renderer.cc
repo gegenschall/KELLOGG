@@ -11,9 +11,9 @@
 #include "assets/srb.h"
 #include "engine/blitter.h"
 #include "game/screens/screen_helpers.h"
+#include "presentation/font_renderer.h"
 #include "presentation/hud_renderer.h"
 #include "presentation/screen_layout.h"
-#include "presentation/small_font_renderer.h"
 #include "presentation/sprite_renderer.h"
 #include "presentation/tile_map_renderer.h"
 #include "presentation/water_line.h"
@@ -172,12 +172,13 @@ void DrawOverlayBanner(
     {box_x, box_y, kBannerBoxWidth, kBannerBoxHeight},
     kBannerBgColor
   );
-  presentation::DrawSmallTextCentered(
+  presentation::DrawText(
     playfield,
     view.small_font,
     kScreenCenterX,
     kBannerCenterY,
-    view.paused ? view.strings.pause_banner : view.strings.time_out_banner
+    view.paused ? view.strings.pause_banner : view.strings.time_out_banner,
+    {.align = presentation::TextAlign::kCenter}
   );
 }
 

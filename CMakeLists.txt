@@ -70,10 +70,9 @@ target_link_libraries(kellogg_audio
 )
 
 add_library(kellogg_presentation STATIC
+    src/presentation/font_renderer.cc
     src/presentation/hud_renderer.cc
-    src/presentation/large_font_renderer.cc
     src/presentation/palette.cc
-    src/presentation/small_font_renderer.cc
     src/presentation/sprite_renderer.cc
     src/presentation/tile_map_renderer.cc
 )
