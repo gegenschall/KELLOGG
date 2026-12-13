@@ -1,12 +1,12 @@
 #include "game/game_session.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 #include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
@@ -17,36 +17,28 @@
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/audio_controller.h"
-#include "game/bonus_tally_screen.h"
-#include "game/game_over_screen.h"
 #include "game/game_strings.h"
-#include "game/gameplay_screen.h"
-#include "game/hiscore_entry_screen.h"
 #include "game/hiscore_table.h"
-#include "game/intro_screen.h"
-#include "game/menu_screens.h"
 #include "game/overworld_data.h"
-#include "game/overworld_screen.h"
 #include "game/run_state.h"
 #include "game/screen_navigator.h"
-#include "game/victory_credits_screen.h"
+#include "game/screen_types.h"
+#include "game/screens/bonus_tally_screen.h"
+#include "game/screens/game_over_screen.h"
+#include "game/screens/gameplay_screen.h"
+#include "game/screens/hiscore_entry_screen.h"
+#include "game/screens/intro_screen.h"
+#include "game/screens/menu_screens.h"
+#include "game/screens/overworld_screen.h"
+#include "game/screens/screen.h"
+#include "game/screens/victory_credits_screen.h"
 
 namespace kellogg::game {
 namespace {
 
-constexpr int kMenuFadeFrames = 20;
-constexpr int kOverworldFadeFrames = 35;
-constexpr int kNoticeFadeFrames = 35;
-
-enum class Mode {
-  kIntro,
-  kMenu,
-  kOverworld,
-  kGameplay,
-  kBonusTally,
-  kVictoryCredits,
-  kGameOver,
-  kHighScoreEntry,
+template <class... Ts>
+struct Overloaded : Ts... {
+  using Ts::operator()...;
 };
 
 void ValidateAllGameLevelAssets(const assets::FloppyArchive& archive) {
@@ -85,6 +77,7 @@ struct GameSession::State {
   ScreenNavigator navigator;
   HiscoreTable hiscores;
   RunState run_state;
+  ScreenContext screen_ctx;
 
   IntroSequence intro;
   MenuScreens menus;
@@ -95,7 +88,7 @@ struct GameSession::State {
   GameOverScreen game_over;
   HiscoreEntryScreen hiscore_entry;
 
-  Mode mode = Mode::kMenu;
+  game::Screen* active_screen = nullptr;
   bool campaign_active = false;
   bool should_quit = false;
 
@@ -124,55 +117,30 @@ struct GameSession::State {
             : HiscoreTable::LoadOrDefault(config.hiscore_path)
         ),
         run_state{.cheats = config.enable_cheats},
-        intro(
-          intro_assets,
-          menu_assets,
-          small_font,
-          strings,
-          config.boot,
-          audio,
-          navigator
-        ),
-        menus(
-          menu_assets,
-          small_font,
-          large_font_sheet,
-          strings,
-          hiscores,
-          audio,
-          run_state
-        ),
-        overworld(overworld_assets, audio, run_state),
+        screen_ctx{
+          .menu_assets = menu_assets,
+          .small_font = small_font,
+          .strings = strings,
+          .audio = audio,
+          .run_state = run_state,
+        },
+        intro(screen_ctx, intro_assets, config.boot, navigator),
+        menus(screen_ctx, large_font_sheet, hiscores),
+        overworld(screen_ctx, overworld_assets),
         gameplay(
+          screen_ctx,
           archive,
-          menu_assets,
-          hud_assets,
-          gameplay_sprites,
-          switch_booth_assets,
-          chocos_assets,
-          small_font,
-          strings,
-          audio,
-          run_state
+          {
+            .hud = hud_assets,
+            .sprites = gameplay_sprites,
+            .switch_booth = switch_booth_assets,
+            .chocos = chocos_assets,
+          }
         ),
-        bonus_tally(
-          menu_assets,
-          tally_assets,
-          small_font,
-          strings,
-          audio,
-          run_state
-        ),
-        victory_credits(menu_assets, small_font, strings, audio),
-        game_over(menu_assets, small_font, strings, audio),
-        hiscore_entry(
-          menu_assets,
-          small_font,
-          strings,
-          hiscores,
-          config.hiscore_path,
-          audio
-        ) {
+        bonus_tally(screen_ctx, tally_assets),
+        victory_credits(screen_ctx),
+        game_over(screen_ctx),
+        hiscore_entry(screen_ctx, hiscores, config.hiscore_path) {
     ValidateAllGameLevelAssets(archive);
 
     if (config.boot.disable_sound) {
@@ -182,22 +150,22 @@ struct GameSession::State {
 
     if (config.boot.skip_intro) {
       const engine::RgbaPalette pal = menus.EnterMainMenu();
-      mode = Mode::kMenu;
+      active_screen = &menus;
       navigator.SetImmediatePalette(pal);
     } else {
-      mode = Mode::kIntro;
+      active_screen = &intro;
       intro.Start();
     }
   }
 
   template <typename EnterFn>
-  void Go(Mode next, TransitionSpec spec, EnterFn&& enter) {
+  void Go(game::Screen& next, TransitionSpec spec, EnterFn&& enter) {
     navigator.TransitionTo(
-      ActiveScreenPalette(),
+      active_screen->ActivePalette(),
       spec,
-      [this, next, enter = std::forward<EnterFn>(enter)] mutable {
+      [this, &next, enter = std::forward<EnterFn>(enter)] mutable {
         engine::RgbaPalette palette = enter();
-        mode = next;
+        active_screen = &next;
         return palette;
       }
     );
@@ -206,7 +174,7 @@ struct GameSession::State {
   void GoToMainMenu(int fade_out_frames, bool allow_skip = false) {
     campaign_active = false;
     Go(
-      Mode::kMenu,
+      menus,
       TransitionSpec::Fade(fade_out_frames, kMenuFadeFrames, allow_skip),
       [this] { return menus.EnterMainMenu(); }
     );
@@ -219,7 +187,7 @@ struct GameSession::State {
       const std::uint16_t final_items = run_state.total_items;
       const int final_level = run_state.level;
       Go(
-        Mode::kHighScoreEntry,
+        hiscore_entry,
         TransitionSpec::Fade(fade_out_frames, kMenuFadeFrames),
         [this, final_score, final_items, final_level] {
           return hiscore_entry.Enter(final_score, final_items, final_level);
@@ -231,28 +199,113 @@ struct GameSession::State {
     GoToMainMenu(fade_out_frames);
   }
 
-  [[nodiscard]] const engine::RgbaPalette&
-  ActiveScreenPalette() const noexcept {
-    switch (mode) {
-      case Mode::kIntro:
-        return intro.ActivePalette();
-      case Mode::kMenu:
-        return menus.ActivePalette();
-      case Mode::kOverworld:
-        return overworld.ActivePalette();
-      case Mode::kGameplay:
-        return gameplay.ActivePalette();
-      case Mode::kBonusTally:
-        return bonus_tally.ActivePalette();
-      case Mode::kVictoryCredits:
-        return victory_credits.ActivePalette();
-      case Mode::kGameOver:
-        return game_over.ActivePalette();
-      case Mode::kHighScoreEntry:
-        return hiscore_entry.ActivePalette();
-    }
+  void HandleCommand(const ScreenCommand& cmd) {
+    std::visit(
+      Overloaded{
+        [](const screen_cmd::Stay&) {},
+        [this](const screen_cmd::GoToMainMenu& req) {
+          if (req.reset_run) {
+            run_state.ResetForNewGame();
+          }
 
-    return menus.ActivePalette();
+          GoToMainMenu(req.fade_out_frames, req.allow_skip);
+        },
+        [this](const screen_cmd::EndRun& req) {
+          GoToHighScoreOrMainMenu(req.fade_out_frames);
+        },
+        [this](const screen_cmd::StartCampaign&) {
+          Go(
+            overworld,
+            TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
+            [this] {
+              run_state.ResetForNewGame();
+              campaign_active = true;
+              return overworld.Enter(false);
+            }
+          );
+        },
+        [this](const screen_cmd::StartTutorial&) {
+          Go(
+            gameplay,
+            TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
+            [this] {
+              run_state.ResetForNewGame();
+              campaign_active = false;
+              return gameplay.Enter(kTutorialLevelNumber);
+            }
+          );
+        },
+        [this](const screen_cmd::EnterOverworld& req) {
+          Go(
+            overworld,
+            TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
+            [this, req] {
+              if (
+                req.advance_level &&
+                run_state.level < assets::kCampaignLevelCount
+              ) {
+                ++run_state.level;
+              }
+
+              if (req.advance_level) {
+                run_state.UnlockForLevel(run_state.level);
+              }
+
+              return overworld.Enter(req.animate_walk);
+            }
+          );
+        },
+        [this](const screen_cmd::EnterGameplay& req) {
+          Go(
+            gameplay,
+            TransitionSpec::Fade(req.fade_out_frames, kMenuFadeFrames),
+            [this, req] {
+              if (req.set_campaign_active.has_value()) {
+                campaign_active = *req.set_campaign_active;
+              }
+
+              if (req.update_run_level) {
+                run_state.level = req.level;
+                run_state.UnlockForLevel(run_state.level);
+              }
+
+              return gameplay.Enter(req.level);
+            }
+          );
+        },
+        [this](const screen_cmd::EnterBonusTally& req) {
+          Go(
+            bonus_tally,
+            TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
+            [this, params = req.params] { return bonus_tally.Enter(params); }
+          );
+        },
+        [this](const screen_cmd::EnterVictoryCredits&) {
+          active_screen = &victory_credits;
+          navigator.SetImmediatePalette(victory_credits.Enter());
+        },
+        [this](const screen_cmd::EnterGameOver& req) {
+          Go(
+            game_over,
+            TransitionSpec::Fade(kOverworldFadeFrames, kMenuFadeFrames),
+            [this, timed_out = req.timed_out] {
+              return game_over.Enter(timed_out);
+            }
+          );
+        },
+        [this](const screen_cmd::QuitGame&) {
+          navigator.TransitionTo(
+            active_screen->ActivePalette(),
+            TransitionSpec::Fade(kMenuFadeFrames, 0),
+            [this] {
+              should_quit = true;
+              return engine::RgbaPalette{};
+            }
+          );
+        },
+      },
+      cmd
+    );
   }
 
   void Tick(const engine::InputState& input) {
@@ -260,9 +313,9 @@ struct GameSession::State {
       return;
     }
 
-    if (mode == Mode::kIntro && input.back_pressed) {
+    if (active_screen == &intro && input.back_pressed) {
       const engine::RgbaPalette pal = menus.EnterMainMenu();
-      mode = Mode::kMenu;
+      active_screen = &menus;
       navigator.SetImmediatePalette(pal);
       return;
     }
@@ -271,244 +324,11 @@ struct GameSession::State {
       return;
     }
 
-    switch (mode) {
-      case Mode::kIntro:
-        if (intro.Tick(input)) {
-          GoToMainMenu(kNoticeFadeFrames, true);
-        }
-
-        break;
-
-      case Mode::kMenu: {
-        const MenuAction action = menus.Tick(input);
-        if (action == MenuAction::kStartGame) {
-          Go(
-            Mode::kOverworld,
-            TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
-            [this] {
-              run_state.ResetForNewGame();
-              campaign_active = true;
-              return overworld.Enter(false);
-            }
-          );
-        } else if (action == MenuAction::kStartTutorial) {
-          Go(
-            Mode::kGameplay,
-            TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
-            [this] {
-              run_state.ResetForNewGame();
-              campaign_active = false;
-              return gameplay.Enter(kTutorialLevelNumber);
-            }
-          );
-        } else if (action == MenuAction::kQuit) {
-          navigator.TransitionTo(
-            ActiveScreenPalette(),
-            TransitionSpec::Fade(kMenuFadeFrames, 0),
-            [this] {
-              should_quit = true;
-              return engine::RgbaPalette{};
-            }
-          );
-        }
-
-        break;
-      }
-
-      case Mode::kOverworld: {
-        const OverworldAction action = overworld.Tick(input);
-        if (action == OverworldAction::kReturnToMenu) {
-          GoToHighScoreOrMainMenu(kOverworldFadeFrames);
-        } else if (action == OverworldAction::kStartLevel) {
-          Go(
-            Mode::kGameplay,
-            TransitionSpec::Fade(kOverworldFadeFrames, kMenuFadeFrames),
-            [this] {
-              run_state.UnlockForLevel(run_state.level);
-              return gameplay.Enter(run_state.level);
-            }
-          );
-        }
-
-        break;
-      }
-
-      case Mode::kGameplay: {
-        const GameplayStepResult res = gameplay.Tick(input);
-        if (res.action == GameplayAction::kCompletedLevel) {
-          const int cleared_level = gameplay.LevelNumber();
-          if (cleared_level == kTutorialLevelNumber) {
-            run_state.ResetForNewGame();
-            GoToMainMenu(kMenuFadeFrames);
-          } else {
-            const BonusTallyParams tally_params{
-              .level_number = cleared_level,
-              .collected_flakes = static_cast<int>(run_state.flakes),
-              .total_collectibles = res.total_collectibles,
-              .collected_vitamins_mask = res.collected_vitamins_mask,
-              .total_vitamins = res.total_vitamins,
-            };
-            Go(
-              Mode::kBonusTally,
-              TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
-              [this, tally_params] { return bonus_tally.Enter(tally_params); }
-            );
-          }
-        } else if (res.action == GameplayAction::kSecretWarp) {
-          const int target_level =
-            std::clamp(res.warp_level, 1, assets::kCampaignLevelCount);
-          Go(
-            Mode::kGameplay,
-            TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
-            [this, target_level] {
-              campaign_active = true;
-              run_state.level = target_level;
-              run_state.UnlockForLevel(run_state.level);
-              return gameplay.Enter(run_state.level);
-            }
-          );
-        } else if (res.action == GameplayAction::kCheatWarp) {
-          const int target_level = std::clamp(
-            res.warp_level,
-            kTutorialLevelNumber,
-            assets::kCampaignLevelCount
-          );
-          Go(
-            Mode::kGameplay,
-            TransitionSpec::Fade(kMenuFadeFrames, kMenuFadeFrames),
-            [this, target_level] {
-              if (target_level != kTutorialLevelNumber) {
-                campaign_active = true;
-                run_state.level = target_level;
-                run_state.UnlockForLevel(run_state.level);
-              } else {
-                campaign_active = false;
-              }
-
-              return gameplay.Enter(target_level);
-            }
-          );
-        } else if (res.action == GameplayAction::kGameOver) {
-          const bool timed_out = res.timed_out;
-          Go(
-            Mode::kGameOver,
-            TransitionSpec::Fade(kOverworldFadeFrames, kMenuFadeFrames),
-            [this, timed_out] { return game_over.Enter(timed_out); }
-          );
-        } else if (res.action == GameplayAction::kExitToMenu) {
-          GoToMainMenu(kMenuFadeFrames);
-        } else if (res.action == GameplayAction::kExitToOverworld) {
-          Go(
-            Mode::kOverworld,
-            TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
-            [this] { return overworld.Enter(false); }
-          );
-        }
-
-        break;
-      }
-
-      case Mode::kBonusTally: {
-        if (bonus_tally.Tick(input)) {
-          if (bonus_tally.ClearedLevel() >= assets::kCampaignLevelCount) {
-            mode = Mode::kVictoryCredits;
-            navigator.SetImmediatePalette(victory_credits.Enter());
-          } else {
-            Go(
-              Mode::kOverworld,
-              TransitionSpec::Fade(kMenuFadeFrames, kOverworldFadeFrames),
-              [this] {
-                if (run_state.level < assets::kCampaignLevelCount) {
-                  ++run_state.level;
-                }
-
-                run_state.UnlockForLevel(run_state.level);
-                return overworld.Enter(true);
-              }
-            );
-          }
-        }
-
-        break;
-      }
-
-      case Mode::kVictoryCredits: {
-        if (victory_credits.Tick(input)) {
-          GoToHighScoreOrMainMenu(kMenuFadeFrames);
-        }
-
-        break;
-      }
-
-      case Mode::kGameOver: {
-        if (game_over.Tick(input)) {
-          GoToHighScoreOrMainMenu(kOverworldFadeFrames);
-        }
-
-        break;
-      }
-
-      case Mode::kHighScoreEntry: {
-        if (hiscore_entry.Tick(input)) {
-          GoToMainMenu(kMenuFadeFrames);
-        }
-
-        break;
-      }
-    }
+    HandleCommand(active_screen->Tick(input));
   }
 
   void Render() {
-    switch (mode) {
-      case Mode::kIntro:
-        intro.Render(framebuffer);
-        break;
-      case Mode::kMenu:
-        menus.Render(framebuffer);
-        break;
-      case Mode::kOverworld:
-        overworld.Render(framebuffer);
-        break;
-      case Mode::kGameplay:
-        gameplay.Render(framebuffer);
-        break;
-      case Mode::kBonusTally:
-        bonus_tally.Render(framebuffer);
-        break;
-      case Mode::kVictoryCredits:
-        victory_credits.Render(framebuffer);
-        break;
-      case Mode::kGameOver:
-        game_over.Render(framebuffer);
-        break;
-      case Mode::kHighScoreEntry:
-        hiscore_entry.Render(framebuffer);
-        break;
-    }
-  }
-
-  [[nodiscard]] GameScreen CurrentScreen() const noexcept {
-    switch (mode) {
-      case Mode::kIntro:
-        return intro.CurrentScreen();
-      case Mode::kMenu:
-        return menus.CurrentScreen();
-      case Mode::kOverworld:
-        return GameScreen::kOverworld;
-      case Mode::kGameplay:
-        return GameScreen::kGameplay;
-      case Mode::kBonusTally:
-        return bonus_tally.IsBossTally() ? GameScreen::kBossTally
-                                         : GameScreen::kBonusTally;
-      case Mode::kVictoryCredits:
-        return GameScreen::kVictoryCredits;
-      case Mode::kGameOver:
-        return GameScreen::kGameOver;
-      case Mode::kHighScoreEntry:
-        return GameScreen::kHighScoreEntry;
-    }
-
-    return GameScreen::kMainMenu;
+    active_screen->Render(framebuffer);
   }
 };
 
@@ -537,7 +357,7 @@ const engine::Framebuffer& GameSession::Framebuffer() const noexcept {
 const engine::RgbaPalette& GameSession::Palette() const noexcept {
   return state_->navigator.IsTransitioning()
            ? state_->navigator.CurrentPalette()
-           : state_->ActiveScreenPalette();
+           : state_->active_screen->ActivePalette();
 }
 
 bool GameSession::ShouldQuit() const noexcept {
@@ -545,7 +365,7 @@ bool GameSession::ShouldQuit() const noexcept {
 }
 
 GameScreen GameSession::Screen() const noexcept {
-  return state_->CurrentScreen();
+  return state_->active_screen->CurrentScreen();
 }
 
 int GameSession::SelectedMenuItem() const noexcept {

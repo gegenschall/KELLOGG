@@ -1,4 +1,4 @@
-#include "game/hiscore_entry_screen.h"
+#include "game/screens/hiscore_entry_screen.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -6,23 +6,21 @@
 #include <string_view>
 #include <utility>
 
-#include "assets/asset_types.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
-#include "game/audio_controller.h"
-#include "game/game_strings.h"
 #include "game/hiscore_table.h"
-#include "game/screen_helpers.h"
+#include "game/screen_types.h"
+#include "game/screens/screen.h"
+#include "game/screens/screen_helpers.h"
 #include "presentation/palette.h"
 #include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 namespace {
 
-// Exact high score name editor layout from START.EXE FUN_1008_2354 / 215d /
-// 20c1.
+// High score name editor layout (FUN_1008_2354 / 215d / 20c1).
 constexpr int kHiscoreNameX = 56;  // 0x38
 constexpr std::string_view kHiscoreCursorGlyph = "@";
 
@@ -34,20 +32,16 @@ constexpr std::string_view kHiscoreCursorGlyph = "@";
 }  // namespace
 
 HiscoreEntryScreen::HiscoreEntryScreen(
-  const assets::MenuAssets& menu_assets,
-  const assets::SmallFontAssets& small_font,
-  const GameStrings& strings,
+  ScreenContext ctx,
   HiscoreTable& hiscores,
-  std::filesystem::path hiscore_path,
-  AudioController& audio
+  std::filesystem::path hiscore_path
 ) noexcept
-    : menu_assets_(menu_assets),
-      small_font_(small_font),
-      strings_(strings),
+    : ctx_(ctx),
       hiscores_(hiscores),
       hiscore_path_(std::move(hiscore_path)),
-      audio_(audio),
-      palette_(presentation::ToRgbaPalette(menu_assets.background.palette)) {}
+      palette_(
+        presentation::ToRgbaPalette(ctx.menu_assets.background.palette)
+      ) {}
 
 engine::RgbaPalette HiscoreEntryScreen::Enter(
   std::uint32_t score,
@@ -63,17 +57,21 @@ engine::RgbaPalette HiscoreEntryScreen::Enter(
   blink_tick_ = 0;
   credit_tick_ = 0;
 
-  audio_.PlayTrack(audio::MusicTrack::kChocosDialog, true);
+  ctx_.audio.PlayTrack(audio::MusicTrack::kChocosDialog, true);
   return palette_;
 }
 
-bool HiscoreEntryScreen::Tick(const engine::InputState& input) {
+ScreenCommand HiscoreEntryScreen::Tick(const engine::InputState& input) {
   const int credit_period =
-    kCreditCycleFrames * static_cast<int>(strings_.rolling_credits.size());
+    kCreditCycleFrames * static_cast<int>(ctx_.strings.rolling_credits.size());
   credit_tick_ = (credit_tick_ + 1) % credit_period;
 
   if (!editing_) {
-    return input.confirm_pressed || input.back_pressed || input.any_key_pressed;
+    if (input.confirm_pressed || input.back_pressed || input.any_key_pressed) {
+      return screen_cmd::GoToMainMenu{.fade_out_frames = kMenuFadeFrames};
+    }
+
+    return screen_cmd::Stay{};
   }
 
   blink_tick_ = (blink_tick_ + 1) % kBlinkPeriodFrames;
@@ -105,7 +103,7 @@ bool HiscoreEntryScreen::Tick(const engine::InputState& input) {
     }
   }
 
-  return false;
+  return screen_cmd::Stay{};
 }
 
 void HiscoreEntryScreen::Render(engine::Framebuffer& framebuffer) const {
@@ -115,8 +113,8 @@ void HiscoreEntryScreen::Render(engine::Framebuffer& framebuffer) const {
     engine::kLogicalHeight
   );
   engine::Blitter blitter(framebuffer);
-  DrawMenuBackdrop(blitter, menu_assets_, false);
-  DrawHighscoreTable(blitter, small_font_, strings_, hiscores_);
+  DrawMenuBackdrop(blitter, ctx_.menu_assets, false);
+  DrawHighscoreTable(blitter, ctx_.small_font, ctx_.strings, hiscores_);
 
   if (
     editing_ && rank_ < kHiscoreEntryCount &&
@@ -129,14 +127,14 @@ void HiscoreEntryScreen::Render(engine::Framebuffer& framebuffer) const {
       kHighscoreRowStartY + static_cast<int>(rank_) * kHighscoreRowStepY;
     presentation::DrawSmallText(
       blitter,
-      small_font_,
+      ctx_.small_font,
       cursor_x,
       cursor_y,
       kHiscoreCursorGlyph
     );
   }
 
-  DrawRollingCredits(blitter, small_font_, strings_, credit_tick_);
+  DrawRollingCredits(blitter, ctx_.small_font, ctx_.strings, credit_tick_);
 }
 
 }  // namespace kellogg::game

@@ -1,4 +1,4 @@
-#include "game/chocos_dialog_overlay.h"
+#include "game/screens/chocos_dialog_overlay.h"
 
 #include <cstddef>
 #include <cstdint>

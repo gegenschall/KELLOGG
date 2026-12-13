@@ -1,4 +1,4 @@
-#include "game/switch_booth_overlay.h"
+#include "game/screens/switch_booth_overlay.h"
 
 #include <algorithm>
 #include <array>
@@ -13,7 +13,7 @@
 #include "engine/input_state.h"
 #include "game/game_strings.h"
 #include "game/run_state.h"
-#include "game/screen_helpers.h"
+#include "game/screens/screen_helpers.h"
 #include "presentation/palette.h"
 #include "presentation/small_font_renderer.h"
 #include "presentation/surface_views.h"

@@ -19,10 +19,12 @@
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/audio_controller.h"
-#include "game/chocos_dialog_overlay.h"
 #include "game/game_strings.h"
-#include "game/gameplay_screen.h"
 #include "game/run_state.h"
+#include "game/screen_types.h"
+#include "game/screens/chocos_dialog_overlay.h"
+#include "game/screens/gameplay_screen.h"
+#include "game/screens/screen.h"
 #include "support/original_data.h"
 #include "world/enemies/enemy_types.h"
 #include "world/entity_ids.h"
@@ -57,16 +59,20 @@ TEST_CASE(
   run_state.total_items = 45U;
 
   GameplayScreen screen(
+    {
+      .menu_assets = menu_assets,
+      .small_font = font,
+      .strings = Strings(Locale::kGerman),
+      .audio = audio,
+      .run_state = run_state,
+    },
     archive,
-    menu_assets,
-    hud,
-    gameplay_sprites,
-    switch_booth_assets,
-    chocos_assets,
-    font,
-    Strings(Locale::kGerman),
-    audio,
-    run_state
+    {
+      .hud = hud,
+      .sprites = gameplay_sprites,
+      .switch_booth = switch_booth_assets,
+      .chocos = chocos_assets,
+    }
   );
 
   (void)screen.Enter(1);
@@ -83,8 +89,7 @@ TEST_CASE(
   engine::InputState walk_right;
   walk_right.right = true;
   for (int i = 0; i < 70; ++i) {
-    const GameplayStepResult res = screen.Tick(walk_right);
-    REQUIRE(res.action == GameplayAction::kNone);
+    REQUIRE(IsStay(screen.Tick(walk_right)));
   }
 
   REQUIRE(screen.World()->Player().body.PixelX() > start_x);
@@ -123,21 +128,21 @@ TEST_CASE(
   run_state.cheats = true;
 
   // '1': Full Health (12 half-hearts = 6 full hearts).
-  REQUIRE(screen.Tick(key_1).action == GameplayAction::kNone);
+  REQUIRE(IsStay(screen.Tick(key_1)));
   REQUIRE(screen.World()->Player().health == world::kPlayerMaxHealth);
   REQUIRE(run_state.health == world::kPlayerMaxHealth);
 
   // '3': Grant all 3 keys (0x07).
   engine::InputState key_3;
   key_3.digit_pressed = '3';
-  REQUIRE(screen.Tick(key_3).action == GameplayAction::kNone);
+  REQUIRE(IsStay(screen.Tick(key_3)));
   REQUIRE(screen.World()->Inventory().keys_mask == assets::kAllKeysMask);
 
   // '4': Level select overlay (0..21 wrapping both directions, ESC cancels,
-  // Confirm returns kCheatWarp).
+  // Confirm returns EnterGameplay).
   engine::InputState key_4;
   key_4.digit_pressed = '4';
-  REQUIRE(screen.Tick(key_4).action == GameplayAction::kNone);
+  REQUIRE(IsStay(screen.Tick(key_4)));
   REQUIRE(screen.CheatLevelSelectCursor() == 1);
   screen.Render(fb);
 
@@ -157,26 +162,27 @@ TEST_CASE(
 
   engine::InputState press_back;
   press_back.back_pressed = true;
-  REQUIRE(screen.Tick(press_back).action == GameplayAction::kNone);
+  REQUIRE(IsStay(screen.Tick(press_back)));
   REQUIRE_FALSE(screen.CheatLevelSelectCursor().has_value());
 
-  REQUIRE(screen.Tick(key_4).action == GameplayAction::kNone);
+  REQUIRE(IsStay(screen.Tick(key_4)));
   REQUIRE(screen.CheatLevelSelectCursor() == 1);
   (void)screen.Tick(press_up);
   REQUIRE(screen.CheatLevelSelectCursor() == 2);
   engine::InputState press_confirm;
   press_confirm.confirm = true;
   press_confirm.confirm_pressed = true;
-  const GameplayStepResult warp_res = screen.Tick(press_confirm);
-  REQUIRE(warp_res.action == GameplayAction::kCheatWarp);
-  REQUIRE(warp_res.warp_level == 2);
+  const ScreenCommand warp_cmd = screen.Tick(press_confirm);
+  const auto* warp_req = std::get_if<screen_cmd::EnterGameplay>(&warp_cmd);
+  REQUIRE(warp_req != nullptr);
+  REQUIRE(warp_req->level == 2);
   REQUIRE_FALSE(screen.CheatLevelSelectCursor().has_value());
 
-  // '2': Instant level clear triggers kCompletedLevel.
+  // '2': Instant level clear triggers EnterBonusTally.
   engine::InputState key_2;
   key_2.digit_pressed = '2';
-  const GameplayStepResult clear_res = screen.Tick(key_2);
-  REQUIRE(clear_res.action == GameplayAction::kCompletedLevel);
+  const ScreenCommand clear_cmd = screen.Tick(key_2);
+  REQUIRE(std::holds_alternative<screen_cmd::EnterBonusTally>(clear_cmd));
 
   // ESC restores level-start score/items snapshot and returns to overworld even
   // on lives == 1 without losing a life (matching READ.ME; see QUIRKS.md).
@@ -184,8 +190,8 @@ TEST_CASE(
   run_state.score += 350U;
   run_state.total_items += 10U;
   run_state.flakes = 10U;
-  const GameplayStepResult esc_res = screen.Tick(press_back);
-  REQUIRE(esc_res.action == GameplayAction::kExitToOverworld);
+  const ScreenCommand esc_cmd = screen.Tick(press_back);
+  REQUIRE(std::holds_alternative<screen_cmd::EnterOverworld>(esc_cmd));
   REQUIRE(run_state.lives == 1);
   REQUIRE(run_state.score == 1200U);
   REQUIRE(run_state.total_items == 45U);
@@ -215,16 +221,20 @@ TEST_CASE(
   run_state.total_items = 12U;
 
   GameplayScreen screen(
+    {
+      .menu_assets = menu_assets,
+      .small_font = font,
+      .strings = Strings(Locale::kGerman),
+      .audio = audio,
+      .run_state = run_state,
+    },
     archive,
-    menu_assets,
-    hud,
-    gameplay_sprites,
-    switch_booth_assets,
-    chocos_assets,
-    font,
-    Strings(Locale::kGerman),
-    audio,
-    run_state
+    {
+      .hud = hud,
+      .sprites = gameplay_sprites,
+      .switch_booth = switch_booth_assets,
+      .chocos = chocos_assets,
+    }
   );
 
   (void)screen.Enter(1);
@@ -505,16 +515,20 @@ TEST_CASE(
   REQUIRE(pages0[7][0] == "fragezeichen.");
 
   GameplayScreen screen(
+    {
+      .menu_assets = menu_assets,
+      .small_font = font,
+      .strings = Strings(Locale::kGerman),
+      .audio = audio,
+      .run_state = run_state,
+    },
     archive,
-    menu_assets,
-    hud,
-    gameplay_sprites,
-    switch_booth_assets,
-    chocos_assets,
-    font,
-    Strings(Locale::kGerman),
-    audio,
-    run_state
+    {
+      .hud = hud,
+      .sprites = gameplay_sprites,
+      .switch_booth = switch_booth_assets,
+      .chocos = chocos_assets,
+    }
   );
 
   (void)screen.Enter(kTutorialLevelNumber);
@@ -605,16 +619,20 @@ TEST_CASE(
   RunState run_state;
 
   GameplayScreen screen(
+    {
+      .menu_assets = menu_assets,
+      .small_font = font,
+      .strings = Strings(Locale::kGerman),
+      .audio = audio,
+      .run_state = run_state,
+    },
     archive,
-    menu_assets,
-    hud,
-    gameplay_sprites,
-    switch_booth_assets,
-    chocos_assets,
-    font,
-    Strings(Locale::kGerman),
-    audio,
-    run_state
+    {
+      .hud = hud,
+      .sprites = gameplay_sprites,
+      .switch_booth = switch_booth_assets,
+      .chocos = chocos_assets,
+    }
   );
 
   // Level 8 (W2L1, Coco): plays Coco fanfare (subsong 12, 215 ticks), steps
@@ -724,8 +742,7 @@ TEST_CASE(
   (void)screen.Tick(press_alt);
   REQUIRE(screen.World()->Player().IsExitingDoor());
   for (int i = 0; i < world::kPlayerExitDoorFrames - 1; ++i) {
-    const GameplayStepResult res = screen.Tick({});
-    REQUIRE(res.action == GameplayAction::kNone);
+    REQUIRE(IsStay(screen.Tick({})));
   }
 
   REQUIRE(
@@ -733,10 +750,13 @@ TEST_CASE(
     audio::MusicSpec(audio::MusicTrack::kSmacksFanfare).subsong
   );
   for (int i = 0; i < audio::kSmacksFanfareFrames - 1; ++i) {
-    REQUIRE(screen.Tick({}).action == GameplayAction::kNone);
+    REQUIRE(IsStay(screen.Tick({})));
   }
 
-  REQUIRE(screen.Tick({}).action == GameplayAction::kCompletedLevel);
+  const ScreenCommand complete_cmd = screen.Tick({});
+  const auto* menu_req = std::get_if<screen_cmd::GoToMainMenu>(&complete_cmd);
+  REQUIRE(menu_req != nullptr);
+  REQUIRE(menu_req->reset_run);
 }
 
 }  // namespace

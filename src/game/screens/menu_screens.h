@@ -1,53 +1,40 @@
-#ifndef KELLOGG_GAME_MENU_SCREENS_H_
-#define KELLOGG_GAME_MENU_SCREENS_H_
+#ifndef KELLOGG_GAME_SCREENS_MENU_SCREENS_H_
+#define KELLOGG_GAME_SCREENS_MENU_SCREENS_H_
 
 #include <cstddef>
-#include <cstdint>
 #include <string>
 #include <string_view>
 
-#include "assets/asset_types.h"
 #include "assets/pcc.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
-#include "game/audio_controller.h"
-#include "game/game_session.h"
-#include "game/game_strings.h"
 #include "game/hiscore_table.h"
-#include "game/run_state.h"
+#include "game/screen_types.h"
+#include "game/screens/screen.h"
 
 namespace kellogg::game {
 
-enum class MenuAction : std::uint8_t {
-  kNone,
-  kStartGame,
-  kStartTutorial,
-  kQuit,
-};
-
 // Manages the Main Menu, High Scores, Manual (Anleitung), Options, and hidden
 // Sound Test screens.
-class MenuScreens {
+class MenuScreens final : public Screen {
  public:
   MenuScreens(
-    const assets::MenuAssets& menu_assets,
-    const assets::SmallFontAssets& small_font,
+    ScreenContext ctx,
     const assets::PccImage& large_font_sheet,
-    const GameStrings& strings,
-    const HiscoreTable& hiscores,
-    AudioController& audio,
-    RunState& run_state
+    const HiscoreTable& hiscores
   ) noexcept;
 
   engine::RgbaPalette EnterMainMenu();
-  MenuAction Tick(const engine::InputState& input);
-  void Render(engine::Framebuffer& framebuffer) const;
 
-  [[nodiscard]] GameScreen CurrentScreen() const noexcept {
+  [[nodiscard]] ScreenCommand Tick(const engine::InputState& input) override;
+  void Render(engine::Framebuffer& framebuffer) const override;
+
+  [[nodiscard]] GameScreen CurrentScreen() const noexcept override {
     return screen_;
   }
 
-  [[nodiscard]] const engine::RgbaPalette& ActivePalette() const noexcept {
+  [[nodiscard]] const engine::RgbaPalette&
+  ActivePalette() const noexcept override {
     return palette_;
   }
 
@@ -67,21 +54,17 @@ class MenuScreens {
   void RenderSoundTest(engine::Framebuffer& framebuffer) const;
 
   void HandleCheatChar(char ch);
-  MenuAction TickMainMenu(const engine::InputState& input);
-  MenuAction TickHighScores(const engine::InputState& input);
-  MenuAction TickManual(const engine::InputState& input);
-  MenuAction TickOptions(const engine::InputState& input);
-  MenuAction TickSoundTest(const engine::InputState& input);
+  ScreenCommand TickMainMenu(const engine::InputState& input);
+  ScreenCommand TickHighScores(const engine::InputState& input);
+  ScreenCommand TickManual(const engine::InputState& input);
+  ScreenCommand TickOptions(const engine::InputState& input);
+  ScreenCommand TickSoundTest(const engine::InputState& input);
 
   void AdvanceMenuTicks() noexcept;
 
-  const assets::MenuAssets& menu_assets_;
-  const assets::SmallFontAssets& small_font_;
+  ScreenContext ctx_;
   const assets::PccImage& large_font_sheet_;
-  const GameStrings& strings_;
   const HiscoreTable& hiscores_;
-  AudioController& audio_;
-  RunState& run_state_;
 
   engine::RgbaPalette palette_{};
   GameScreen screen_ = GameScreen::kMainMenu;

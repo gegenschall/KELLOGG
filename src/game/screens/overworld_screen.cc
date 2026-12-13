@@ -1,4 +1,4 @@
-#include "game/overworld_screen.h"
+#include "game/screens/overworld_screen.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -9,10 +9,10 @@
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
-#include "game/audio_controller.h"
 #include "game/overworld_data.h"
-#include "game/run_state.h"
-#include "game/screen_helpers.h"
+#include "game/screen_types.h"
+#include "game/screens/screen.h"
+#include "game/screens/screen_helpers.h"
 #include "presentation/palette.h"
 #include "presentation/surface_views.h"
 
@@ -27,22 +27,20 @@ constexpr std::uint32_t kCharBlinkMask =
 }  // namespace
 
 OverworldScreen::OverworldScreen(
-  const assets::OverworldAssets& assets,
-  AudioController& audio,
-  RunState& run_state
+  ScreenContext ctx,
+  const assets::OverworldAssets& assets
 ) noexcept
-    : assets_(assets),
-      audio_(audio),
-      run_state_(run_state),
+    : ctx_(ctx),
+      assets_(assets),
       palette_(presentation::ToRgbaPalette(assets.background.palette)) {}
 
 engine::RgbaPalette OverworldScreen::Enter(bool animate_walk) {
   tick_ = 0;
-  audio_.PlayTrack(audio::MusicTrack::kOverworld, true);
+  ctx_.audio.PlayTrack(audio::MusicTrack::kOverworld, true);
 
-  const auto& node = OverworldNode(run_state_.level);
+  const auto& node = OverworldNode(ctx_.run_state.level);
   if (node.forced_character.has_value()) {
-    run_state_.character = *node.forced_character;
+    ctx_.run_state.character = *node.forced_character;
   }
 
   walking_ = animate_walk && !node.trail_stones.empty();
@@ -61,7 +59,7 @@ void OverworldScreen::Render(engine::Framebuffer& framebuffer) const {
   engine::Blitter blitter(framebuffer);
   blitter.BlitOpaque(presentation::AsSurface(assets_.background), 0, 0);
 
-  const int level = run_state_.level;
+  const int level = ctx_.run_state.level;
   if (level >= kWorld2UnlockLevel) {
     blitter.BlitOpaque(
       presentation::AsSurface(assets_.world2_overlay),
@@ -125,7 +123,7 @@ void OverworldScreen::Render(engine::Framebuffer& framebuffer) const {
     );
 
     if ((tick_ & kCharBlinkMask) == 0) {
-      const auto char_idx = static_cast<std::size_t>(run_state_.character);
+      const auto char_idx = static_cast<std::size_t>(ctx_.run_state.character);
       const MapPoint icon_pos = current.CharIconPos();
       blitter.BlitTransparent(
         presentation::AsSurface(assets_.character_icons[char_idx]),
@@ -137,28 +135,33 @@ void OverworldScreen::Render(engine::Framebuffer& framebuffer) const {
   }
 }
 
-OverworldAction OverworldScreen::Tick(const engine::InputState& input) {
+ScreenCommand OverworldScreen::Tick(const engine::InputState& input) {
   if (input.back_pressed) {
-    return OverworldAction::kReturnToMenu;
+    return screen_cmd::EndRun{.fade_out_frames = kOverworldFadeFrames};
   }
 
   if (input.confirm_pressed) {
-    return OverworldAction::kStartLevel;
+    return screen_cmd::EnterGameplay{
+      .level = ctx_.run_state.level,
+      .fade_out_frames = kOverworldFadeFrames,
+    };
   }
 
-  if (run_state_.cheats) {
-    if (input.right_pressed && run_state_.level < assets::kCampaignLevelCount) {
-      ++run_state_.level;
-      run_state_.character = CharacterForLevel(run_state_.level);
+  if (ctx_.run_state.cheats) {
+    if (
+      input.right_pressed && ctx_.run_state.level < assets::kCampaignLevelCount
+    ) {
+      ++ctx_.run_state.level;
+      ctx_.run_state.character = CharacterForLevel(ctx_.run_state.level);
       Enter(true);
-      return OverworldAction::kNone;
+      return screen_cmd::Stay{};
     }
 
-    if (input.left_pressed && run_state_.level > 1) {
-      --run_state_.level;
-      run_state_.character = CharacterForLevel(run_state_.level);
+    if (input.left_pressed && ctx_.run_state.level > 1) {
+      --ctx_.run_state.level;
+      ctx_.run_state.character = CharacterForLevel(ctx_.run_state.level);
       Enter(false);
-      return OverworldAction::kNone;
+      return screen_cmd::Stay{};
     }
   }
 
@@ -168,7 +171,7 @@ OverworldAction OverworldScreen::Tick(const engine::InputState& input) {
     if (walk_timer_ >= kOverworldStepFrames) {
       walk_timer_ = 0;
       ++walk_step_;
-      const auto& current = OverworldNode(run_state_.level);
+      const auto& current = OverworldNode(ctx_.run_state.level);
       if (static_cast<std::size_t>(walk_step_) >= current.trail_stones.size()) {
         walking_ = false;
         tick_ = 0;
@@ -176,7 +179,7 @@ OverworldAction OverworldScreen::Tick(const engine::InputState& input) {
     }
   }
 
-  return OverworldAction::kNone;
+  return screen_cmd::Stay{};
 }
 
 }  // namespace kellogg::game

@@ -1,4 +1,4 @@
-#include "game/screen_helpers.h"
+#include "game/screens/screen_helpers.h"
 
 #include <algorithm>
 #include <cstddef>
