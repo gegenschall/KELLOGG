@@ -137,6 +137,10 @@ bool StepVerticalCollision(
 
 void ResolveWaterInteraction(WorldStepContext& ctx, int water_y) noexcept {
   PlayerState& player = ctx.player;
+  if (player.body.vy_fp < 0) {
+    return;
+  }
+
   WorldFeedback& feedback = ctx.feedback;
   const CharacterTraits& traits = TraitsForCharacter(player.character);
   const int surface_y = water_y + traits.water_offset;
@@ -156,14 +160,17 @@ void ResolveWaterInteraction(WorldStepContext& ctx, int water_y) noexcept {
       break;
 
     case WaterPolicy::kDamage:
-      player.body.y_fp = FixedFromPx(surface_y);
-      if (!ApplyPlayerDamage(
-            player,
-            kStandardDamageHp,
-            player.body.PixelX() + player.facing,
-            feedback
-          )) {
+      // Matches START.EXE 1010:52ee..5309 -> 1010:56da: apply hurt damage if
+      // vulnerable, then always launch with full jump impulse when still alive.
+      ApplyPlayerDamage(
+        player,
+        kStandardDamageHp,
+        player.body.PixelX() + player.facing,
+        feedback
+      );
+      if (!player.IsDying()) {
         LaunchPlayerSpring(player, kPlayerJumpVy, false);
+        feedback.Emit(WorldEvent::kJump);
       }
 
       break;
