@@ -189,6 +189,7 @@ WorldStepResult LevelWorld::Step(const engine::InputState& input) {
 
 void LevelWorld::TeleportPlayer(int world_x, int world_y) {
   TeleportPlayerTo(player_, world_x, world_y);
+  doors_.CloseAll();
   bubbles_.Clear();
   hostile_projectiles_.Clear();
   enemies_.OnTeleport();
@@ -199,6 +200,10 @@ void LevelWorld::TeleportPlayer(int world_x, int world_y) {
     map_
   );
   enemies_.SyncSpawnWindow(camera_, area_.WaterLine());
+}
+
+void LevelWorld::CloseDoors() noexcept {
+  doors_.CloseAll();
 }
 
 void LevelWorld::RespawnAtStart(int health) {

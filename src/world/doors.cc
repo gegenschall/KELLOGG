@@ -1,6 +1,7 @@
 #include "world/doors.h"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "assets/game_ids.h"
@@ -20,10 +21,42 @@ namespace {
 constexpr int kDoorInteractWidth = 32;
 constexpr int kDoorInteractHeight = 50;
 
+// Open-overlay and switch-booth sprite IDs from START.EXE (1010:8af7..8b48).
+// Closed doors for types 194, 196..198, and 200 are baked into the tilemap
+// (START.EXE initializes sprite_id = 0xFFFF and swaps in the open overlay only
+// upon activation at 1010:8d74). Only the switch booth (199) draws a closed
+// sprite by default.
 constexpr std::uint16_t kSpriteDoorSwitchOpen = 0x03A3U;
-constexpr std::uint16_t kSpriteDoorLockedFirst = 0x03A4U;
-constexpr std::uint16_t kSpriteDoorUnlocked = 0x03A7U;
+constexpr std::uint16_t kSpriteDoorLockedOpenFirst = 0x03A4U;
+constexpr std::uint16_t kSpriteDoorUnlockedOpen = 0x03A7U;
 constexpr std::uint16_t kSpriteDoorSwitchClosed = 0x03A8U;
+
+[[nodiscard]] std::optional<std::uint16_t> SpriteForDoor(
+  const Door& door
+) noexcept {
+  if (door.type_id == kEntitySwitchDoor) {
+    return door.opened ? kSpriteDoorSwitchOpen : kSpriteDoorSwitchClosed;
+  }
+
+  if (!door.opened) {
+    return std::nullopt;
+  }
+
+  if (
+    door.type_id >= kEntityLockedDoorFirst &&
+    door.type_id <= kEntityLockedDoorLast
+  ) {
+    return static_cast<std::uint16_t>(
+      kSpriteDoorLockedOpenFirst + (door.type_id - kEntityLockedDoorFirst)
+    );
+  }
+
+  if (door.type_id == kEntityUnlockedDoor) {
+    return kSpriteDoorUnlockedOpen;
+  }
+
+  return std::nullopt;
+}
 
 [[nodiscard]] bool IsDoorEntityType(std::uint8_t type_id) noexcept {
   return type_id == kEntityExitDoor ||
@@ -96,11 +129,13 @@ DoorInteraction DoorSystem::TryInteract(
     }
 
     if (door.type_id == kEntityExitDoor) {
+      door.opened = true;
       feedback.Emit(WorldEvent::kDoorActivated);
       return {.kind = DoorInteractionKind::kExitDoor};
     }
 
     if (door.type_id == kEntitySwitchDoor) {
+      door.opened = true;
       feedback.Emit(WorldEvent::kDoorActivated);
       return {.kind = DoorInteractionKind::kSwitchBooth};
     }
@@ -125,6 +160,7 @@ DoorInteraction DoorSystem::TryInteract(
       door.secret_warp_level >= 1 &&
       door.secret_warp_level <= assets::kCampaignLevelCount
     ) {
+      door.opened = true;
       feedback.Emit(WorldEvent::kDoorActivated);
       return {
         .kind = DoorInteractionKind::kSecretWarp,
@@ -134,6 +170,7 @@ DoorInteraction DoorSystem::TryInteract(
 
     if (door.spawn_target < assets::kAreaSpawnCount) {
       const auto& dest = area.spawns[door.spawn_target];
+      door.opened = true;
       feedback.Emit(WorldEvent::kDoorActivated);
       return {
         .kind = DoorInteractionKind::kTeleport,
@@ -146,27 +183,24 @@ DoorInteraction DoorSystem::TryInteract(
   return {};
 }
 
+void DoorSystem::CloseAll() noexcept {
+  for (Door& door : doors_) {
+    door.opened = false;
+  }
+}
+
 void DoorSystem::EmitSprites(std::vector<SpriteDrawCmd>& queue) const {
   for (const Door& door : doors_) {
-    std::uint16_t sid = kSpriteDoorUnlocked;
-    if (door.type_id == kEntitySwitchDoor) {
-      sid = kSpriteDoorSwitchClosed;
-    } else if (
-      door.type_id >= kEntityLockedDoorFirst &&
-      door.type_id <= kEntityLockedDoorLast && !door.unlocked
-    ) {
-      sid = static_cast<std::uint16_t>(
-        kSpriteDoorLockedFirst + (door.type_id - kEntityLockedDoorFirst)
-      );
-    } else if (door.type_id == kEntityExitDoor) {
-      sid = kSpriteDoorSwitchOpen;
+    const std::optional<std::uint16_t> sid = SpriteForDoor(door);
+    if (!sid.has_value()) {
+      continue;
     }
 
     queue.push_back(
       {
         .layer = RenderLayer::kDoors,
         .bank = SpriteBankId::kDoors,
-        .sprite_id = sid,
+        .sprite_id = *sid,
         .world_x = door.x,
         .world_y = door.y,
       }

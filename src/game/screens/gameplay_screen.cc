@@ -368,6 +368,7 @@ ScreenCommand GameplayScreen::Tick(const engine::InputState& input) {
     }
 
     if (!switch_booth_.IsOpen()) {
+      d.world.CloseDoors();
       ctx_.audio.PlayTrack(d.level_music, true);
     }
 

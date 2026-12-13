@@ -49,6 +49,7 @@ class LevelWorld {
   [[nodiscard]] WorldStepResult Step(const engine::InputState& input);
 
   void TeleportPlayer(int world_x, int world_y);
+  void CloseDoors() noexcept;
   void RespawnAtStart(int health);
   void SwitchCharacter(assets::CharacterId next_character) noexcept;
   void RestoreFullHealth() noexcept;

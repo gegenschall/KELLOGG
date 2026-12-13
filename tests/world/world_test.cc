@@ -608,6 +608,86 @@ TEST_CASE(
   REQUIRE(queue[1].white_flash);
 }
 
+TEST_CASE("DoorSystem emits switch booth closed by default and opens on use") {
+  const TileCollision w1(assets::WorldId::kWorld1);
+  assets::TileMap map = MakeBlankMap(40, 20);
+  assets::AreaData area;
+  area.spawns[0] = {.raw_x = 16, .raw_y = 64};
+
+  // Place one door of each type at distinct X positions.
+  area.entities.push_back({.type_id = kEntityExitDoor, .x = 32, .y = 64});
+  area.entities.push_back(
+    {.type_id = kEntityLockedDoorFirst, .x = 96, .y = 64}
+  );
+  area.entities.push_back(
+    {.type_id = static_cast<std::uint8_t>(kEntityLockedDoorFirst + 1U),
+      .x = 160,
+      .y = 64}
+  );
+  area.entities.push_back(
+    {.type_id = kEntityLockedDoorLast, .x = 224, .y = 64}
+  );
+  area.entities.push_back({.type_id = kEntitySwitchDoor, .x = 288, .y = 64});
+  area.entities.push_back({.type_id = kEntityUnlockedDoor, .x = 352, .y = 64});
+
+  DoorSystem doors;
+  doors.PopulateFromArea(area, map, w1);
+
+  // Initially, only the switch booth (199) emits a sprite (0x03A8 closed).
+  // All other door types rely on closed tilemap art (START.EXE: 0xFFFF).
+  std::vector<SpriteDrawCmd> queue;
+  doors.EmitSprites(queue);
+  REQUIRE(queue.size() == 1U);
+  REQUIRE(queue[0].sprite_id == 0x03A8U);
+  REQUIRE(queue[0].world_x == 288);
+
+  PlayerState player;
+  TestWorldContext test_ctx;
+  test_ctx.inventory.keys_mask = assets::kAllKeysMask;
+  WorldStepContext ctx = test_ctx.Bind(map, w1, player);
+
+  engine::InputState press_special;
+  press_special.special = true;
+  press_special.special_pressed = true;
+
+  auto interact_at = [&](int x) {
+    ResetPlayerAt(
+      player,
+      assets::CharacterId::kTony,
+      x + 8,
+      80,
+      kPlayerMaxHealth
+    );
+    player.mode = GroundedMode{};
+    return doors.TryInteract(ctx, press_special, area);
+  };
+
+  REQUIRE(interact_at(32).kind == DoorInteractionKind::kExitDoor);
+  REQUIRE(interact_at(96).kind == DoorInteractionKind::kTeleport);
+  REQUIRE(interact_at(160).kind == DoorInteractionKind::kTeleport);
+  REQUIRE(interact_at(224).kind == DoorInteractionKind::kTeleport);
+  REQUIRE(interact_at(288).kind == DoorInteractionKind::kSwitchBooth);
+  REQUIRE(interact_at(352).kind == DoorInteractionKind::kTeleport);
+
+  // After activation: exit door still emits nothing; locked doors emit
+  // 0x03A4..0x03A6; switch booth emits 0x03A3; unlocked door emits 0x03A7.
+  queue.clear();
+  doors.EmitSprites(queue);
+  REQUIRE(queue.size() == 5U);
+  REQUIRE(queue[0].sprite_id == 0x03A4U);
+  REQUIRE(queue[1].sprite_id == 0x03A5U);
+  REQUIRE(queue[2].sprite_id == 0x03A6U);
+  REQUIRE(queue[3].sprite_id == 0x03A3U);
+  REQUIRE(queue[4].sprite_id == 0x03A7U);
+
+  // CloseAll resets all doors back to closed idle sprites.
+  doors.CloseAll();
+  queue.clear();
+  doors.EmitSprites(queue);
+  REQUIRE(queue.size() == 1U);
+  REQUIRE(queue[0].sprite_id == 0x03A8U);
+}
+
 TEST_CASE(
   "LevelWorld drives 4-phase tick, timer timeout, pit death, and door exit"
 ) {
