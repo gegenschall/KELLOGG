@@ -3,8 +3,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <string>
 #include <string_view>
 
 namespace kellogg::assets {
@@ -54,18 +52,6 @@ struct WorldAssetSpec {
 
 [[nodiscard]] const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept;
 [[nodiscard]] const WorldAssetSpec& WorldSpec(WorldId id) noexcept;
-[[nodiscard]] std::string CharacterCerealTilesetFile(
-  CharacterId character,
-  WorldId world
-);
-[[nodiscard]] std::optional<WorldId> TryWorldFromStem(
-  std::string_view stem
-) noexcept;
-[[nodiscard]] bool AsciiEqualsIgnoreCase(
-  std::string_view a,
-  std::string_view b
-) noexcept;
-[[nodiscard]] bool LevelUsesBossSnake(std::string_view stem) noexcept;
 
 }  // namespace kellogg::assets
 

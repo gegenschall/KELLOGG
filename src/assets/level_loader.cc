@@ -1,6 +1,8 @@
 #include "assets/level_loader.h"
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -21,6 +23,8 @@
 namespace kellogg::assets {
 namespace {
 
+constexpr std::string_view kBossSnakeStem = "W2L7";
+
 constexpr std::array<WorldId, kWorldCount> kAllWorlds = {
   WorldId::kWorld1,
   WorldId::kWorld2,
@@ -33,6 +37,12 @@ constexpr std::array<CharacterId, kCharacterCount> kAllCharacters = {
   CharacterId::kToucan,
   CharacterId::kCoco,
 };
+
+std::string CharacterCerealTilesetFile(CharacterId character, WorldId world) {
+  const auto& c = CharacterSpec(character);
+  const auto& w = WorldSpec(world);
+  return std::format("{}_W{}.ICO", c.cereal_prefix, std::to_underlying(w.id));
+}
 
 std::pair<TileMap, AreaData> LoadMapAndArea(
   const FloppyArchive& archive,
@@ -49,6 +59,34 @@ std::pair<TileMap, AreaData> LoadMapAndArea(
 }
 
 }  // namespace
+
+std::optional<WorldId> TryWorldFromStem(std::string_view stem) noexcept {
+  if (stem.size() < 2U) {
+    return std::nullopt;
+  }
+
+  if (stem[0] != 'W' && stem[0] != 'w') {
+    return std::nullopt;
+  }
+
+  switch (stem[1]) {
+    case '1':
+      return WorldId::kWorld1;
+    case '2':
+      return WorldId::kWorld2;
+    case '3':
+      return WorldId::kWorld3;
+    default:
+      return std::nullopt;
+  }
+}
+
+bool LevelUsesBossSnake(std::string_view stem) noexcept {
+  return std::ranges::equal(stem, kBossSnakeStem, [](char lhs, char rhs) {
+    return std::toupper(static_cast<unsigned char>(lhs)) ==
+           std::toupper(static_cast<unsigned char>(rhs));
+  });
+}
 
 Palette LoadWorldGameplayPalette(
   const FloppyArchive& archive,

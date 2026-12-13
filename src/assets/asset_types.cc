@@ -1,19 +1,10 @@
 #include "assets/asset_types.h"
 
-#include <algorithm>
 #include <array>
-#include <cctype>
 #include <cstddef>
-#include <format>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
 
 namespace kellogg::assets {
 namespace {
-
-constexpr std::string_view kBossSnakeStem = "W2L7";
 
 constexpr std::array<CharacterAssetSpec, kCharacterCount> kCharacterSpecs = {{
   {
@@ -72,13 +63,6 @@ constexpr std::array<WorldAssetSpec, kWorldCount> kWorldSpecs = {{
 
 }  // namespace
 
-bool AsciiEqualsIgnoreCase(std::string_view a, std::string_view b) noexcept {
-  return std::ranges::equal(a, b, [](char lhs, char rhs) noexcept {
-    return std::toupper(static_cast<unsigned char>(lhs)) ==
-           std::toupper(static_cast<unsigned char>(rhs));
-  });
-}
-
 const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept {
   const auto index = static_cast<std::size_t>(id);
   if (index < kCharacterSpecs.size()) {
@@ -95,37 +79,6 @@ const WorldAssetSpec& WorldSpec(WorldId id) noexcept {
   }
 
   return kWorldSpecs[0];
-}
-
-std::string CharacterCerealTilesetFile(CharacterId character, WorldId world) {
-  const auto& c = CharacterSpec(character);
-  const auto& w = WorldSpec(world);
-  return std::format("{}_W{}.ICO", c.cereal_prefix, std::to_underlying(w.id));
-}
-
-std::optional<WorldId> TryWorldFromStem(std::string_view stem) noexcept {
-  if (stem.size() < 2U) {
-    return std::nullopt;
-  }
-
-  if (stem[0] != 'W' && stem[0] != 'w') {
-    return std::nullopt;
-  }
-
-  switch (stem[1]) {
-    case '1':
-      return WorldId::kWorld1;
-    case '2':
-      return WorldId::kWorld2;
-    case '3':
-      return WorldId::kWorld3;
-    default:
-      return std::nullopt;
-  }
-}
-
-bool LevelUsesBossSnake(std::string_view stem) noexcept {
-  return AsciiEqualsIgnoreCase(stem, kBossSnakeStem);
 }
 
 }  // namespace kellogg::assets

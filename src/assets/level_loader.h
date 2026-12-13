@@ -25,6 +25,11 @@ struct LevelAssets {
   Palette palette{};
 };
 
+[[nodiscard]] std::optional<WorldId> TryWorldFromStem(
+  std::string_view stem
+) noexcept;
+[[nodiscard]] bool LevelUsesBossSnake(std::string_view stem) noexcept;
+
 [[nodiscard]] Palette LoadWorldGameplayPalette(
   const FloppyArchive& archive,
   WorldId world,

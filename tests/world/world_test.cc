@@ -15,6 +15,7 @@
 #include "assets/floppy_archive.h"
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "assets/level_loader.h"
 #include "engine/input_state.h"
 #include "support/original_data.h"
 #include "world/camera.h"
