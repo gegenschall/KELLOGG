@@ -26,7 +26,7 @@ Keep library dependencies strictly layered without cross-layer leakage:
 - **Real-Time Audio:** Audio callback paths must stay `noexcept` with zero heap allocations. Destroy `AudioOutput` before destroying the synthesizer or calling `SDL_Quit()`.
 
 ## Verification
-Before committing, run the CMake presets (`headless`, `debug` with `format-check` and `lint`, and `release` with `lint`). Confirm `kellogg_inspector` is not built in `release` and the `kellogg` binary contains no Dear ImGui symbols.
+Before committing, run the CMake presets (`headless`, `debug` with `format-check` and `lint`, and `release` with `lint`).
 
 ## Pull Requests
 - Write PR descriptions in ~80% ASD-STE100 (Simplified Technical English): short, active, plain sentences with one line per change.
