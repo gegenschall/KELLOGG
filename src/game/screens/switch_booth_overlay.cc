@@ -7,7 +7,9 @@
 #include <iterator>
 #include <optional>
 
+#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
+#include "assets/floppy_archive.h"
 #include "assets/pcc.h"
 #include "engine/blitter.h"
 #include "engine/input_state.h"
@@ -62,15 +64,31 @@ void DrawOutlineRect(
 }  // namespace
 
 SwitchBoothOverlay::SwitchBoothOverlay(
-  const assets::SwitchBoothAssets& assets,
-  const assets::SmallFontAssets& small_font,
+  const assets::FloppyArchive& archive,
+  const presentation::SmallFont& small_font,
   const GameStrings& strings
-) noexcept
-    : assets_(assets),
+)
+    : assets_{
+        .switch_unlocked =
+          {
+            assets::LoadPcc(archive, "WECH_1.PCC"),
+            assets::LoadPcc(archive, "WECH_2.PCC"),
+            assets::LoadPcc(archive, "WECH_3.PCC"),
+            assets::LoadPcc(archive, "WECH_4.PCC"),
+          },
+        .switch_locked =
+          {
+            assets::LoadPcc(archive, "WECH_5.PCC"),
+            assets::LoadPcc(archive, "WECH_6.PCC"),
+            assets::LoadPcc(archive, "WECH_7.PCC"),
+            assets::LoadPcc(archive, "WECH_8.PCC"),
+          },
+      },
       small_font_(small_font),
       strings_(strings),
-      palette_(presentation::ToRgbaPalette(assets.switch_unlocked[0].palette)) {
-}
+      palette_(
+        presentation::ToRgbaPalette(assets_.switch_unlocked[0].palette)
+      ) {}
 
 void SwitchBoothOverlay::Open(assets::CharacterId current) noexcept {
   open_ = true;

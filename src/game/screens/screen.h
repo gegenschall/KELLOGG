@@ -4,20 +4,21 @@
 #include <optional>
 #include <variant>
 
-#include "assets/asset_types.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/audio_controller.h"
 #include "game/game_strings.h"
 #include "game/run_state.h"
 #include "game/screen_types.h"
+#include "game/screens/screen_helpers.h"
+#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 
 // Shared non-owning services and UI assets passed to every screen.
 struct ScreenContext {
-  const assets::MenuAssets& menu_assets;
-  const assets::SmallFontAssets& small_font;
+  const MenuAssets& menu_assets;
+  const presentation::SmallFont& small_font;
   const GameStrings& strings;
   AudioController& audio;
   RunState& run_state;

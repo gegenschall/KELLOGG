@@ -13,7 +13,6 @@
 #include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
-#include "assets/ico.h"
 #include "assets/level.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
@@ -51,6 +50,60 @@ std::pair<TileMap, AreaData> LoadMapAndArea(
 
 }  // namespace
 
+Palette LoadWorldGameplayPalette(
+  const FloppyArchive& archive,
+  WorldId world,
+  CharacterId character
+) {
+  const auto char_pal =
+    LoadPccPalette6(archive, CharacterSpec(character).palette_file);
+  const auto ants_pal = LoadPccPalette6(archive, "ANTS.PCC");
+  const auto world_pal =
+    LoadPccPalette6(archive, WorldSpec(world).palette_file);
+  const auto chocos_pal = LoadPccPalette6(archive, "CHOCOS.PCC");
+  const auto gamebar_pal = LoadPccPalette6(archive, "GAMEBAR.PCC");
+
+  return Vga6PaletteToRgb8(BuildGameplayPalette6(
+    {
+      .character = char_pal,
+      .ants = ants_pal,
+      .world = world_pal,
+      .chocos = chocos_pal,
+      .gamebar = gamebar_pal,
+    }
+  ));
+}
+
+TileBank LoadTileBankForLevel(
+  const FloppyArchive& archive,
+  WorldId world,
+  CharacterId character,
+  bool include_snake
+) {
+  const auto& spec = WorldSpec(world);
+  TileBank bank;
+  bank.SetWorldTiles(
+    LoadIco(archive, spec.tileset_file),
+    LoadIco(archive, spec.animated_tileset_file)
+  );
+  LoadTileBankCharacterCollectibles(bank, archive, world, character);
+  if (include_snake) {
+    bank.SetBossSnake(LoadIco(archive, "W2SNAKE.ICO"));
+  }
+
+  return bank;
+}
+
+void LoadTileBankCharacterCollectibles(
+  TileBank& bank,
+  const FloppyArchive& archive,
+  WorldId world,
+  CharacterId character
+) {
+  const std::string file = CharacterCerealTilesetFile(character, world);
+  bank.SetCharacterCollectibles(LoadIco(archive, file));
+}
+
 LevelAssets LoadLevel(
   const FloppyArchive& archive,
   std::string_view stem,
@@ -78,12 +131,10 @@ LevelAssets LoadLevel(
     out.character,
     LevelUsesBossSnake(stem)
   );
-  out.character_sprites = LoadCharacterSprites(archive, out.character);
-  out.cereal_sprites = DecodeAsset(
-    archive,
-    CharacterSpec(out.character).cereal_srb_file,
-    DecodeSrb
-  );
+  out.character_sprites =
+    LoadSrb(archive, CharacterSpec(out.character).srb_file);
+  out.cereal_sprites =
+    LoadSrb(archive, CharacterSpec(out.character).cereal_srb_file);
   out.palette = LoadWorldGameplayPalette(archive, out.world, out.character);
   return out;
 }
@@ -100,12 +151,10 @@ void ReloadLevelCharacter(
     level.world,
     next_character
   );
-  level.character_sprites = LoadCharacterSprites(archive, next_character);
-  level.cereal_sprites = DecodeAsset(
-    archive,
-    CharacterSpec(next_character).cereal_srb_file,
-    DecodeSrb
-  );
+  level.character_sprites =
+    LoadSrb(archive, CharacterSpec(next_character).srb_file);
+  level.cereal_sprites =
+    LoadSrb(archive, CharacterSpec(next_character).cereal_srb_file);
   level.palette =
     LoadWorldGameplayPalette(archive, level.world, next_character);
 }
@@ -125,28 +174,23 @@ void ValidateLevelAssets(
   }
 
   for (const CharacterId character : kAllCharacters) {
-    (void)LoadCharacterSprites(archive, character);
-    (void)
-      DecodeAsset(archive, CharacterSpec(character).cereal_srb_file, DecodeSrb);
-    (void)DecodeAsset(
-      archive,
-      CharacterSpec(character).palette_file,
-      DecodePccPalette6
-    );
+    (void)LoadSrb(archive, CharacterSpec(character).srb_file);
+    (void)LoadSrb(archive, CharacterSpec(character).cereal_srb_file);
+    (void)LoadPccPalette6(archive, CharacterSpec(character).palette_file);
   }
 
-  (void)DecodeAsset(archive, "ANTS.PCC", DecodePccPalette6);
-  (void)DecodeAsset(archive, "CHOCOS.PCC", DecodePccPalette6);
-  (void)DecodeAsset(archive, "GAMEBAR.PCC", DecodePccPalette6);
+  (void)LoadPccPalette6(archive, "ANTS.PCC");
+  (void)LoadPccPalette6(archive, "CHOCOS.PCC");
+  (void)LoadPccPalette6(archive, "GAMEBAR.PCC");
 
   for (const WorldId world : kAllWorlds) {
     const auto& spec = WorldSpec(world);
     TileBank bank;
     bank.SetWorldTiles(
-      DecodeAsset(archive, spec.tileset_file, DecodeIco),
-      DecodeAsset(archive, spec.animated_tileset_file, DecodeIco)
+      LoadIco(archive, spec.tileset_file),
+      LoadIco(archive, spec.animated_tileset_file)
     );
-    (void)DecodeAsset(archive, spec.palette_file, DecodePccPalette6);
+    (void)LoadPccPalette6(archive, spec.palette_file);
 
     for (const CharacterId character : kAllCharacters) {
       LoadTileBankCharacterCollectibles(bank, archive, world, character);
@@ -154,7 +198,7 @@ void ValidateLevelAssets(
   }
 
   TileBank snake_bank;
-  snake_bank.SetBossSnake(DecodeAsset(archive, "W2SNAKE.ICO", DecodeIco));
+  snake_bank.SetBossSnake(LoadIco(archive, "W2SNAKE.ICO"));
 }
 
 }  // namespace kellogg::assets

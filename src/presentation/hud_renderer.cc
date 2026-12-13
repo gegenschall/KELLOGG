@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "assets/asset_types.h"
+#include "assets/pcc.h"
 #include "assets/srb.h"
 #include "engine/blitter.h"
 #include "presentation/screen_layout.h"
@@ -125,12 +126,13 @@ void DrawFixedDigits(
 
 void DrawHudBar(
   engine::Blitter& blitter,
-  const assets::HudAssets& hud_assets,
+  const assets::PccImage& hud_bar,
+  const assets::SpriteSheet& hud_sprites,
   const assets::SpriteSheet& character_sprites,
   const HudState& state,
   int dst_y
 ) noexcept {
-  const engine::SurfaceView bar = AsSurface(hud_assets.bar);
+  const engine::SurfaceView bar = AsSurface(hud_bar);
   const int bar_h = std::min(bar.height, kHudHeight);
   blitter.BlitOpaque(bar, {0, 0, bar.width, bar_h}, 0, dst_y);
 
@@ -151,7 +153,7 @@ void DrawHudBar(
 
   const auto flakes =
     std::min(static_cast<std::uint32_t>(std::max(0, state.flakes)), kMaxFlakes);
-  DrawFixedDigits(blitter, hud_assets.sprites, kLayout.flakes, dst_y, flakes);
+  DrawFixedDigits(blitter, hud_sprites, kLayout.flakes, dst_y, flakes);
 
   for (std::size_t i = 0; i < kLayout.key_slots.size(); ++i) {
     const Point slot = kLayout.key_slots[i];
@@ -160,7 +162,7 @@ void DrawHudBar(
     if (has_key) {
       DrawSpriteId(
         blitter,
-        hud_assets.sprites,
+        hud_sprites,
         kSprites.keys[i],
         slot.x,
         dst_y + slot.y
@@ -168,14 +170,14 @@ void DrawHudBar(
     } else {
       DrawSpriteId(
         blitter,
-        hud_assets.sprites,
+        hud_sprites,
         kSprites.empty_key_left,
         slot.x,
         dst_y + slot.y
       );
       DrawSpriteId(
         blitter,
-        hud_assets.sprites,
+        hud_sprites,
         kSprites.empty_heart,
         slot.x + kLayout.empty_key_right_offset,
         dst_y + slot.y
@@ -185,7 +187,7 @@ void DrawHudBar(
 
   DrawFixedDigits(
     blitter,
-    hud_assets.sprites,
+    hud_sprites,
     kLayout.score,
     dst_y,
     std::min(state.score, kMaxScore)
@@ -203,24 +205,24 @@ void DrawHudBar(
       sprite_id = kSprites.half_heart;
     }
 
-    DrawSpriteId(blitter, hud_assets.sprites, sprite_id, pos.x, dst_y + pos.y);
+    DrawSpriteId(blitter, hud_sprites, sprite_id, pos.x, dst_y + pos.y);
   }
 
   const auto lives =
     std::min(static_cast<std::uint32_t>(std::max(0, state.lives)), kMaxLives);
-  DrawFixedDigits(blitter, hud_assets.sprites, kLayout.lives, dst_y, lives);
+  DrawFixedDigits(blitter, hud_sprites, kLayout.lives, dst_y, lives);
 
   const int timer = std::clamp(state.timer_seconds, 0, kMaxTimerSeconds);
   DrawFixedDigits(
     blitter,
-    hud_assets.sprites,
+    hud_sprites,
     kLayout.timer_minutes,
     dst_y,
     static_cast<std::uint32_t>(timer / kSecondsPerMinute)
   );
   DrawFixedDigits(
     blitter,
-    hud_assets.sprites,
+    hud_sprites,
     kLayout.timer_seconds,
     dst_y,
     static_cast<std::uint32_t>(timer % kSecondsPerMinute)

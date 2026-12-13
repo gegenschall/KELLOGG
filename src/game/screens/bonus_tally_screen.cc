@@ -8,7 +8,9 @@
 #include <string>
 #include <string_view>
 
+#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
+#include "assets/floppy_archive.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -84,10 +86,34 @@ constexpr int kBossScoreY = 90;        // 0x5a
 
 BonusTallyScreen::BonusTallyScreen(
   ScreenContext ctx,
-  const assets::TallyAssets& tally_assets
-) noexcept
+  const assets::FloppyArchive& archive
+)
     : ctx_(ctx),
-      tally_assets_(tally_assets),
+      tally_assets_{
+        .item_icons =
+          {
+            assets::LoadPcc(archive, "ITE0.PCC"),
+            assets::LoadPcc(archive, "ITE1.PCC"),
+            assets::LoadPcc(archive, "ITE2.PCC"),
+            assets::LoadPcc(archive, "ITE3.PCC"),
+          },
+        .face_icons =
+          {
+            assets::LoadPcc(archive, "FAC0.PCC"),
+            assets::LoadPcc(archive, "FAC1.PCC"),
+            assets::LoadPcc(archive, "FAC2.PCC"),
+            assets::LoadPcc(archive, "FAC3.PCC"),
+          },
+        .vitamins =
+          {
+            assets::LoadPcc(archive, "VIT1.PCC"),
+            assets::LoadPcc(archive, "VIT2.PCC"),
+            assets::LoadPcc(archive, "VIT3.PCC"),
+            assets::LoadPcc(archive, "VIT4.PCC"),
+            assets::LoadPcc(archive, "VIT5.PCC"),
+            assets::LoadPcc(archive, "VIT6.PCC"),
+          },
+      },
       palette_(
         presentation::ToRgbaPalette(ctx.menu_assets.background.palette)
       ) {}
@@ -104,7 +130,7 @@ engine::RgbaPalette BonusTallyScreen::Enter(const BonusTallyParams& params) {
     SaturatingAddU16(ctx_.run_state.total_items, collected);
   ctx_.run_state.flakes = 0;
 
-  ctx_.audio.EnsureBankLoaded(assets::AudioBankId::kOngame2);
+  ctx_.audio.EnsureBankLoaded(audio::AudioBankId::kOngame2);
   ctx_.audio.Synthesizer().StopMusic();
 
   if (is_boss_) {

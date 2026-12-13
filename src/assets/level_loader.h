@@ -25,6 +25,27 @@ struct LevelAssets {
   Palette palette{};
 };
 
+[[nodiscard]] Palette LoadWorldGameplayPalette(
+  const FloppyArchive& archive,
+  WorldId world,
+  CharacterId character
+);
+
+[[nodiscard]] TileBank LoadTileBankForLevel(
+  const FloppyArchive& archive,
+  WorldId world,
+  CharacterId character,
+  bool include_snake = false
+);
+
+// Reloads only slots 400..426 when switching characters mid-level.
+void LoadTileBankCharacterCollectibles(
+  TileBank& bank,
+  const FloppyArchive& archive,
+  WorldId world,
+  CharacterId character
+);
+
 // Loads a level's MAP, ARE, runtime TileBank (including W2SNAKE.ICO when
 // LevelUsesBossSnake(stem) is true), character sprites, and gameplay palette.
 // If world_override is empty, the world is derived from `stem` (e.g. "W2L7").

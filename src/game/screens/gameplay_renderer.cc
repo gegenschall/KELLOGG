@@ -3,9 +3,11 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <vector>
 
-#include "assets/asset_types.h"
+#include "assets/asset_loaders.h"
+#include "assets/floppy_archive.h"
 #include "assets/level_loader.h"
 #include "assets/srb.h"
 #include "engine/blitter.h"
@@ -38,9 +40,36 @@ constexpr std::array<world::RenderLayer, 3> kRenderLayers = {
   world::RenderLayer::kPlayer,
 };
 
+constexpr auto kEnemySpriteFiles = std::to_array<std::string_view>({
+  "A.SRB",
+  "B.SRB",
+  "C.SRB",
+  "D.SRB",
+  "E.SRB",
+  "F.SRB",
+  "G.SRB",
+  "H.SRB",
+  "I.SRB",
+  "J.SRB",
+  "K.SRB",
+  "L.SRB",
+  "N.SRB",
+  "O.SRB",
+});
+
+assets::SpriteSheet LoadEnemySprites(const assets::FloppyArchive& archive) {
+  std::vector<assets::SpriteSheet> sheets;
+  sheets.reserve(kEnemySpriteFiles.size());
+  for (const std::string_view file : kEnemySpriteFiles) {
+    sheets.push_back(assets::LoadSrb(archive, file));
+  }
+
+  return assets::MergeSpriteSheets(sheets);
+}
+
 const assets::SpriteFrame* ResolveSpriteFrame(
   const assets::LevelAssets& level_assets,
-  const assets::GameplaySpriteAssets& sprite_assets,
+  const GameplaySpriteAssets& sprite_assets,
   world::SpriteBankId bank,
   std::uint16_t sprite_id
 ) noexcept {
@@ -168,13 +197,28 @@ void DrawHud(
   };
   presentation::DrawHudBar(
     blitter,
-    view.hud_assets,
+    view.hud_bar,
+    view.hud_sprites,
     view.level_assets.character_sprites,
     hud
   );
 }
 
 }  // namespace
+
+GameplaySpriteAssets LoadGameplaySpriteAssets(
+  const assets::FloppyArchive& archive
+) {
+  return {
+    .doors_sprites = assets::LoadSrb(archive, "DOORS.SRB"),
+    .vitamin_sprites = assets::LoadSrb(archive, "VITAMIN.SRB"),
+    .keys_sprites = assets::LoadSrb(archive, "KEYS.SRB"),
+    .flower_sprites = assets::LoadSrb(archive, "BLUME.SRB"),
+    .cloud_sprites = assets::LoadSrb(archive, "WOLKE.SRB"),
+    .platform_sprites = assets::LoadSrb(archive, "PLATFW1.SRB"),
+    .enemy_sprites = LoadEnemySprites(archive),
+  };
+}
 
 void RenderGameplay(engine::Blitter& blitter, const GameplayRenderView& view) {
   const world::CameraState& camera = view.world.Camera();

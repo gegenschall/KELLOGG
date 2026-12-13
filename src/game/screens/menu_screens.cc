@@ -7,7 +7,6 @@
 #include <string>
 #include <string_view>
 
-#include "assets/asset_types.h"
 #include "assets/pcc.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
@@ -97,7 +96,7 @@ void MenuScreens::EnterSoundTest() {
   screen_ = GameScreen::kSoundTest;
   sound_test_cursor_ = kSoundTestDefaultCursor;
   blink_tick_ = kBlinkHiddenFrames;
-  ctx_.audio.EnsureBankLoaded(assets::AudioBankId::kOngame2);
+  ctx_.audio.EnsureBankLoaded(audio::AudioBankId::kOngame2);
   ctx_.audio.Synthesizer().StopMusic();
 }
 
@@ -402,11 +401,8 @@ ScreenCommand MenuScreens::TickSoundTest(const engine::InputState& input) {
         WrapIndex(sound_test_track_, 1, static_cast<int>(kSoundTestMusicCount));
       blink_tick_ = kBlinkHiddenFrames;
     } else if (input.confirm_pressed) {
-      ctx_.audio.PlayBankSubsong(
-        assets::AudioBankId::kOngame2,
-        sound_test_track_,
-        true
-      );
+      ctx_.audio
+        .PlayBankSubsong(audio::AudioBankId::kOngame2, sound_test_track_, true);
       blink_tick_ = kBlinkHiddenFrames;
     }
   } else if (sound_test_cursor_ == 1 && input.confirm_pressed) {

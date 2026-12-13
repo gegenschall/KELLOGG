@@ -1,11 +1,14 @@
 #include "game/screens/intro_screen.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 
-#include "assets/asset_types.h"
+#include "assets/asset_loaders.h"
+#include "assets/floppy_archive.h"
+#include "assets/pcc.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -59,9 +62,19 @@ constexpr std::uint8_t kChannelMax = 255;
 // The 320x480 KELL256A..D artwork sits centered inside 360x480, giving the
 // authentic 1.78:1 Mode X pixel aspect ratio when displayed in a 4:3 frame.
 constexpr int kTitleModeWidth = 360;
-constexpr int kTitleModeHeight = 480;
+constexpr int kTitleModeHeight = kTitleScreenHeight;
 constexpr int kTitleHalfHeight = 240;
 constexpr int kTitleWipeStride = 2;
+
+assets::PccImage LoadStitchedTitleScreen(const assets::FloppyArchive& archive) {
+  const std::array<assets::PccImage, assets::kPccQuadrantCount> quadrants = {
+    assets::LoadPcc(archive, "KELL256A.PCC"),
+    assets::LoadPcc(archive, "KELL256B.PCC"),
+    assets::LoadPcc(archive, "KELL256C.PCC"),
+    assets::LoadPcc(archive, "KELL256D.PCC"),
+  };
+  return assets::StitchPccQuadrants(quadrants);
+}
 
 constexpr engine::RgbaColor kWhiteRgba{
   kChannelMax,
@@ -80,12 +93,19 @@ engine::RgbaPalette MakeSolidPalette(engine::RgbaColor color) noexcept {
 
 IntroSequence::IntroSequence(
   ScreenContext ctx,
-  const assets::IntroAssets& intro_assets,
+  const assets::FloppyArchive& archive,
   const BootOptions& boot,
   ScreenNavigator& navigator
-) noexcept
+)
     : ctx_(ctx),
-      intro_assets_(intro_assets),
+      intro_assets_{
+        .rauser1 = assets::LoadPcc(archive, "RAUSER1.PCC"),
+        .rauser2 = assets::LoadPcc(archive, "RAUSER2.PCC"),
+        .rauser3 = assets::LoadPcc(archive, "RAUSER3.PCC"),
+        .factor5 = assets::LoadPcc(archive, "FACTOR5.PCC"),
+        .kelloggs = assets::LoadPcc(archive, "KELLOGGS.PCC"),
+        .title_screen = LoadStitchedTitleScreen(archive),
+      },
       boot_(boot),
       navigator_(navigator) {}
 

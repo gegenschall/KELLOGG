@@ -14,7 +14,6 @@
 #include <thread>
 #include <vector>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/tfmx.h"
 #include "assets/zip_implode.h"
@@ -160,14 +159,12 @@ assets::TfmxBank BuildMinimalSyntheticBank() {
 
 TEST_CASE("AudioCatalog exposes valid metadata without original data") {
   const auto& urwald2 = MusicSpec(MusicTrack::kUrwald2);
-  REQUIRE(urwald2.bank == assets::AudioBankId::kOngame2);
+  REQUIRE(urwald2.bank == AudioBankId::kOngame2);
   REQUIRE(urwald2.subsong == 1);
-  REQUIRE(SubsongLabel(assets::AudioBankId::kOngame2, 1) == urwald2.label);
+  REQUIRE(SubsongLabel(AudioBankId::kOngame2, 1) == urwald2.label);
   REQUIRE(
-    SfxLabel(
-      assets::AudioBankId::kOngame2,
-      static_cast<std::size_t>(SfxId::kJump)
-    ) == "Player Jump"
+    SfxLabel(AudioBankId::kOngame2, static_cast<std::size_t>(SfxId::kJump)) ==
+    "Player Jump"
   );
 
   // Character fanfares match START.EXE FUN_1000_094f (including Toucan/Coco
@@ -280,14 +277,14 @@ TEST_CASE(
   TfmxSynthesizer synth(kDefaultSampleRate);
 
   struct BankExpectation {
-    assets::AudioBankId id;
+    AudioBankId id;
     int expected_subsongs;
   };
 
   constexpr std::array<BankExpectation, 3> kBanks = {{
-    {assets::AudioBankId::kTitel2, 2},
-    {assets::AudioBankId::kTitel, 3},
-    {assets::AudioBankId::kOngame2, 14},
+    {AudioBankId::kTitel2, 2},
+    {AudioBankId::kTitel, 3},
+    {AudioBankId::kOngame2, 14},
   }};
 
   std::vector<std::int16_t> pcm(
@@ -295,7 +292,7 @@ TEST_CASE(
   );
 
   for (const auto& entry : kBanks) {
-    const auto bank = assets::LoadAudioBank(archive, entry.id);
+    const auto bank = LoadAudioBank(archive, entry.id);
     synth.LoadMusicBank(bank);
     synth.LoadSfxBank(bank);
     REQUIRE(synth.SubsongCount() == entry.expected_subsongs);
@@ -327,10 +324,8 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const auto titel =
-    assets::LoadAudioBank(archive, assets::AudioBankId::kTitel);
-  const auto ongame2 =
-    assets::LoadAudioBank(archive, assets::AudioBankId::kOngame2);
+  const auto titel = LoadAudioBank(archive, AudioBankId::kTitel);
+  const auto ongame2 = LoadAudioBank(archive, AudioBankId::kOngame2);
 
   TfmxSynthesizer synth(kDefaultSampleRate);
   synth.LoadMusicBank(titel);
@@ -374,8 +369,7 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const auto bank =
-    assets::LoadAudioBank(archive, assets::AudioBankId::kOngame2);
+  const auto bank = LoadAudioBank(archive, AudioBankId::kOngame2);
   const auto music_tfhd = WrapMusicAsTfhd(bank);
   REQUIRE(
     music_tfhd.size() >= 18U + bank.song_data.size() + bank.sample_data.size()
@@ -395,8 +389,7 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const auto bank =
-    assets::LoadAudioBank(archive, assets::AudioBankId::kTitel2);
+  const auto bank = LoadAudioBank(archive, AudioBankId::kTitel2);
   TfmxSynthesizer synth(kDefaultSampleRate);
   synth.LoadMusicBank(bank);
   synth.LoadSfxBank(bank);
@@ -420,8 +413,7 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const auto bank =
-    assets::LoadAudioBank(archive, assets::AudioBankId::kTitel2);
+  const auto bank = LoadAudioBank(archive, AudioBankId::kTitel2);
   TfmxSynthesizer synth(kDefaultSampleRate);
   synth.LoadMusicBank(bank);
   synth.LoadSfxBank(bank);
@@ -460,8 +452,8 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  auto render_crc = [&](assets::AudioBankId bank_id, int subsong) {
-    const auto bank = assets::LoadAudioBank(archive, bank_id);
+  auto render_crc = [&](AudioBankId bank_id, int subsong) {
+    const auto bank = LoadAudioBank(archive, bank_id);
     TfmxSynthesizer synth(kDefaultSampleRate);
     synth.LoadMusicBank(bank);
     synth.LoadSfxBank(bank);
@@ -486,9 +478,9 @@ TEST_CASE(
     return assets::ComputeCrc32(bytes);
   };
 
-  REQUIRE(render_crc(assets::AudioBankId::kTitel, 0) == 0x571990EFU);
-  REQUIRE(render_crc(assets::AudioBankId::kTitel2, 1) == 0x77CDDE49U);
-  REQUIRE(render_crc(assets::AudioBankId::kOngame2, 0) == 0xBA3F6F18U);
+  REQUIRE(render_crc(AudioBankId::kTitel, 0) == 0x571990EFU);
+  REQUIRE(render_crc(AudioBankId::kTitel2, 1) == 0x77CDDE49U);
+  REQUIRE(render_crc(AudioBankId::kOngame2, 0) == 0xBA3F6F18U);
 }
 
 }  // namespace

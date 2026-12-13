@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +12,7 @@
 #include "assets/floppy_archive.h"
 #include "assets/ico.h"
 #include "assets/level.h"
+#include "assets/level_loader.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
 #include "assets/tile_bank.h"
@@ -96,9 +98,15 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const assets::PccImage title = assets::LoadTitleScreen(archive);
-  REQUIRE(title.width == assets::kTitleScreenWidth);
-  REQUIRE(title.height == assets::kTitleScreenHeight);
+  const std::array<assets::PccImage, assets::kPccQuadrantCount> quadrants = {
+    assets::LoadPcc(archive, "KELL256A.PCC"),
+    assets::LoadPcc(archive, "KELL256B.PCC"),
+    assets::LoadPcc(archive, "KELL256C.PCC"),
+    assets::LoadPcc(archive, "KELL256D.PCC"),
+  };
+  const assets::PccImage title = assets::StitchPccQuadrants(quadrants);
+  REQUIRE(title.width == 320);
+  REQUIRE(title.height == 480);
 
   engine::Framebuffer fb(title.width, title.height);
   engine::Blitter blitter(fb);
@@ -146,9 +154,12 @@ TEST_CASE(
   REQUIRE(bank.At(0) != nullptr);
   REQUIRE(bank.At(assets::TileBank::kCerealBaseSlot) != nullptr);
 
-  const auto hud_assets = assets::LoadHudAssets(archive);
-  const auto tony_srb =
-    assets::LoadCharacterSprites(archive, assets::CharacterId::kTony);
+  const auto hud_bar = assets::LoadPcc(archive, "GAMEBAR.PCC");
+  const auto hud_sprites = assets::LoadSrb(archive, "GAMEBAR.SRB");
+  const auto tony_srb = assets::LoadSrb(
+    archive,
+    assets::CharacterSpec(assets::CharacterId::kTony).srb_file
+  );
   const auto palette = ToRgbaPalette(
     assets::LoadWorldGameplayPalette(
       archive,
@@ -211,7 +222,7 @@ TEST_CASE(
     .height = kHudHeight,
   };
   engine::Blitter hud_blitter(fb, hud_rect);
-  DrawHudBar(hud_blitter, hud_assets, tony_srb, hud);
+  DrawHudBar(hud_blitter, hud_bar, hud_sprites, tony_srb, hud);
   const std::size_t hud_offset =
     static_cast<std::size_t>(engine::kPlayfieldHeight * fb.Width());
   const auto hud_nonzero = std::count_if(
@@ -233,9 +244,12 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const assets::SmallFontAssets small_font =
-    assets::LoadSmallFontAssets(archive);
-  const assets::PccImage large_font_sheet = assets::LoadLargeFontSheet(archive);
+  const SmallFont small_font{
+    .letters = assets::LoadPcc(archive, "FON_1.PCC"),
+    .symbols = assets::LoadPcc(archive, "FON_1B.PCC"),
+  };
+  const assets::PccImage large_font_sheet =
+    assets::LoadPcc(archive, "FON_2.PCC");
 
   engine::Framebuffer fb(320, 200);
   engine::Blitter blitter(fb);

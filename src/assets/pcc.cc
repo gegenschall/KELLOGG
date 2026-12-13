@@ -216,6 +216,55 @@ VgaPalette6 DecodePccPalette6(std::span<const std::uint8_t> data) {
   return ReadPccPalette6At(reader, palette_marker_offset);
 }
 
+PccImage StitchPccQuadrants(
+  std::span<const PccImage, kPccQuadrantCount> quadrants
+) {
+  constexpr int kQuadrantGridSide = 2;
+  constexpr std::size_t kQuadrantGridSideU = 2U;
+
+  const int quad_w = quadrants[0].width;
+  const int quad_h = quadrants[0].height;
+  if (quad_w <= 0 || quad_h <= 0) {
+    throw std::runtime_error("Cannot stitch empty PCC quadrant");
+  }
+
+  for (const PccImage& part : quadrants) {
+    if (part.width != quad_w || part.height != quad_h) {
+      throw std::runtime_error("PCC quadrant dimensions do not match");
+    }
+  }
+
+  PccImage out;
+  out.width = quad_w * kQuadrantGridSide;
+  out.height = quad_h * kQuadrantGridSide;
+  out.palette6 = quadrants[0].palette6;
+  out.palette = quadrants[0].palette;
+  out.pixels.assign(
+    static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height),
+    0
+  );
+
+  for (std::size_t i = 0; i < quadrants.size(); ++i) {
+    const int dst_x = (i % kQuadrantGridSideU == 1U) ? quad_w : 0;
+    const int dst_y = (i >= kQuadrantGridSideU) ? quad_h : 0;
+    const PccImage& src = quadrants[i];
+    for (int row = 0; row < quad_h; ++row) {
+      const std::size_t src_off =
+        static_cast<std::size_t>(row) * static_cast<std::size_t>(quad_w);
+      const std::size_t dst_off = static_cast<std::size_t>(dst_y + row) *
+                                    static_cast<std::size_t>(out.width) +
+                                  static_cast<std::size_t>(dst_x);
+      std::copy_n(
+        src.pixels.begin() + static_cast<std::ptrdiff_t>(src_off),
+        quad_w,
+        out.pixels.begin() + static_cast<std::ptrdiff_t>(dst_off)
+      );
+    }
+  }
+
+  return out;
+}
+
 VgaPalette6 BuildGameplayPalette6(
   const GameplayPaletteSources& sources
 ) noexcept {

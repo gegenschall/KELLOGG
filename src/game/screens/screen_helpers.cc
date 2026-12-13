@@ -7,7 +7,8 @@
 #include <string>
 #include <string_view>
 
-#include "assets/asset_types.h"
+#include "assets/asset_loaders.h"
+#include "assets/floppy_archive.h"
 #include "assets/pcc.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -18,6 +19,21 @@
 #include "presentation/surface_views.h"
 
 namespace kellogg::game {
+
+MenuAssets LoadMenuAssets(const assets::FloppyArchive& archive) {
+  return {
+    .background = assets::LoadPcc(archive, "MENU.PCC"),
+    .party1 = assets::LoadPcc(archive, "PARTY1.PCC"),
+    .party2 = assets::LoadPcc(archive, "PARTY2.PCC"),
+  };
+}
+
+presentation::SmallFont LoadSmallFont(const assets::FloppyArchive& archive) {
+  return {
+    .letters = assets::LoadPcc(archive, "FON_1.PCC"),
+    .symbols = assets::LoadPcc(archive, "FON_1B.PCC"),
+  };
+}
 
 void EnsureFramebufferSize(
   engine::Framebuffer& framebuffer,
@@ -31,7 +47,7 @@ void EnsureFramebufferSize(
 
 void DrawMenuBackdrop(
   engine::Blitter& blitter,
-  const assets::MenuAssets& menu_assets,
+  const MenuAssets& menu_assets,
   bool with_party_characters
 ) noexcept {
   blitter.BlitOpaque(presentation::AsSurface(menu_assets.background), 0, 0);
@@ -54,7 +70,7 @@ void DrawMenuBackdrop(
 
 void DrawCompactLines(
   engine::Blitter& blitter,
-  const assets::SmallFontAssets& font,
+  const presentation::SmallFont& font,
   std::span<const PositionedLine> lines,
   int x
 ) noexcept {
@@ -99,7 +115,7 @@ void DrawBlinkingMenu(
 
 void DrawRollingCredits(
   engine::Blitter& blitter,
-  const assets::SmallFontAssets& font,
+  const presentation::SmallFont& font,
   const GameStrings& strings,
   int credit_tick
 ) noexcept {
@@ -124,7 +140,7 @@ void DrawRollingCredits(
 
 void DrawHighscoreTable(
   engine::Blitter& blitter,
-  const assets::SmallFontAssets& font,
+  const presentation::SmallFont& font,
   const GameStrings& strings,
   const HiscoreTable& hiscores
 ) {

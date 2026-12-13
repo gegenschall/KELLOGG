@@ -5,13 +5,13 @@
 #include <format>
 #include <stdexcept>
 #include <string_view>
+#include <vector>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/ico.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
 #include "assets/tfmx.h"
-#include "assets/tile_bank.h"
 
 namespace kellogg::assets {
 
@@ -30,55 +30,47 @@ template <typename DecodeFn>
   }
 }
 
-[[nodiscard]] Palette LoadWorldGameplayPalette(
+[[nodiscard]] inline PccImage LoadPcc(
   const FloppyArchive& archive,
-  WorldId world,
-  CharacterId character
-);
+  std::string_view name
+) {
+  return DecodeAsset(archive, name, DecodePcc);
+}
 
-// Decodes and stitches KELL256A..D.PCC into a 320x480 image with KELL256A's
-// palette.
-[[nodiscard]] PccImage LoadTitleScreen(const FloppyArchive& archive);
+[[nodiscard]] inline VgaPalette6 LoadPccPalette6(
+  const FloppyArchive& archive,
+  std::string_view name
+) {
+  return DecodeAsset(archive, name, DecodePccPalette6);
+}
 
-[[nodiscard]] SmallFontAssets LoadSmallFontAssets(const FloppyArchive& archive);
-[[nodiscard]] PccImage LoadLargeFontSheet(const FloppyArchive& archive);
-[[nodiscard]] HudAssets LoadHudAssets(const FloppyArchive& archive);
-[[nodiscard]] IntroAssets LoadIntroAssets(const FloppyArchive& archive);
-[[nodiscard]] MenuAssets LoadMenuAssets(const FloppyArchive& archive);
-[[nodiscard]] OverworldAssets LoadOverworldAssets(const FloppyArchive& archive);
-[[nodiscard]] GameplaySpriteAssets LoadGameplaySpriteAssets(
-  const FloppyArchive& archive
-);
-[[nodiscard]] SwitchBoothAssets LoadSwitchBoothAssets(
-  const FloppyArchive& archive
-);
-[[nodiscard]] ChocosDialogAssets LoadChocosDialogAssets(
-  const FloppyArchive& archive
-);
-[[nodiscard]] TallyAssets LoadTallyAssets(const FloppyArchive& archive);
-[[nodiscard]] SpriteSheet LoadCharacterSprites(
+[[nodiscard]] inline SpriteSheet LoadSrb(
   const FloppyArchive& archive,
-  CharacterId character
-);
-[[nodiscard]] TfmxBank LoadAudioBank(
-  const FloppyArchive& archive,
-  AudioBankId bank
-);
+  std::string_view name
+) {
+  return DecodeAsset(archive, name, DecodeSrb);
+}
 
-[[nodiscard]] TileBank LoadTileBankForLevel(
+[[nodiscard]] inline std::vector<Tile> LoadIco(
   const FloppyArchive& archive,
-  WorldId world,
-  CharacterId character,
-  bool include_snake = false
-);
+  std::string_view name
+) {
+  return DecodeAsset(archive, name, DecodeIco);
+}
 
-// Reloads only slots 400..426 when switching characters mid-level.
-void LoadTileBankCharacterCollectibles(
-  TileBank& bank,
+[[nodiscard]] inline TfmxBank LoadTfmx(
   const FloppyArchive& archive,
-  WorldId world,
-  CharacterId character
-);
+  std::string_view tfx_file,
+  std::string_view sam_file
+) {
+  try {
+    return DecodeTfmx(archive.Require(tfx_file), archive.Require(sam_file));
+  } catch (const std::exception& error) {
+    throw std::runtime_error(
+      std::format("{}/{}: {}", tfx_file, sam_file, error.what())
+    );
+  }
+}
 
 }  // namespace kellogg::assets
 

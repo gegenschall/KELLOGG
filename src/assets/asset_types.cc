@@ -70,24 +70,6 @@ constexpr std::array<WorldAssetSpec, kWorldCount> kWorldSpecs = {{
   },
 }};
 
-constexpr std::array<AudioBankSpec, kAudioBankCount> kAudioBankSpecs = {{
-  {
-    .stem = "TITEL",
-    .tfx_file = "TITEL.TFX",
-    .sam_file = "TITEL.SAM",
-  },
-  {
-    .stem = "TITEL2",
-    .tfx_file = "TITEL2.TFX",
-    .sam_file = "TITEL2.SAM",
-  },
-  {
-    .stem = "ONGAME2",
-    .tfx_file = "ONGAME2.TFX",
-    .sam_file = "ONGAME2.SAM",
-  },
-}};
-
 }  // namespace
 
 bool AsciiEqualsIgnoreCase(std::string_view a, std::string_view b) noexcept {
@@ -113,15 +95,6 @@ const WorldAssetSpec& WorldSpec(WorldId id) noexcept {
   }
 
   return kWorldSpecs[0];
-}
-
-const AudioBankSpec& AudioSpec(AudioBankId id) noexcept {
-  const auto index = static_cast<std::size_t>(id);
-  if (index < kAudioBankSpecs.size()) {
-    return kAudioBankSpecs[index];
-  }
-
-  return kAudioBankSpecs[0];
 }
 
 std::string CharacterCerealTilesetFile(CharacterId character, WorldId world) {

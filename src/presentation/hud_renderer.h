@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "assets/asset_types.h"
+#include "assets/pcc.h"
 #include "assets/srb.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -26,7 +26,8 @@ struct HudState {
 // Draws the 320x24 bottom GAMEBAR HUD at (0, dst_y) using the blitter.
 void DrawHudBar(
   engine::Blitter& blitter,
-  const assets::HudAssets& hud_assets,
+  const assets::PccImage& hud_bar,
+  const assets::SpriteSheet& hud_sprites,
   const assets::SpriteSheet& character_sprites,
   const HudState& state,
   int dst_y = engine::kPlayfieldHeight

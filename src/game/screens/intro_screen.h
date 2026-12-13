@@ -1,7 +1,8 @@
 #ifndef KELLOGG_GAME_SCREENS_INTRO_SCREEN_H_
 #define KELLOGG_GAME_SCREENS_INTRO_SCREEN_H_
 
-#include "assets/asset_types.h"
+#include "assets/floppy_archive.h"
+#include "assets/pcc.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "engine/palette_fader.h"
@@ -11,14 +12,16 @@
 
 namespace kellogg::game {
 
+inline constexpr int kTitleScreenHeight = 480;
+
 class IntroSequence final : public Screen {
  public:
   IntroSequence(
     ScreenContext ctx,
-    const assets::IntroAssets& intro_assets,
+    const assets::FloppyArchive& archive,
     const BootOptions& boot,
     ScreenNavigator& navigator
-  ) noexcept;
+  );
 
   void Start();
 
@@ -35,6 +38,15 @@ class IntroSequence final : public Screen {
   }
 
  private:
+  struct Assets {
+    assets::PccImage rauser1;
+    assets::PccImage rauser2;
+    assets::PccImage rauser3;
+    assets::PccImage factor5;
+    assets::PccImage kelloggs;
+    assets::PccImage title_screen;
+  };
+
   engine::RgbaPalette EnterRauser();
   engine::RgbaPalette EnterFactor5();
   engine::RgbaPalette EnterKelloggs();
@@ -49,7 +61,7 @@ class IntroSequence final : public Screen {
   void RenderNotice(engine::Framebuffer& framebuffer) const;
 
   ScreenContext ctx_;
-  const assets::IntroAssets& intro_assets_;
+  Assets intro_assets_;
   const BootOptions& boot_;
   ScreenNavigator& navigator_;
 

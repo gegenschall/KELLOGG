@@ -786,76 +786,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-  "LoadGameplaySpriteAssets merges all 14 enemy SRB files without collisions",
-  "[original_data]"
-) {
-  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
-
-  const GameplaySpriteAssets sprites = LoadGameplaySpriteAssets(archive);
-  const SpriteSheet& enemies = sprites.enemy_sprites;
-  REQUIRE(enemies.Frames().size() == 84U);
-
-  for (const SpriteFrame& frame : enemies.Frames()) {
-    REQUIRE(frame.id >= 0x064U);
-    REQUIRE(frame.id <= 0x0FFU);
-    REQUIRE(enemies.Find(frame.id) == &frame);
-  }
-
-  // Verify cross-file animation sprite IDs resolve inside the unified bank:
-  // A+B (0x064..0x068), D+E (0x06C..0x070), F+O (0x071..0x072 + 0x0C9),
-  // G+O (0x079..0x07E + 0x095/0x0C7), F projectile (0x094/0x0C6),
-  // H (0x07F..0x082), L bubbles (0x08C..0x08E), N (0x0C8), C (0x0CA..0x0CE),
-  // plus mirrored left-facing frames (+50).
-  const auto required_ids = std::to_array<std::uint16_t>({
-    0x064U,
-    0x065U,
-    0x066U,
-    0x067U,
-    0x068U,
-    0x06CU,
-    0x06DU,
-    0x06EU,
-    0x06FU,
-    0x070U,
-    0x071U,
-    0x072U,
-    0x0C9U,
-    0x079U,
-    0x07AU,
-    0x07BU,
-    0x07CU,
-    0x07DU,
-    0x07EU,
-    0x095U,
-    0x0C7U,
-    0x094U,
-    0x0C6U,
-    0x07FU,
-    0x080U,
-    0x081U,
-    0x082U,
-    0x08CU,
-    0x08DU,
-    0x08EU,
-    0x0C8U,
-    0x0CAU,
-    0x0CBU,
-    0x0CCU,
-    0x0CDU,
-    0x0CEU,
-    0x0FBU,
-    0x0FFU,
-  });
-  for (const std::uint16_t id : required_ids) {
-    REQUIRE(enemies.Find(id) != nullptr);
-  }
-
-  // Separate banks remain populated and independent (e.g. 0x25D overlap).
-  REQUIRE(sprites.vitamin_sprites.Find(0x25DU) != nullptr);
-  REQUIRE(sprites.keys_sprites.Find(0x25DU) != nullptr);
-}
-
-TEST_CASE(
   "FloppyArchive path helpers handle UTF-8 and case-insensitive discovery"
 ) {
   const std::string utf8_name = "J\xC3\xBCrgen/Spiele/PCKELL.SET";
@@ -952,36 +882,15 @@ TEST_CASE("DecodeChocosDialogsFromStartExe parses synthetic NE Data6 table") {
 }
 
 TEST_CASE(
-  "LoadChocosDialogAssets and LoadChocosDialogs match all 59 '?' map tiles",
+  "DecodeChocosDialogsFromStartExe matches all 59 '?' map tiles",
   "[original_data]"
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const ChocosDialogAssets assets = LoadChocosDialogAssets(archive);
-  for (const PccImage& tile : assets.frame) {
-    REQUIRE(tile.width == 16);
-    REQUIRE(tile.height == 16);
-  }
-
-  REQUIRE(assets.portrait.width == 80);
-  REQUIRE(assets.portrait.height == 80);
-  for (const PccImage& mouth : assets.mouth) {
-    REQUIRE(mouth.width == 30);
-    REQUIRE(mouth.height == 22);
-  }
-
-  for (const PccImage& hand : assets.hand) {
-    REQUIRE(hand.width == 22);
-    REQUIRE(hand.height == 27);
-  }
-
-  for (const PccImage& eye : assets.eyes) {
-    REQUIRE(eye.width == 12);
-    REQUIRE(eye.height == 4);
-  }
-
-  REQUIRE(assets.dialogs.size() == 63U);
-  REQUIRE(assets.dialogs.at(0).starts_with("hallo, ich bin chocos."));
+  const ChocosDialogMap dialogs =
+    DecodeAsset(archive, "START.EXE", DecodeChocosDialogsFromStartExe);
+  REQUIRE(dialogs.size() == 63U);
+  REQUIRE(dialogs.at(0).starts_with("hallo, ich bin chocos."));
 
   // Verify every '?' (0x69) tile across all 22 original maps resolves to a
   // dialog in the table.
@@ -1009,7 +918,7 @@ TEST_CASE(
         }
 
         REQUIRE(trigger_id > 0U);
-        REQUIRE(assets.dialogs.contains(ChocosDialogId(lvl, trigger_id)));
+        REQUIRE(dialogs.contains(ChocosDialogId(lvl, trigger_id)));
         ++total_hint_tiles;
       }
     }
