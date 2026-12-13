@@ -14,7 +14,6 @@
 #include <utility>
 #include <vector>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/binary_reader.h"
 #include "assets/chocos_dialogs.h"
@@ -615,11 +614,11 @@ TEST_CASE(
   const VgaPalette6 fast_pal = DecodePccPalette6(valid_pcc);
   REQUIRE(fast_pal == decoded_pcc.palette6);
 
-  // DecodeAsset prefixes errors with the asset name; BinaryReader includes
-  // offset.
+  // FloppyArchive::Decode prefixes errors with the asset name; BinaryReader
+  // includes offset.
   try {
-    (void)DecodeAsset(bad_bank_archive, "FROS_W1.ICO", DecodePcc);
-    FAIL("Expected DecodeAsset to throw");
+    (void)bad_bank_archive.Decode("FROS_W1.ICO", DecodePcc);
+    FAIL("Expected FloppyArchive::Decode to throw");
   } catch (const std::runtime_error& err) {
     REQUIRE(
       std::string_view(err.what()).find("FROS_W1.ICO") != std::string_view::npos
@@ -888,7 +887,7 @@ TEST_CASE(
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
   const ChocosDialogMap dialogs =
-    DecodeAsset(archive, "START.EXE", DecodeChocosDialogsFromStartExe);
+    archive.Decode("START.EXE", DecodeChocosDialogsFromStartExe);
   REQUIRE(dialogs.size() == 63U);
   REQUIRE(dialogs.at(0).starts_with("hallo, ich bin chocos."));
 

@@ -23,7 +23,6 @@
 #include <utility>
 #include <vector>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/ico.h"
@@ -730,10 +729,10 @@ struct AssetInspector::State {
 
     auto load_title = [&]() {
       const std::array<assets::PccImage, assets::kPccQuadrantCount> quadrants{
-        assets::LoadPcc(*archive, "KELL256A.PCC"),
-        assets::LoadPcc(*archive, "KELL256B.PCC"),
-        assets::LoadPcc(*archive, "KELL256C.PCC"),
-        assets::LoadPcc(*archive, "KELL256D.PCC"),
+        archive->Decode("KELL256A.PCC", assets::DecodePcc),
+        archive->Decode("KELL256B.PCC", assets::DecodePcc),
+        archive->Decode("KELL256C.PCC", assets::DecodePcc),
+        archive->Decode("KELL256D.PCC", assets::DecodePcc),
       };
       return assets::StitchPccQuadrants(quadrants);
     };
@@ -957,12 +956,12 @@ struct AssetInspector::State {
     }
 
     small_font = {
-      .letters = assets::LoadPcc(*archive, "FON_1.PCC"),
-      .symbols = assets::LoadPcc(*archive, "FON_1B.PCC"),
+      .letters = archive->Decode("FON_1.PCC", assets::DecodePcc),
+      .symbols = archive->Decode("FON_1B.PCC", assets::DecodePcc),
     };
-    large_font_sheet = assets::LoadPcc(*archive, "FON_2.PCC");
-    hud_bar = assets::LoadPcc(*archive, "GAMEBAR.PCC");
-    hud_sprites = assets::LoadSrb(*archive, "GAMEBAR.SRB");
+    large_font_sheet = archive->Decode("FON_2.PCC", assets::DecodePcc);
+    hud_bar = archive->Decode("GAMEBAR.PCC", assets::DecodePcc);
+    hud_sprites = archive->Decode("GAMEBAR.SRB", assets::DecodeSrb);
     fonts_loaded = true;
   }
 
@@ -1013,8 +1012,10 @@ struct AssetInspector::State {
 
     if (hud_cached_char != hud_char) {
       const auto character = static_cast<assets::CharacterId>(hud_char);
-      hud_char_srb =
-        assets::LoadSrb(*archive, assets::CharacterSpec(character).srb_file);
+      hud_char_srb = archive->Decode(
+        assets::CharacterSpec(character).srb_file,
+        assets::DecodeSrb
+      );
       hud_pal = presentation::ToRgbaPalette(
         assets::LoadWorldGameplayPalette(
           *archive,

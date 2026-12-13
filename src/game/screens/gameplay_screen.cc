@@ -10,11 +10,12 @@
 #include <string_view>
 #include <utility>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/level.h"
 #include "assets/level_loader.h"
+#include "assets/pcc.h"
+#include "assets/srb.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -153,8 +154,8 @@ GameplayScreen::GameplayScreen(
 )
     : ctx_(ctx),
       archive_(archive),
-      hud_bar_(assets::LoadPcc(archive, "GAMEBAR.PCC")),
-      hud_sprites_(assets::LoadSrb(archive, "GAMEBAR.SRB")),
+      hud_bar_(archive.Decode("GAMEBAR.PCC", assets::DecodePcc)),
+      hud_sprites_(archive.Decode("GAMEBAR.SRB", assets::DecodeSrb)),
       sprite_assets_(LoadGameplaySpriteAssets(archive)),
       menu_palette_(
         presentation::ToRgbaPalette(ctx.menu_assets.background.palette)

@@ -8,9 +8,9 @@
 #include <string>
 #include <string_view>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/pcc.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -92,26 +92,26 @@ BonusTallyScreen::BonusTallyScreen(
       tally_assets_{
         .item_icons =
           {
-            assets::LoadPcc(archive, "ITE0.PCC"),
-            assets::LoadPcc(archive, "ITE1.PCC"),
-            assets::LoadPcc(archive, "ITE2.PCC"),
-            assets::LoadPcc(archive, "ITE3.PCC"),
+            archive.Decode("ITE0.PCC", assets::DecodePcc),
+            archive.Decode("ITE1.PCC", assets::DecodePcc),
+            archive.Decode("ITE2.PCC", assets::DecodePcc),
+            archive.Decode("ITE3.PCC", assets::DecodePcc),
           },
         .face_icons =
           {
-            assets::LoadPcc(archive, "FAC0.PCC"),
-            assets::LoadPcc(archive, "FAC1.PCC"),
-            assets::LoadPcc(archive, "FAC2.PCC"),
-            assets::LoadPcc(archive, "FAC3.PCC"),
+            archive.Decode("FAC0.PCC", assets::DecodePcc),
+            archive.Decode("FAC1.PCC", assets::DecodePcc),
+            archive.Decode("FAC2.PCC", assets::DecodePcc),
+            archive.Decode("FAC3.PCC", assets::DecodePcc),
           },
         .vitamins =
           {
-            assets::LoadPcc(archive, "VIT1.PCC"),
-            assets::LoadPcc(archive, "VIT2.PCC"),
-            assets::LoadPcc(archive, "VIT3.PCC"),
-            assets::LoadPcc(archive, "VIT4.PCC"),
-            assets::LoadPcc(archive, "VIT5.PCC"),
-            assets::LoadPcc(archive, "VIT6.PCC"),
+            archive.Decode("VIT1.PCC", assets::DecodePcc),
+            archive.Decode("VIT2.PCC", assets::DecodePcc),
+            archive.Decode("VIT3.PCC", assets::DecodePcc),
+            archive.Decode("VIT4.PCC", assets::DecodePcc),
+            archive.Decode("VIT5.PCC", assets::DecodePcc),
+            archive.Decode("VIT6.PCC", assets::DecodePcc),
           },
       },
       palette_(

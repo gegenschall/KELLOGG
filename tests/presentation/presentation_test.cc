@@ -7,7 +7,6 @@
 #include <string_view>
 #include <vector>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/ico.h"
@@ -98,11 +97,11 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const std::array<assets::PccImage, assets::kPccQuadrantCount> quadrants = {
-    assets::LoadPcc(archive, "KELL256A.PCC"),
-    assets::LoadPcc(archive, "KELL256B.PCC"),
-    assets::LoadPcc(archive, "KELL256C.PCC"),
-    assets::LoadPcc(archive, "KELL256D.PCC"),
+  const std::array<assets::PccImage, assets::kPccQuadrantCount> quadrants{
+    archive.Decode("KELL256A.PCC", assets::DecodePcc),
+    archive.Decode("KELL256B.PCC", assets::DecodePcc),
+    archive.Decode("KELL256C.PCC", assets::DecodePcc),
+    archive.Decode("KELL256D.PCC", assets::DecodePcc),
   };
   const assets::PccImage title = assets::StitchPccQuadrants(quadrants);
   REQUIRE(title.width == 320);
@@ -154,11 +153,11 @@ TEST_CASE(
   REQUIRE(bank.At(0) != nullptr);
   REQUIRE(bank.At(assets::TileBank::kCerealBaseSlot) != nullptr);
 
-  const auto hud_bar = assets::LoadPcc(archive, "GAMEBAR.PCC");
-  const auto hud_sprites = assets::LoadSrb(archive, "GAMEBAR.SRB");
-  const auto tony_srb = assets::LoadSrb(
-    archive,
-    assets::CharacterSpec(assets::CharacterId::kTony).srb_file
+  const auto hud_bar = archive.Decode("GAMEBAR.PCC", assets::DecodePcc);
+  const auto hud_sprites = archive.Decode("GAMEBAR.SRB", assets::DecodeSrb);
+  const auto tony_srb = archive.Decode(
+    assets::CharacterSpec(assets::CharacterId::kTony).srb_file,
+    assets::DecodeSrb
   );
   const auto palette = ToRgbaPalette(
     assets::LoadWorldGameplayPalette(
@@ -245,11 +244,11 @@ TEST_CASE(
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
   const SmallFont small_font{
-    .letters = assets::LoadPcc(archive, "FON_1.PCC"),
-    .symbols = assets::LoadPcc(archive, "FON_1B.PCC"),
+    .letters = archive.Decode("FON_1.PCC", assets::DecodePcc),
+    .symbols = archive.Decode("FON_1B.PCC", assets::DecodePcc),
   };
   const assets::PccImage large_font_sheet =
-    assets::LoadPcc(archive, "FON_2.PCC");
+    archive.Decode("FON_2.PCC", assets::DecodePcc);
 
   engine::Framebuffer fb(320, 200);
   engine::Blitter blitter(fb);

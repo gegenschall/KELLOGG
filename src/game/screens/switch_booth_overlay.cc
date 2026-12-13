@@ -7,7 +7,6 @@
 #include <iterator>
 #include <optional>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/pcc.h"
@@ -71,17 +70,17 @@ SwitchBoothOverlay::SwitchBoothOverlay(
     : assets_{
         .switch_unlocked =
           {
-            assets::LoadPcc(archive, "WECH_1.PCC"),
-            assets::LoadPcc(archive, "WECH_2.PCC"),
-            assets::LoadPcc(archive, "WECH_3.PCC"),
-            assets::LoadPcc(archive, "WECH_4.PCC"),
+            archive.Decode("WECH_1.PCC", assets::DecodePcc),
+            archive.Decode("WECH_2.PCC", assets::DecodePcc),
+            archive.Decode("WECH_3.PCC", assets::DecodePcc),
+            archive.Decode("WECH_4.PCC", assets::DecodePcc),
           },
         .switch_locked =
           {
-            assets::LoadPcc(archive, "WECH_5.PCC"),
-            assets::LoadPcc(archive, "WECH_6.PCC"),
-            assets::LoadPcc(archive, "WECH_7.PCC"),
-            assets::LoadPcc(archive, "WECH_8.PCC"),
+            archive.Decode("WECH_5.PCC", assets::DecodePcc),
+            archive.Decode("WECH_6.PCC", assets::DecodePcc),
+            archive.Decode("WECH_7.PCC", assets::DecodePcc),
+            archive.Decode("WECH_8.PCC", assets::DecodePcc),
           },
       },
       small_font_(small_font),

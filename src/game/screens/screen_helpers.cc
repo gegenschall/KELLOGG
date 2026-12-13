@@ -7,7 +7,6 @@
 #include <string>
 #include <string_view>
 
-#include "assets/asset_loaders.h"
 #include "assets/floppy_archive.h"
 #include "assets/pcc.h"
 #include "engine/blitter.h"
@@ -22,16 +21,16 @@ namespace kellogg::game {
 
 MenuAssets LoadMenuAssets(const assets::FloppyArchive& archive) {
   return {
-    .background = assets::LoadPcc(archive, "MENU.PCC"),
-    .party1 = assets::LoadPcc(archive, "PARTY1.PCC"),
-    .party2 = assets::LoadPcc(archive, "PARTY2.PCC"),
+    .background = archive.Decode("MENU.PCC", assets::DecodePcc),
+    .party1 = archive.Decode("PARTY1.PCC", assets::DecodePcc),
+    .party2 = archive.Decode("PARTY2.PCC", assets::DecodePcc),
   };
 }
 
 presentation::SmallFont LoadSmallFont(const assets::FloppyArchive& archive) {
   return {
-    .letters = assets::LoadPcc(archive, "FON_1.PCC"),
-    .symbols = assets::LoadPcc(archive, "FON_1B.PCC"),
+    .letters = archive.Decode("FON_1.PCC", assets::DecodePcc),
+    .symbols = archive.Decode("FON_1B.PCC", assets::DecodePcc),
   };
 }
 

@@ -8,7 +8,6 @@
 #include <utility>
 #include <variant>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/level_loader.h"
@@ -96,7 +95,7 @@ struct GameSession::State {
         strings(Strings(config.locale)),
         menu_assets(LoadMenuAssets(archive)),
         small_font(LoadSmallFont(archive)),
-        large_font_sheet(assets::LoadPcc(archive, "FON_2.PCC")),
+        large_font_sheet(archive.Decode("FON_2.PCC", assets::DecodePcc)),
         audio(archive, synthesizer),
         framebuffer(engine::kLogicalWidth, engine::kLogicalHeight),
         hiscores(

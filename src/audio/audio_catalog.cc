@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <exception>
+#include <format>
+#include <stdexcept>
 #include <string_view>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/tfmx.h"
@@ -90,7 +92,16 @@ assets::TfmxBank LoadAudioBank(
   AudioBankId bank
 ) {
   const auto& spec = AudioSpec(bank);
-  return assets::LoadTfmx(archive, spec.tfx_file, spec.sam_file);
+  try {
+    return assets::DecodeTfmx(
+      archive.Require(spec.tfx_file),
+      archive.Require(spec.sam_file)
+    );
+  } catch (const std::exception& error) {
+    throw std::runtime_error(
+      std::format("{}/{}: {}", spec.tfx_file, spec.sam_file, error.what())
+    );
+  }
 }
 
 const MusicTrackSpec& MusicSpec(MusicTrack track) noexcept {

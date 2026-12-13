@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <limits>
 
-#include "assets/asset_loaders.h"
 #include "assets/floppy_archive.h"
 #include "assets/pcc.h"
 #include "audio/audio_catalog.h"
@@ -67,11 +66,11 @@ constexpr int kTitleHalfHeight = 240;
 constexpr int kTitleWipeStride = 2;
 
 assets::PccImage LoadStitchedTitleScreen(const assets::FloppyArchive& archive) {
-  const std::array<assets::PccImage, assets::kPccQuadrantCount> quadrants = {
-    assets::LoadPcc(archive, "KELL256A.PCC"),
-    assets::LoadPcc(archive, "KELL256B.PCC"),
-    assets::LoadPcc(archive, "KELL256C.PCC"),
-    assets::LoadPcc(archive, "KELL256D.PCC"),
+  const std::array<assets::PccImage, assets::kPccQuadrantCount> quadrants{
+    archive.Decode("KELL256A.PCC", assets::DecodePcc),
+    archive.Decode("KELL256B.PCC", assets::DecodePcc),
+    archive.Decode("KELL256C.PCC", assets::DecodePcc),
+    archive.Decode("KELL256D.PCC", assets::DecodePcc),
   };
   return assets::StitchPccQuadrants(quadrants);
 }
@@ -99,11 +98,11 @@ IntroSequence::IntroSequence(
 )
     : ctx_(ctx),
       intro_assets_{
-        .rauser1 = assets::LoadPcc(archive, "RAUSER1.PCC"),
-        .rauser2 = assets::LoadPcc(archive, "RAUSER2.PCC"),
-        .rauser3 = assets::LoadPcc(archive, "RAUSER3.PCC"),
-        .factor5 = assets::LoadPcc(archive, "FACTOR5.PCC"),
-        .kelloggs = assets::LoadPcc(archive, "KELLOGGS.PCC"),
+        .rauser1 = archive.Decode("RAUSER1.PCC", assets::DecodePcc),
+        .rauser2 = archive.Decode("RAUSER2.PCC", assets::DecodePcc),
+        .rauser3 = archive.Decode("RAUSER3.PCC", assets::DecodePcc),
+        .factor5 = archive.Decode("FACTOR5.PCC", assets::DecodePcc),
+        .kelloggs = archive.Decode("KELLOGGS.PCC", assets::DecodePcc),
         .title_screen = LoadStitchedTitleScreen(archive),
       },
       boot_(boot),

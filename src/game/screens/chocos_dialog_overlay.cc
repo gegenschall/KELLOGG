@@ -9,9 +9,9 @@
 #include <utility>
 #include <vector>
 
-#include "assets/asset_loaders.h"
 #include "assets/chocos_dialogs.h"
 #include "assets/floppy_archive.h"
+#include "assets/pcc.h"
 #include "assets/text_encoding.h"
 #include "engine/blitter.h"
 #include "engine/input_state.h"
@@ -77,40 +77,37 @@ ChocosDialogAssets LoadChocosDialogAssets(
   return {
     .frame =
       {
-        assets::LoadPcc(archive, "FRA_LO.PCC"),
-        assets::LoadPcc(archive, "FRA_O.PCC"),
-        assets::LoadPcc(archive, "FRA_RO.PCC"),
-        assets::LoadPcc(archive, "FRA_L.PCC"),
-        assets::LoadPcc(archive, "FRA_M.PCC"),
-        assets::LoadPcc(archive, "FRA_R.PCC"),
-        assets::LoadPcc(archive, "FRA_LU.PCC"),
-        assets::LoadPcc(archive, "FRA_U.PCC"),
-        assets::LoadPcc(archive, "FRA_RU.PCC"),
+        archive.Decode("FRA_LO.PCC", assets::DecodePcc),
+        archive.Decode("FRA_O.PCC", assets::DecodePcc),
+        archive.Decode("FRA_RO.PCC", assets::DecodePcc),
+        archive.Decode("FRA_L.PCC", assets::DecodePcc),
+        archive.Decode("FRA_M.PCC", assets::DecodePcc),
+        archive.Decode("FRA_R.PCC", assets::DecodePcc),
+        archive.Decode("FRA_LU.PCC", assets::DecodePcc),
+        archive.Decode("FRA_U.PCC", assets::DecodePcc),
+        archive.Decode("FRA_RU.PCC", assets::DecodePcc),
       },
-    .portrait = assets::LoadPcc(archive, "CHOCOS.PCC"),
+    .portrait = archive.Decode("CHOCOS.PCC", assets::DecodePcc),
     .mouth =
       {
-        assets::LoadPcc(archive, "CHOCOS2.PCC"),
-        assets::LoadPcc(archive, "CHOCOS3.PCC"),
-        assets::LoadPcc(archive, "CHOCOS4.PCC"),
-        assets::LoadPcc(archive, "CHOCOS5.PCC"),
+        archive.Decode("CHOCOS2.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS3.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS4.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS5.PCC", assets::DecodePcc),
       },
     .hand =
       {
-        assets::LoadPcc(archive, "CHOCOS6.PCC"),
-        assets::LoadPcc(archive, "CHOCOS7.PCC"),
+        archive.Decode("CHOCOS6.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS7.PCC", assets::DecodePcc),
       },
     .eyes =
       {
-        assets::LoadPcc(archive, "CHOCOS8.PCC"),
-        assets::LoadPcc(archive, "CHOCOS9.PCC"),
-        assets::LoadPcc(archive, "CHOCOS10.PCC"),
+        archive.Decode("CHOCOS8.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS9.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS10.PCC", assets::DecodePcc),
       },
-    .dialogs = assets::DecodeAsset(
-      archive,
-      "START.EXE",
-      assets::DecodeChocosDialogsFromStartExe
-    ),
+    .dialogs =
+      archive.Decode("START.EXE", assets::DecodeChocosDialogsFromStartExe),
   };
 }
 

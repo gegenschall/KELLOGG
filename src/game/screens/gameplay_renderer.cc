@@ -6,7 +6,6 @@
 #include <string_view>
 #include <vector>
 
-#include "assets/asset_loaders.h"
 #include "assets/floppy_archive.h"
 #include "assets/level_loader.h"
 #include "assets/srb.h"
@@ -61,7 +60,7 @@ assets::SpriteSheet LoadEnemySprites(const assets::FloppyArchive& archive) {
   std::vector<assets::SpriteSheet> sheets;
   sheets.reserve(kEnemySpriteFiles.size());
   for (const std::string_view file : kEnemySpriteFiles) {
-    sheets.push_back(assets::LoadSrb(archive, file));
+    sheets.push_back(archive.Decode(file, assets::DecodeSrb));
   }
 
   return assets::MergeSpriteSheets(sheets);
@@ -210,12 +209,12 @@ GameplaySpriteAssets LoadGameplaySpriteAssets(
   const assets::FloppyArchive& archive
 ) {
   return {
-    .doors_sprites = assets::LoadSrb(archive, "DOORS.SRB"),
-    .vitamin_sprites = assets::LoadSrb(archive, "VITAMIN.SRB"),
-    .keys_sprites = assets::LoadSrb(archive, "KEYS.SRB"),
-    .flower_sprites = assets::LoadSrb(archive, "BLUME.SRB"),
-    .cloud_sprites = assets::LoadSrb(archive, "WOLKE.SRB"),
-    .platform_sprites = assets::LoadSrb(archive, "PLATFW1.SRB"),
+    .doors_sprites = archive.Decode("DOORS.SRB", assets::DecodeSrb),
+    .vitamin_sprites = archive.Decode("VITAMIN.SRB", assets::DecodeSrb),
+    .keys_sprites = archive.Decode("KEYS.SRB", assets::DecodeSrb),
+    .flower_sprites = archive.Decode("BLUME.SRB", assets::DecodeSrb),
+    .cloud_sprites = archive.Decode("WOLKE.SRB", assets::DecodeSrb),
+    .platform_sprites = archive.Decode("PLATFW1.SRB", assets::DecodeSrb),
     .enemy_sprites = LoadEnemySprites(archive),
   };
 }

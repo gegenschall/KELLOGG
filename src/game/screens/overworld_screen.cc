@@ -4,9 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "assets/asset_loaders.h"
 #include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/pcc.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -34,20 +34,20 @@ OverworldScreen::OverworldScreen(
 )
     : ctx_(ctx),
       assets_{
-        .background = assets::LoadPcc(archive, "KARTE.PCC"),
-        .node_active = assets::LoadPcc(archive, "KARTE0.PCC"),
-        .stone_active = assets::LoadPcc(archive, "KARTE1.PCC"),
-        .node_done = assets::LoadPcc(archive, "KARTE2.PCC"),
-        .stone_done = assets::LoadPcc(archive, "KARTE3.PCC"),
+        .background = archive.Decode("KARTE.PCC", assets::DecodePcc),
+        .node_active = archive.Decode("KARTE0.PCC", assets::DecodePcc),
+        .stone_active = archive.Decode("KARTE1.PCC", assets::DecodePcc),
+        .node_done = archive.Decode("KARTE2.PCC", assets::DecodePcc),
+        .stone_done = archive.Decode("KARTE3.PCC", assets::DecodePcc),
         .character_icons =
           {
-            assets::LoadPcc(archive, "KARTE4.PCC"),
-            assets::LoadPcc(archive, "KARTE5.PCC"),
-            assets::LoadPcc(archive, "KARTE6.PCC"),
-            assets::LoadPcc(archive, "KARTE7.PCC"),
+            archive.Decode("KARTE4.PCC", assets::DecodePcc),
+            archive.Decode("KARTE5.PCC", assets::DecodePcc),
+            archive.Decode("KARTE6.PCC", assets::DecodePcc),
+            archive.Decode("KARTE7.PCC", assets::DecodePcc),
           },
-        .world2_overlay = assets::LoadPcc(archive, "KARTE8.PCC"),
-        .world3_overlay = assets::LoadPcc(archive, "KARTE9.PCC"),
+        .world2_overlay = archive.Decode("KARTE8.PCC", assets::DecodePcc),
+        .world3_overlay = archive.Decode("KARTE9.PCC", assets::DecodePcc),
       },
       palette_(presentation::ToRgbaPalette(assets_.background.palette)) {}
 
