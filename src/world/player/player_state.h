@@ -7,7 +7,7 @@
 #include <variant>
 #include <vector>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "world/entity_ids.h"
 #include "world/kinematic_body.h"
 #include "world/render_queue.h"

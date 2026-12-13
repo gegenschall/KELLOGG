@@ -4,7 +4,7 @@
 #include <optional>
 #include <vector>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "assets/level.h"
 #include "engine/input_state.h"
 #include "world/camera.h"

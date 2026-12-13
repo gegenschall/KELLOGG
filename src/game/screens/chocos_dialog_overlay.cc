@@ -9,8 +9,9 @@
 #include <utility>
 #include <vector>
 
-#include "assets/asset_types.h"
 #include "assets/chocos_dialogs.h"
+#include "assets/floppy_archive.h"
+#include "assets/pcc.h"
 #include "assets/text_encoding.h"
 #include "engine/blitter.h"
 #include "engine/input_state.h"
@@ -69,6 +70,46 @@ constexpr std::size_t kEyeFrameHalf = 1U;
 constexpr std::size_t kEyeFrameClosed = 2U;
 
 }  // namespace
+
+ChocosDialogAssets LoadChocosDialogAssets(
+  const assets::FloppyArchive& archive
+) {
+  return {
+    .frame =
+      {
+        archive.Decode("FRA_LO.PCC", assets::DecodePcc),
+        archive.Decode("FRA_O.PCC", assets::DecodePcc),
+        archive.Decode("FRA_RO.PCC", assets::DecodePcc),
+        archive.Decode("FRA_L.PCC", assets::DecodePcc),
+        archive.Decode("FRA_M.PCC", assets::DecodePcc),
+        archive.Decode("FRA_R.PCC", assets::DecodePcc),
+        archive.Decode("FRA_LU.PCC", assets::DecodePcc),
+        archive.Decode("FRA_U.PCC", assets::DecodePcc),
+        archive.Decode("FRA_RU.PCC", assets::DecodePcc),
+      },
+    .portrait = archive.Decode("CHOCOS.PCC", assets::DecodePcc),
+    .mouth =
+      {
+        archive.Decode("CHOCOS2.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS3.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS4.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS5.PCC", assets::DecodePcc),
+      },
+    .hand =
+      {
+        archive.Decode("CHOCOS6.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS7.PCC", assets::DecodePcc),
+      },
+    .eyes =
+      {
+        archive.Decode("CHOCOS8.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS9.PCC", assets::DecodePcc),
+        archive.Decode("CHOCOS10.PCC", assets::DecodePcc),
+      },
+    .dialogs =
+      archive.Decode("START.EXE", assets::DecodeChocosDialogsFromStartExe),
+  };
+}
 
 std::vector<std::vector<std::string>> PaginateChocosDialog(
   std::string_view text
@@ -129,11 +170,22 @@ std::vector<std::vector<std::string>> PaginateChocosDialog(
 }
 
 ChocosDialogOverlay::ChocosDialogOverlay(
-  const assets::ChocosDialogAssets& assets,
-  const assets::SmallFontAssets& small_font,
+  const assets::FloppyArchive& archive,
+  const presentation::SmallFont& small_font,
+  const GameStrings& strings
+)
+    : ChocosDialogOverlay(
+        LoadChocosDialogAssets(archive),
+        small_font,
+        strings
+      ) {}
+
+ChocosDialogOverlay::ChocosDialogOverlay(
+  ChocosDialogAssets assets,
+  const presentation::SmallFont& small_font,
   const GameStrings& strings
 ) noexcept
-    : assets_(assets), small_font_(small_font), strings_(strings) {}
+    : assets_(std::move(assets)), small_font_(small_font), strings_(strings) {}
 
 bool ChocosDialogOverlay::Open(int level_number, std::uint8_t trigger_id) {
   if (trigger_id == 0U) {

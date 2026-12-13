@@ -8,7 +8,9 @@
 #include <string>
 #include <string_view>
 
-#include "assets/asset_types.h"
+#include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
+#include "assets/pcc.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -84,10 +86,34 @@ constexpr int kBossScoreY = 90;        // 0x5a
 
 BonusTallyScreen::BonusTallyScreen(
   ScreenContext ctx,
-  const assets::TallyAssets& tally_assets
-) noexcept
+  const assets::FloppyArchive& archive
+)
     : ctx_(ctx),
-      tally_assets_(tally_assets),
+      tally_assets_{
+        .item_icons =
+          {
+            archive.Decode("ITE0.PCC", assets::DecodePcc),
+            archive.Decode("ITE1.PCC", assets::DecodePcc),
+            archive.Decode("ITE2.PCC", assets::DecodePcc),
+            archive.Decode("ITE3.PCC", assets::DecodePcc),
+          },
+        .face_icons =
+          {
+            archive.Decode("FAC0.PCC", assets::DecodePcc),
+            archive.Decode("FAC1.PCC", assets::DecodePcc),
+            archive.Decode("FAC2.PCC", assets::DecodePcc),
+            archive.Decode("FAC3.PCC", assets::DecodePcc),
+          },
+        .vitamins =
+          {
+            archive.Decode("VIT1.PCC", assets::DecodePcc),
+            archive.Decode("VIT2.PCC", assets::DecodePcc),
+            archive.Decode("VIT3.PCC", assets::DecodePcc),
+            archive.Decode("VIT4.PCC", assets::DecodePcc),
+            archive.Decode("VIT5.PCC", assets::DecodePcc),
+            archive.Decode("VIT6.PCC", assets::DecodePcc),
+          },
+      },
       palette_(
         presentation::ToRgbaPalette(ctx.menu_assets.background.palette)
       ) {}
@@ -104,7 +130,7 @@ engine::RgbaPalette BonusTallyScreen::Enter(const BonusTallyParams& params) {
     SaturatingAddU16(ctx_.run_state.total_items, collected);
   ctx_.run_state.flakes = 0;
 
-  ctx_.audio.EnsureBankLoaded(assets::AudioBankId::kOngame2);
+  ctx_.audio.EnsureBankLoaded(audio::AudioBankId::kOngame2);
   ctx_.audio.Synthesizer().StopMusic();
 
   if (is_boss_) {

@@ -3,8 +3,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
+#include <format>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -38,6 +41,17 @@ class FloppyArchive {
   [[nodiscard]] std::span<const std::uint8_t> Require(
     std::string_view name
   ) const;
+
+  // Decodes a named member, prefixing any thrown error with the filename.
+  template <typename DecodeFn>
+  [[nodiscard]] auto Decode(std::string_view name, DecodeFn&& decode) const {
+    try {
+      return decode(Require(name));
+    } catch (const std::exception& error) {
+      throw std::runtime_error(std::format("{}: {}", name, error.what()));
+    }
+  }
+
   [[nodiscard]] std::vector<std::string> ListNames() const;
 
  private:

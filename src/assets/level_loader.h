@@ -5,14 +5,33 @@
 #include <span>
 #include <string_view>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/level.h"
 #include "assets/pcc.h"
 #include "assets/srb.h"
 #include "assets/tile_bank.h"
 
 namespace kellogg::assets {
+
+struct CharacterAssetSpec {
+  std::string_view display_name;
+  std::string_view palette_file;
+  std::string_view srb_file;
+  std::string_view cereal_prefix;
+  std::string_view cereal_srb_file;
+};
+
+struct WorldAssetSpec {
+  WorldId id = WorldId::kWorld1;
+  std::string_view display_name;
+  std::string_view palette_file;
+  std::string_view tileset_file;
+  std::string_view animated_tileset_file;
+};
+
+[[nodiscard]] const CharacterAssetSpec& CharacterSpec(CharacterId id) noexcept;
+[[nodiscard]] const WorldAssetSpec& WorldSpec(WorldId id) noexcept;
 
 struct LevelAssets {
   WorldId world = WorldId::kWorld1;
@@ -24,6 +43,32 @@ struct LevelAssets {
   SpriteSheet cereal_sprites;
   Palette palette{};
 };
+
+[[nodiscard]] std::optional<WorldId> TryWorldFromStem(
+  std::string_view stem
+) noexcept;
+[[nodiscard]] bool LevelUsesBossSnake(std::string_view stem) noexcept;
+
+[[nodiscard]] Palette LoadWorldGameplayPalette(
+  const FloppyArchive& archive,
+  WorldId world,
+  CharacterId character
+);
+
+[[nodiscard]] TileBank LoadTileBankForLevel(
+  const FloppyArchive& archive,
+  WorldId world,
+  CharacterId character,
+  bool include_snake = false
+);
+
+// Reloads only slots 400..426 when switching characters mid-level.
+void LoadTileBankCharacterCollectibles(
+  TileBank& bank,
+  const FloppyArchive& archive,
+  WorldId world,
+  CharacterId character
+);
 
 // Loads a level's MAP, ARE, runtime TileBank (including W2SNAKE.ICO when
 // LevelUsesBossSnake(stem) is true), character sprites, and gameplay palette.

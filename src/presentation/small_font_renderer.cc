@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <string_view>
 
-#include "assets/asset_types.h"
 #include "assets/pcc.h"
 #include "assets/text_encoding.h"
 #include "engine/blitter.h"
@@ -78,7 +77,7 @@ int MeasureSmallFontWidth(std::string_view text, int advance) noexcept {
 
 void DrawSmallText(
   engine::Blitter& blitter,
-  const assets::SmallFontAssets& font,
+  const SmallFont& font,
   int x,
   int y,
   std::string_view text,
@@ -113,7 +112,7 @@ void DrawSmallText(
 
 void DrawSmallTextCentered(
   engine::Blitter& blitter,
-  const assets::SmallFontAssets& font,
+  const SmallFont& font,
   int center_x,
   int y,
   std::string_view text,

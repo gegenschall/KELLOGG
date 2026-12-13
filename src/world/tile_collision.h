@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "assets/level.h"
 #include "assets/tile_bank.h"
 

@@ -23,9 +23,8 @@
 #include <utility>
 #include <vector>
 
-#include "assets/asset_loaders.h"
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/ico.h"
 #include "assets/level.h"
 #include "assets/level_loader.h"
@@ -505,9 +504,10 @@ struct AssetInspector::State {
   bool fonts_loaded = false;
   bool fonts_dirty = true;
   bool hud_dirty = true;
-  assets::SmallFontAssets small_font;
+  presentation::SmallFont small_font;
   assets::PccImage large_font_sheet;
-  assets::HudAssets hud_assets;
+  assets::PccImage hud_bar;
+  assets::SpriteSheet hud_sprites;
   int hud_cached_char = -1;
   assets::SpriteSheet hud_char_srb;
   engine::RgbaPalette hud_pal{};
@@ -700,9 +700,9 @@ struct AssetInspector::State {
       }
     } else if (name.ends_with(".TFX") || name.ends_with(".SAM")) {
       const std::string stem = name.substr(0, name.size() - kExtensionLength);
-      for (std::size_t i = 0; i < assets::kAudioBankCount; ++i) {
-        const auto bank_id = static_cast<assets::AudioBankId>(i);
-        if (stem == assets::AudioSpec(bank_id).stem) {
+      for (std::size_t i = 0; i < audio::kAudioBankCount; ++i) {
+        const auto bank_id = static_cast<audio::AudioBankId>(i);
+        if (stem == audio::AudioSpec(bank_id).stem) {
           audio_index = static_cast<int>(i);
           audio_dirty = true;
           requested_tab = InspectorTab::kAudio;
@@ -727,9 +727,18 @@ struct AssetInspector::State {
       return;
     }
 
+    auto load_title = [&]() {
+      const std::array<assets::PccImage, assets::kPccQuadrantCount> quadrants{
+        archive->Decode("KELL256A.PCC", assets::DecodePcc),
+        archive->Decode("KELL256B.PCC", assets::DecodePcc),
+        archive->Decode("KELL256C.PCC", assets::DecodePcc),
+        archive->Decode("KELL256D.PCC", assets::DecodePcc),
+      };
+      return assets::StitchPccQuadrants(quadrants);
+    };
     const assets::PccImage img =
       pcc_stitched_title
-        ? assets::LoadTitleScreen(*archive)
+        ? load_title()
         : assets::DecodePcc(
             archive->Require(pcc_files[static_cast<std::size_t>(pcc_index)])
           );
@@ -946,9 +955,13 @@ struct AssetInspector::State {
       return;
     }
 
-    small_font = assets::LoadSmallFontAssets(*archive);
-    large_font_sheet = assets::LoadLargeFontSheet(*archive);
-    hud_assets = assets::LoadHudAssets(*archive);
+    small_font = {
+      .letters = archive->Decode("FON_1.PCC", assets::DecodePcc),
+      .symbols = archive->Decode("FON_1B.PCC", assets::DecodePcc),
+    };
+    large_font_sheet = archive->Decode("FON_2.PCC", assets::DecodePcc);
+    hud_bar = archive->Decode("GAMEBAR.PCC", assets::DecodePcc);
+    hud_sprites = archive->Decode("GAMEBAR.SRB", assets::DecodeSrb);
     fonts_loaded = true;
   }
 
@@ -999,7 +1012,10 @@ struct AssetInspector::State {
 
     if (hud_cached_char != hud_char) {
       const auto character = static_cast<assets::CharacterId>(hud_char);
-      hud_char_srb = assets::LoadCharacterSprites(*archive, character);
+      hud_char_srb = archive->Decode(
+        assets::CharacterSpec(character).srb_file,
+        assets::DecodeSrb
+      );
       hud_pal = presentation::ToRgbaPalette(
         assets::LoadWorldGameplayPalette(
           *archive,
@@ -1024,7 +1040,14 @@ struct AssetInspector::State {
 
     engine::Framebuffer fb(engine::kLogicalWidth, presentation::kHudHeight);
     engine::Blitter blitter(fb);
-    presentation::DrawHudBar(blitter, hud_assets, hud_char_srb, hud, 0);
+    presentation::DrawHudBar(
+      blitter,
+      hud_bar,
+      hud_sprites,
+      hud_char_srb,
+      hud,
+      0
+    );
     hud_tex.Upload(renderer.get(), fb, hud_pal);
     hud_dirty = false;
   }
@@ -1034,8 +1057,8 @@ struct AssetInspector::State {
       return;
     }
 
-    const auto bank_id = static_cast<assets::AudioBankId>(audio_index);
-    audio_bank = assets::LoadAudioBank(*archive, bank_id);
+    const auto bank_id = static_cast<audio::AudioBankId>(audio_index);
+    audio_bank = audio::LoadAudioBank(*archive, bank_id);
     audio_synth.LoadMusicBank(audio_bank);
     audio_synth.LoadSfxBank(audio_bank);
     pcm_offset = 0;
@@ -1864,10 +1887,10 @@ struct AssetInspector::State {
   }
 
   void DrawAudioTab() {
-    std::array<const char*, assets::kAudioBankCount> bank_labels{};
-    for (std::size_t i = 0; i < assets::kAudioBankCount; ++i) {
+    std::array<const char*, audio::kAudioBankCount> bank_labels{};
+    for (std::size_t i = 0; i < audio::kAudioBankCount; ++i) {
       bank_labels[i] =
-        assets::AudioSpec(static_cast<assets::AudioBankId>(i)).stem.data();
+        audio::AudioSpec(static_cast<audio::AudioBankId>(i)).stem.data();
     }
 
     if (
@@ -1885,7 +1908,7 @@ struct AssetInspector::State {
       RebuildAudioBank();
     }
 
-    const auto bank_id = static_cast<assets::AudioBankId>(audio_index);
+    const auto bank_id = static_cast<audio::AudioBankId>(audio_index);
     if (audio_output && audio_output->IsOpen()) {
       ImGui::Text(
         "Audio: %d Hz stereo | Song bytes: %zu | Sample bytes: %zu | SFX: %zu",

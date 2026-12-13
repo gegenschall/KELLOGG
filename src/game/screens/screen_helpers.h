@@ -5,14 +5,26 @@
 #include <span>
 #include <string_view>
 
-#include "assets/asset_types.h"
+#include "assets/floppy_archive.h"
 #include "assets/pcc.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "game/game_strings.h"
 #include "game/hiscore_table.h"
+#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
+
+struct MenuAssets {
+  assets::PccImage background;  // MENU.PCC
+  assets::PccImage party1;      // PARTY1.PCC
+  assets::PccImage party2;      // PARTY2.PCC
+};
+
+[[nodiscard]] MenuAssets LoadMenuAssets(const assets::FloppyArchive& archive);
+[[nodiscard]] presentation::SmallFont LoadSmallFont(
+  const assets::FloppyArchive& archive
+);
 
 inline constexpr int kScreenCenterX = engine::kLogicalWidth / 2;
 inline constexpr int kParty1X = 30;
@@ -52,14 +64,14 @@ void EnsureFramebufferSize(
 
 void DrawMenuBackdrop(
   engine::Blitter& blitter,
-  const assets::MenuAssets& menu_assets,
+  const MenuAssets& menu_assets,
   bool with_party_characters
 ) noexcept;
 
 // Draws positioned small-font lines with 8 px advance (matching FUN_1008_0a5b).
 void DrawCompactLines(
   engine::Blitter& blitter,
-  const assets::SmallFontAssets& font,
+  const presentation::SmallFont& font,
   std::span<const PositionedLine> lines,
   int x = kCompactTextX
 ) noexcept;
@@ -79,7 +91,7 @@ void DrawBlinkingMenu(
 // including the 20-frame blank pause between credit cards.
 void DrawRollingCredits(
   engine::Blitter& blitter,
-  const assets::SmallFontAssets& font,
+  const presentation::SmallFont& font,
   const GameStrings& strings,
   int credit_tick
 ) noexcept;
@@ -88,7 +100,7 @@ void DrawRollingCredits(
 // FUN_1008_2354).
 void DrawHighscoreTable(
   engine::Blitter& blitter,
-  const assets::SmallFontAssets& font,
+  const presentation::SmallFont& font,
   const GameStrings& strings,
   const HiscoreTable& hiscores
 );

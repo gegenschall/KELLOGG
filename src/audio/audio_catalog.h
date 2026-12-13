@@ -5,9 +5,25 @@
 #include <cstdint>
 #include <string_view>
 
-#include "assets/asset_types.h"
+#include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
+#include "assets/tfmx.h"
 
 namespace kellogg::audio {
+
+inline constexpr std::size_t kAudioBankCount = 3;
+
+enum class AudioBankId : std::uint8_t {
+  kTitel = 0,
+  kTitel2 = 1,
+  kOngame2 = 2,
+};
+
+struct AudioBankSpec {
+  std::string_view stem;
+  std::string_view tfx_file;
+  std::string_view sam_file;
+};
 
 enum class MusicTrack : std::uint8_t {
   // TITEL2
@@ -60,7 +76,7 @@ inline constexpr int kToucanFanfareFrames = 335;
 inline constexpr int kCocoFanfareFrames = 215;
 
 struct MusicTrackSpec {
-  assets::AudioBankId bank = assets::AudioBankId::kTitel;
+  AudioBankId bank = AudioBankId::kTitel;
   int subsong = 0;
   std::string_view label;
 };
@@ -70,6 +86,13 @@ struct CharacterFanfareSpec {
   int duration_frames = kTonyFanfareFrames;
 };
 
+[[nodiscard]] const AudioBankSpec& AudioSpec(AudioBankId id) noexcept;
+
+[[nodiscard]] assets::TfmxBank LoadAudioBank(
+  const assets::FloppyArchive& archive,
+  AudioBankId bank
+);
+
 [[nodiscard]] const MusicTrackSpec& MusicSpec(MusicTrack track) noexcept;
 
 [[nodiscard]] CharacterFanfareSpec CharacterFanfare(
@@ -77,12 +100,12 @@ struct CharacterFanfareSpec {
 ) noexcept;
 
 [[nodiscard]] std::string_view SubsongLabel(
-  assets::AudioBankId bank,
+  AudioBankId bank,
   std::size_t subsong
 ) noexcept;
 
 [[nodiscard]] std::string_view SfxLabel(
-  assets::AudioBankId bank,
+  AudioBankId bank,
   std::size_t sfx_index
 ) noexcept;
 

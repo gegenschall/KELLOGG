@@ -4,15 +4,18 @@
 #include <cstdint>
 #include <optional>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/level_loader.h"
+#include "assets/pcc.h"
+#include "assets/srb.h"
 #include "audio/audio_catalog.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/screen_navigator.h"
 #include "game/screen_types.h"
 #include "game/screens/chocos_dialog_overlay.h"
+#include "game/screens/gameplay_renderer.h"
 #include "game/screens/screen.h"
 #include "game/screens/switch_booth_overlay.h"
 #include "world/level_world.h"
@@ -20,24 +23,13 @@
 
 namespace kellogg::game {
 
-struct GameplayAssets {
-  const assets::HudAssets& hud;
-  const assets::GameplaySpriteAssets& sprites;
-  const assets::SwitchBoothAssets& switch_booth;
-  const assets::ChocosDialogAssets& chocos;
-};
-
 // Thin screen coordinator for 70 Hz gameplay: owns level loading, pause,
 // door warp fade transitions, RunState sync, and audio feedback dispatch.
 // Delegates character-switch UI to SwitchBoothOverlay, frame rendering to
 // RenderGameplay, and gameplay simulation to world::LevelWorld.
 class GameplayScreen final : public Screen {
  public:
-  GameplayScreen(
-    ScreenContext ctx,
-    const assets::FloppyArchive& archive,
-    GameplayAssets assets
-  ) noexcept;
+  GameplayScreen(ScreenContext ctx, const assets::FloppyArchive& archive);
 
   engine::RgbaPalette Enter(int level_number);
 
@@ -116,7 +108,9 @@ class GameplayScreen final : public Screen {
 
   ScreenContext ctx_;
   const assets::FloppyArchive& archive_;
-  GameplayAssets assets_;
+  assets::PccImage hud_bar_;
+  assets::SpriteSheet hud_sprites_;
+  GameplaySpriteAssets sprite_assets_;
   engine::RgbaPalette menu_palette_{};
 
   SwitchBoothOverlay switch_booth_;

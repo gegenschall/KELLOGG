@@ -1,14 +1,18 @@
 #ifndef KELLOGG_GAME_SCREENS_SWITCH_BOOTH_OVERLAY_H_
 #define KELLOGG_GAME_SCREENS_SWITCH_BOOTH_OVERLAY_H_
 
+#include <array>
 #include <optional>
 
-#include "assets/asset_types.h"
+#include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
+#include "assets/pcc.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/game_strings.h"
 #include "game/run_state.h"
+#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 
@@ -17,10 +21,10 @@ namespace kellogg::game {
 class SwitchBoothOverlay {
  public:
   SwitchBoothOverlay(
-    const assets::SwitchBoothAssets& assets,
-    const assets::SmallFontAssets& small_font,
+    const assets::FloppyArchive& archive,
+    const presentation::SmallFont& small_font,
     const GameStrings& strings
-  ) noexcept;
+  );
 
   [[nodiscard]] bool IsOpen() const noexcept {
     return open_;
@@ -47,8 +51,13 @@ class SwitchBoothOverlay {
   ) const noexcept;
 
  private:
-  const assets::SwitchBoothAssets& assets_;
-  const assets::SmallFontAssets& small_font_;
+  struct Assets {
+    std::array<assets::PccImage, assets::kCharacterCount> switch_unlocked;
+    std::array<assets::PccImage, assets::kCharacterCount> switch_locked;
+  };
+
+  Assets assets_;
+  const presentation::SmallFont& small_font_;
   const GameStrings& strings_;
 
   engine::RgbaPalette palette_{};

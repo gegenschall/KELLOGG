@@ -8,9 +8,8 @@
 #include <utility>
 #include <variant>
 
-#include "assets/asset_loaders.h"
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/level_loader.h"
 #include "assets/pcc.h"
 #include "audio/tfmx_synthesizer.h"
@@ -31,7 +30,9 @@
 #include "game/screens/menu_screens.h"
 #include "game/screens/overworld_screen.h"
 #include "game/screens/screen.h"
+#include "game/screens/screen_helpers.h"
 #include "game/screens/victory_credits_screen.h"
+#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 namespace {
@@ -61,15 +62,8 @@ struct GameSession::State {
   GameSessionConfig config;
   const GameStrings& strings;
 
-  assets::IntroAssets intro_assets;
-  assets::MenuAssets menu_assets;
-  assets::OverworldAssets overworld_assets;
-  assets::HudAssets hud_assets;
-  assets::GameplaySpriteAssets gameplay_sprites;
-  assets::SwitchBoothAssets switch_booth_assets;
-  assets::ChocosDialogAssets chocos_assets;
-  assets::TallyAssets tally_assets;
-  assets::SmallFontAssets small_font;
+  MenuAssets menu_assets;
+  presentation::SmallFont small_font;
   assets::PccImage large_font_sheet;
 
   AudioController audio;
@@ -99,16 +93,9 @@ struct GameSession::State {
   )
       : config(std::move(cfg)),
         strings(Strings(config.locale)),
-        intro_assets(assets::LoadIntroAssets(archive)),
-        menu_assets(assets::LoadMenuAssets(archive)),
-        overworld_assets(assets::LoadOverworldAssets(archive)),
-        hud_assets(assets::LoadHudAssets(archive)),
-        gameplay_sprites(assets::LoadGameplaySpriteAssets(archive)),
-        switch_booth_assets(assets::LoadSwitchBoothAssets(archive)),
-        chocos_assets(assets::LoadChocosDialogAssets(archive)),
-        tally_assets(assets::LoadTallyAssets(archive)),
-        small_font(assets::LoadSmallFontAssets(archive)),
-        large_font_sheet(assets::LoadLargeFontSheet(archive)),
+        menu_assets(LoadMenuAssets(archive)),
+        small_font(LoadSmallFont(archive)),
+        large_font_sheet(archive.Decode("FON_2.PCC", assets::DecodePcc)),
         audio(archive, synthesizer),
         framebuffer(engine::kLogicalWidth, engine::kLogicalHeight),
         hiscores(
@@ -124,20 +111,11 @@ struct GameSession::State {
           .audio = audio,
           .run_state = run_state,
         },
-        intro(screen_ctx, intro_assets, config.boot, navigator),
+        intro(screen_ctx, archive, config.boot, navigator),
         menus(screen_ctx, large_font_sheet, hiscores),
-        overworld(screen_ctx, overworld_assets),
-        gameplay(
-          screen_ctx,
-          archive,
-          {
-            .hud = hud_assets,
-            .sprites = gameplay_sprites,
-            .switch_booth = switch_booth_assets,
-            .chocos = chocos_assets,
-          }
-        ),
-        bonus_tally(screen_ctx, tally_assets),
+        overworld(screen_ctx, archive),
+        gameplay(screen_ctx, archive),
+        bonus_tally(screen_ctx, archive),
         victory_credits(screen_ctx),
         game_over(screen_ctx),
         hiscore_entry(screen_ctx, hiscores, config.hiscore_path) {

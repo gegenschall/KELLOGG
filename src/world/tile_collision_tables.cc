@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "world/tile_collision.h"
 
 namespace kellogg::world::detail {

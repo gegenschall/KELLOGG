@@ -4,7 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "assets/asset_types.h"
+#include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
+#include "assets/pcc.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -28,11 +30,26 @@ constexpr std::uint32_t kCharBlinkMask =
 
 OverworldScreen::OverworldScreen(
   ScreenContext ctx,
-  const assets::OverworldAssets& assets
-) noexcept
+  const assets::FloppyArchive& archive
+)
     : ctx_(ctx),
-      assets_(assets),
-      palette_(presentation::ToRgbaPalette(assets.background.palette)) {}
+      assets_{
+        .background = archive.Decode("KARTE.PCC", assets::DecodePcc),
+        .node_active = archive.Decode("KARTE0.PCC", assets::DecodePcc),
+        .stone_active = archive.Decode("KARTE1.PCC", assets::DecodePcc),
+        .node_done = archive.Decode("KARTE2.PCC", assets::DecodePcc),
+        .stone_done = archive.Decode("KARTE3.PCC", assets::DecodePcc),
+        .character_icons =
+          {
+            archive.Decode("KARTE4.PCC", assets::DecodePcc),
+            archive.Decode("KARTE5.PCC", assets::DecodePcc),
+            archive.Decode("KARTE6.PCC", assets::DecodePcc),
+            archive.Decode("KARTE7.PCC", assets::DecodePcc),
+          },
+        .world2_overlay = archive.Decode("KARTE8.PCC", assets::DecodePcc),
+        .world3_overlay = archive.Decode("KARTE9.PCC", assets::DecodePcc),
+      },
+      palette_(presentation::ToRgbaPalette(assets_.background.palette)) {}
 
 engine::RgbaPalette OverworldScreen::Enter(bool animate_walk) {
   tick_ = 0;

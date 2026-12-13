@@ -10,10 +10,12 @@
 #include <string_view>
 #include <utility>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
 #include "assets/level.h"
 #include "assets/level_loader.h"
+#include "assets/pcc.h"
+#include "assets/srb.h"
 #include "audio/audio_catalog.h"
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
@@ -64,8 +66,8 @@ constexpr int kCheatSelectHintY = 124;
 
 void RenderCheatLevelSelect(
   engine::Blitter& blitter,
-  const assets::MenuAssets& menu_assets,
-  const assets::SmallFontAssets& small_font,
+  const MenuAssets& menu_assets,
+  const presentation::SmallFont& small_font,
   const GameStrings& strings,
   int selected_level
 ) {
@@ -148,17 +150,18 @@ constexpr std::array<WorldEventSfx, 14> kWorldEventSfxMap = {{
 
 GameplayScreen::GameplayScreen(
   ScreenContext ctx,
-  const assets::FloppyArchive& archive,
-  GameplayAssets assets
-) noexcept
+  const assets::FloppyArchive& archive
+)
     : ctx_(ctx),
       archive_(archive),
-      assets_(assets),
+      hud_bar_(archive.Decode("GAMEBAR.PCC", assets::DecodePcc)),
+      hud_sprites_(archive.Decode("GAMEBAR.SRB", assets::DecodeSrb)),
+      sprite_assets_(LoadGameplaySpriteAssets(archive)),
       menu_palette_(
         presentation::ToRgbaPalette(ctx.menu_assets.background.palette)
       ),
-      switch_booth_(assets.switch_booth, ctx.small_font, ctx.strings),
-      chocos_dialog_(assets.chocos, ctx.small_font, ctx.strings) {}
+      switch_booth_(archive, ctx.small_font, ctx.strings),
+      chocos_dialog_(archive, ctx.small_font, ctx.strings) {}
 
 const engine::RgbaPalette& GameplayScreen::ActivePalette() const noexcept {
   if (!data_.has_value()) {
@@ -555,8 +558,9 @@ void GameplayScreen::Render(engine::Framebuffer& framebuffer) const {
     {
       .world = d.world,
       .level_assets = d.level_assets,
-      .sprite_assets = assets_.sprites,
-      .hud_assets = assets_.hud,
+      .sprite_assets = sprite_assets_,
+      .hud_bar = hud_bar_,
+      .hud_sprites = hud_sprites_,
       .small_font = ctx_.small_font,
       .strings = ctx_.strings,
       .run_state = ctx_.run_state,

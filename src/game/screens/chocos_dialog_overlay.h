@@ -1,6 +1,7 @@
 #ifndef KELLOGG_GAME_SCREENS_CHOCOS_DIALOG_OVERLAY_H_
 #define KELLOGG_GAME_SCREENS_CHOCOS_DIALOG_OVERLAY_H_
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -9,15 +10,37 @@
 #include <string_view>
 #include <vector>
 
-#include "assets/asset_types.h"
+#include "assets/chocos_dialogs.h"
+#include "assets/floppy_archive.h"
+#include "assets/pcc.h"
 #include "engine/blitter.h"
 #include "engine/input_state.h"
 #include "game/game_strings.h"
+#include "presentation/small_font_renderer.h"
 
 namespace kellogg::game {
 
+inline constexpr std::size_t kChocosFrameTileCount = 9;
+inline constexpr std::size_t kChocosMouthFrameCount = 4;
+inline constexpr std::size_t kChocosHandFrameCount = 2;
+inline constexpr std::size_t kChocosEyeFrameCount = 3;
+
 inline constexpr int kChocosMaxLineChars = 18;
 inline constexpr std::size_t kChocosLinesPerPage = 7;
+
+struct ChocosDialogAssets {
+  // 3x3 row-major 9-slice frame: FRA_{LO,O,RO,L,M,R,LU,U,RU}.PCC.
+  std::array<assets::PccImage, kChocosFrameTileCount> frame;
+  assets::PccImage portrait;                                   // CHOCOS.PCC
+  std::array<assets::PccImage, kChocosMouthFrameCount> mouth;  // CHOCOS2..5.PCC
+  std::array<assets::PccImage, kChocosHandFrameCount> hand;    // CHOCOS6..7.PCC
+  std::array<assets::PccImage, kChocosEyeFrameCount> eyes;     // CHOCOS8..10
+  assets::ChocosDialogMap dialogs;                             // START.EXE
+};
+
+[[nodiscard]] ChocosDialogAssets LoadChocosDialogAssets(
+  const assets::FloppyArchive& archive
+);
 
 // Word-wraps dialog text to START.EXE's 18-glyph / 7-line pagination
 // (Code1 FUN_1000_1be7).
@@ -30,8 +53,14 @@ inline constexpr std::size_t kChocosLinesPerPage = 7;
 class ChocosDialogOverlay {
  public:
   ChocosDialogOverlay(
-    const assets::ChocosDialogAssets& assets,
-    const assets::SmallFontAssets& small_font,
+    const assets::FloppyArchive& archive,
+    const presentation::SmallFont& small_font,
+    const GameStrings& strings
+  );
+
+  ChocosDialogOverlay(
+    ChocosDialogAssets assets,
+    const presentation::SmallFont& small_font,
     const GameStrings& strings
   ) noexcept;
 
@@ -65,8 +94,8 @@ class ChocosDialogOverlay {
 
   void StepAnimations() noexcept;
 
-  const assets::ChocosDialogAssets& assets_;
-  const assets::SmallFontAssets& small_font_;
+  ChocosDialogAssets assets_;
+  const presentation::SmallFont& small_font_;
   const GameStrings& strings_;
 
   bool open_ = false;

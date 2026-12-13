@@ -1,9 +1,12 @@
 #ifndef KELLOGG_GAME_SCREENS_BONUS_TALLY_SCREEN_H_
 #define KELLOGG_GAME_SCREENS_BONUS_TALLY_SCREEN_H_
 
+#include <array>
 #include <cstdint>
 
-#include "assets/asset_types.h"
+#include "assets/floppy_archive.h"
+#include "assets/game_ids.h"
+#include "assets/pcc.h"
 #include "engine/framebuffer.h"
 #include "engine/input_state.h"
 #include "game/screen_types.h"
@@ -14,10 +17,7 @@ namespace kellogg::game {
 // Post-level bonus tally (FUN_1008_3d1a) and boss clear tally (FUN_1008_4133).
 class BonusTallyScreen final : public Screen {
  public:
-  BonusTallyScreen(
-    ScreenContext ctx,
-    const assets::TallyAssets& tally_assets
-  ) noexcept;
+  BonusTallyScreen(ScreenContext ctx, const assets::FloppyArchive& archive);
 
   engine::RgbaPalette Enter(const BonusTallyParams& params);
 
@@ -42,6 +42,12 @@ class BonusTallyScreen final : public Screen {
   }
 
  private:
+  struct Assets {
+    std::array<assets::PccImage, assets::kCharacterCount> item_icons;
+    std::array<assets::PccImage, assets::kCharacterCount> face_icons;
+    std::array<assets::PccImage, assets::kVitaminCount> vitamins;
+  };
+
   enum class Phase : std::uint8_t {
     kCountFlakes,
     kRevealVitamins,
@@ -53,7 +59,7 @@ class BonusTallyScreen final : public Screen {
   void CheckExtraLifeThreshold(bool play_sfx);
 
   ScreenContext ctx_;
-  const assets::TallyAssets& tally_assets_;
+  Assets tally_assets_;
 
   engine::RgbaPalette palette_{};
   bool is_boss_ = false;

@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <optional>
 
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "assets/tfmx.h"
 #include "audio/audio_catalog.h"
@@ -22,10 +21,10 @@ class AudioController {
     audio::TfmxSynthesizer& synthesizer
   );
 
-  void EnsureBankLoaded(assets::AudioBankId bank_id);
+  void EnsureBankLoaded(audio::AudioBankId bank_id);
   void PlayTrack(audio::MusicTrack track, bool loop = true);
   void PlayBankSubsong(
-    assets::AudioBankId bank_id,
+    audio::AudioBankId bank_id,
     int subsong,
     bool loop = true
   );
@@ -42,8 +41,8 @@ class AudioController {
 
  private:
   audio::TfmxSynthesizer& synthesizer_;
-  std::array<assets::TfmxBank, assets::kAudioBankCount> banks_;
-  std::optional<assets::AudioBankId> loaded_music_bank_;
+  std::array<assets::TfmxBank, audio::kAudioBankCount> banks_;
+  std::optional<audio::AudioBankId> loaded_music_bank_;
 };
 
 }  // namespace kellogg::game

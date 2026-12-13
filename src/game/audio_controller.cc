@@ -2,8 +2,6 @@
 
 #include <cstddef>
 
-#include "assets/asset_loaders.h"
-#include "assets/asset_types.h"
 #include "assets/floppy_archive.h"
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
@@ -16,16 +14,16 @@ AudioController::AudioController(
 )
     : synthesizer_(synthesizer),
       banks_{
-        assets::LoadAudioBank(archive, assets::AudioBankId::kTitel),
-        assets::LoadAudioBank(archive, assets::AudioBankId::kTitel2),
-        assets::LoadAudioBank(archive, assets::AudioBankId::kOngame2),
+        audio::LoadAudioBank(archive, audio::AudioBankId::kTitel),
+        audio::LoadAudioBank(archive, audio::AudioBankId::kTitel2),
+        audio::LoadAudioBank(archive, audio::AudioBankId::kOngame2),
       } {
   synthesizer_.LoadSfxBank(
-    banks_[static_cast<std::size_t>(assets::AudioBankId::kOngame2)]
+    banks_[static_cast<std::size_t>(audio::AudioBankId::kOngame2)]
   );
 }
 
-void AudioController::EnsureBankLoaded(assets::AudioBankId bank_id) {
+void AudioController::EnsureBankLoaded(audio::AudioBankId bank_id) {
   if (loaded_music_bank_ == bank_id) {
     return;
   }
@@ -41,7 +39,7 @@ void AudioController::PlayTrack(audio::MusicTrack track, bool loop) {
 }
 
 void AudioController::PlayBankSubsong(
-  assets::AudioBankId bank_id,
+  audio::AudioBankId bank_id,
   int subsong,
   bool loop
 ) {

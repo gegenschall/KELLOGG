@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "assets/ico.h"
 #include "assets/level.h"
 #include "world/tile_collision_tables.h"

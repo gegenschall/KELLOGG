@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <span>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "assets/tile_bank.h"
 
 namespace kellogg::world::detail {

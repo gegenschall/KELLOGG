@@ -9,8 +9,7 @@
 #include <system_error>
 #include <variant>
 
-#include "assets/asset_loaders.h"
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/framebuffer.h"
@@ -26,8 +25,11 @@
 #include "game/screens/bonus_tally_screen.h"
 #include "game/screens/game_over_screen.h"
 #include "game/screens/hiscore_entry_screen.h"
+#include "game/screens/intro_screen.h"
 #include "game/screens/screen.h"
+#include "game/screens/screen_helpers.h"
 #include "game/screens/victory_credits_screen.h"
+#include "presentation/small_font_renderer.h"
 #include "support/original_data.h"
 #include "world/entity_ids.h"
 
@@ -373,7 +375,7 @@ TEST_CASE(
   REQUIRE(session.Screen() == GameScreen::kIntroTitle);
   session.Render();
   REQUIRE(session.Framebuffer().Width() == 360);
-  REQUIRE(session.Framebuffer().Height() == assets::kTitleScreenHeight);
+  REQUIRE(session.Framebuffer().Height() == kTitleScreenHeight);
 
   session.Tick(PressConfirm());
   session.Tick(PressConfirm());
@@ -627,10 +629,8 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const assets::MenuAssets menu_assets = assets::LoadMenuAssets(archive);
-  const assets::TallyAssets tally_assets = assets::LoadTallyAssets(archive);
-  const assets::SmallFontAssets small_font =
-    assets::LoadSmallFontAssets(archive);
+  const MenuAssets menu_assets = LoadMenuAssets(archive);
+  const presentation::SmallFont small_font = LoadSmallFont(archive);
   const GameStrings& strings = Strings(Locale::kGerman);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
@@ -650,7 +650,7 @@ TEST_CASE(
       .audio = audio,
       .run_state = run,
     };
-    BonusTallyScreen tally(ctx, tally_assets);
+    BonusTallyScreen tally(ctx, archive);
     (void)tally.Enter(
       {
         .level_number = 1,
@@ -690,7 +690,7 @@ TEST_CASE(
       .audio = audio,
       .run_state = run,
     };
-    BonusTallyScreen tally(ctx, tally_assets);
+    BonusTallyScreen tally(ctx, archive);
 
     (void)tally.Enter({.level_number = kBoss3Level});
     REQUIRE(tally.IsBossTally());

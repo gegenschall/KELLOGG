@@ -9,7 +9,7 @@
 #include <span>
 #include <vector>
 
-#include "assets/asset_types.h"
+#include "assets/game_ids.h"
 #include "assets/level.h"
 #include "world/camera.h"
 #include "world/entity_ids.h"

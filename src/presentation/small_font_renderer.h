@@ -3,7 +3,7 @@
 
 #include <string_view>
 
-#include "assets/asset_types.h"
+#include "assets/pcc.h"
 #include "engine/blitter.h"
 
 namespace kellogg::presentation {
@@ -14,6 +14,11 @@ inline constexpr int kSmallFontGlyphHeight = 7;
 inline constexpr int kSmallFontSheetStride = 9;
 inline constexpr int kSmallFontDefaultAdvance = 9;
 
+struct SmallFont {
+  assets::PccImage letters;  // FON_1.PCC
+  assets::PccImage symbols;  // FON_1B.PCC
+};
+
 [[nodiscard]] int MeasureSmallFontWidth(
   std::string_view text,
   int advance = kSmallFontDefaultAdvance
@@ -21,7 +26,7 @@ inline constexpr int kSmallFontDefaultAdvance = 9;
 
 void DrawSmallText(
   engine::Blitter& blitter,
-  const assets::SmallFontAssets& font,
+  const SmallFont& font,
   int x,
   int y,
   std::string_view text,
@@ -30,7 +35,7 @@ void DrawSmallText(
 
 void DrawSmallTextCentered(
   engine::Blitter& blitter,
-  const assets::SmallFontAssets& font,
+  const SmallFont& font,
   int center_x,
   int y,
   std::string_view text,

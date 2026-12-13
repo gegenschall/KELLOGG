@@ -8,11 +8,11 @@
 #include <variant>
 #include <vector>
 
-#include "assets/asset_loaders.h"
-#include "assets/asset_types.h"
 #include "assets/chocos_dialogs.h"
+#include "assets/game_ids.h"
 #include "assets/level_loader.h"
 #include "assets/pcc.h"
+#include "assets/srb.h"
 #include "audio/audio_catalog.h"
 #include "audio/tfmx_synthesizer.h"
 #include "engine/blitter.h"
@@ -23,8 +23,11 @@
 #include "game/run_state.h"
 #include "game/screen_types.h"
 #include "game/screens/chocos_dialog_overlay.h"
+#include "game/screens/gameplay_renderer.h"
 #include "game/screens/gameplay_screen.h"
 #include "game/screens/screen.h"
+#include "game/screens/screen_helpers.h"
+#include "presentation/small_font_renderer.h"
 #include "support/original_data.h"
 #include "world/enemies/enemy_types.h"
 #include "world/entity_ids.h"
@@ -41,15 +44,8 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const assets::MenuAssets menu_assets = assets::LoadMenuAssets(archive);
-  const assets::HudAssets hud = assets::LoadHudAssets(archive);
-  const assets::GameplaySpriteAssets gameplay_sprites =
-    assets::LoadGameplaySpriteAssets(archive);
-  const assets::SwitchBoothAssets switch_booth_assets =
-    assets::LoadSwitchBoothAssets(archive);
-  const assets::ChocosDialogAssets chocos_assets =
-    assets::LoadChocosDialogAssets(archive);
-  const assets::SmallFontAssets font = assets::LoadSmallFontAssets(archive);
+  const MenuAssets menu_assets = LoadMenuAssets(archive);
+  const presentation::SmallFont font = LoadSmallFont(archive);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
   RunState run_state;
@@ -66,13 +62,7 @@ TEST_CASE(
       .audio = audio,
       .run_state = run_state,
     },
-    archive,
-    {
-      .hud = hud,
-      .sprites = gameplay_sprites,
-      .switch_booth = switch_booth_assets,
-      .chocos = chocos_assets,
-    }
+    archive
   );
 
   (void)screen.Enter(1);
@@ -204,15 +194,8 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const assets::MenuAssets menu_assets = assets::LoadMenuAssets(archive);
-  const assets::HudAssets hud = assets::LoadHudAssets(archive);
-  const assets::GameplaySpriteAssets gameplay_sprites =
-    assets::LoadGameplaySpriteAssets(archive);
-  const assets::SwitchBoothAssets switch_booth_assets =
-    assets::LoadSwitchBoothAssets(archive);
-  const assets::ChocosDialogAssets chocos_assets =
-    assets::LoadChocosDialogAssets(archive);
-  const assets::SmallFontAssets font = assets::LoadSmallFontAssets(archive);
+  const MenuAssets menu_assets = LoadMenuAssets(archive);
+  const presentation::SmallFont font = LoadSmallFont(archive);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
   RunState run_state;
@@ -228,13 +211,7 @@ TEST_CASE(
       .audio = audio,
       .run_state = run_state,
     },
-    archive,
-    {
-      .hud = hud,
-      .sprites = gameplay_sprites,
-      .switch_booth = switch_booth_assets,
-      .chocos = chocos_assets,
-    }
+    archive
   );
 
   (void)screen.Enter(1);
@@ -265,13 +242,77 @@ TEST_CASE(
 }
 
 TEST_CASE(
+  "LoadGameplaySpriteAssets merges all 14 enemy SRB files without collisions",
+  "[original_data]"
+) {
+  KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
+
+  const GameplaySpriteAssets sprites = LoadGameplaySpriteAssets(archive);
+  const assets::SpriteSheet& enemies = sprites.enemy_sprites;
+  REQUIRE(enemies.Frames().size() == 84U);
+
+  for (const assets::SpriteFrame& frame : enemies.Frames()) {
+    REQUIRE(frame.id >= 0x064U);
+    REQUIRE(frame.id <= 0x0FFU);
+    REQUIRE(enemies.Find(frame.id) == &frame);
+  }
+
+  const auto required_ids = std::to_array<std::uint16_t>({
+    0x064U,
+    0x065U,
+    0x066U,
+    0x067U,
+    0x068U,
+    0x06CU,
+    0x06DU,
+    0x06EU,
+    0x06FU,
+    0x070U,
+    0x071U,
+    0x072U,
+    0x0C9U,
+    0x079U,
+    0x07AU,
+    0x07BU,
+    0x07CU,
+    0x07DU,
+    0x07EU,
+    0x095U,
+    0x0C7U,
+    0x094U,
+    0x0C6U,
+    0x07FU,
+    0x080U,
+    0x081U,
+    0x082U,
+    0x08CU,
+    0x08DU,
+    0x08EU,
+    0x0C8U,
+    0x0CAU,
+    0x0CBU,
+    0x0CCU,
+    0x0CDU,
+    0x0CEU,
+    0x0FBU,
+    0x0FFU,
+  });
+  for (const std::uint16_t id : required_ids) {
+    REQUIRE(enemies.Find(id) != nullptr);
+  }
+
+  // Separate banks remain populated and independent (e.g. 0x25D overlap).
+  REQUIRE(sprites.vitamin_sprites.Find(0x25DU) != nullptr);
+  REQUIRE(sprites.keys_sprites.Find(0x25DU) != nullptr);
+}
+
+TEST_CASE(
   "Real campaign levels spawn enemies with valid enemy sprite frames",
   "[original_data]"
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const assets::GameplaySpriteAssets sprites =
-    assets::LoadGameplaySpriteAssets(archive);
+  const GameplaySpriteAssets sprites = LoadGameplaySpriteAssets(archive);
 
   // Check W1L1 (20 enemies), W1L2 (46 enemies incl. underwater), W3L5 (98).
   constexpr std::array<std::string_view, 3> kStems = {"W1L1", "W1L2", "W3L5"};
@@ -396,7 +437,7 @@ TEST_CASE("ChocosDialogOverlay paginates, gates input, animates, and renders") {
     return img;
   };
 
-  assets::ChocosDialogAssets assets{};
+  ChocosDialogAssets assets{};
   for (std::size_t i = 0; i < assets.frame.size(); ++i) {
     assets.frame[i] =
       make_solid_pcc(16, 16, static_cast<std::uint8_t>(97U + i));
@@ -420,8 +461,12 @@ TEST_CASE("ChocosDialogOverlay paginates, gates input, animates, and renders") {
     "eins zwei drei vier fuenf sechs sieben acht neun zehn elf zwoelf "
     "dreizehn vierzehn fuenfzehn sechzehn siebzehn achtzehn neunzehn zwanzig";
 
-  assets::SmallFontAssets font;
-  ChocosDialogOverlay overlay(assets, font, Strings(Locale::kGerman));
+  presentation::SmallFont font;
+  ChocosDialogOverlay overlay(
+    std::move(assets),
+    font,
+    Strings(Locale::kGerman)
+  );
 
   REQUIRE_FALSE(overlay.Open(0, 0));
   REQUIRE_FALSE(overlay.Open(0, 2));
@@ -492,20 +537,36 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const assets::MenuAssets menu_assets = assets::LoadMenuAssets(archive);
-  const assets::HudAssets hud = assets::LoadHudAssets(archive);
-  const assets::GameplaySpriteAssets gameplay_sprites =
-    assets::LoadGameplaySpriteAssets(archive);
-  const assets::SwitchBoothAssets switch_booth_assets =
-    assets::LoadSwitchBoothAssets(archive);
-  const assets::ChocosDialogAssets chocos_assets =
-    assets::LoadChocosDialogAssets(archive);
-  const assets::SmallFontAssets font = assets::LoadSmallFontAssets(archive);
+  const MenuAssets menu_assets = LoadMenuAssets(archive);
+  const ChocosDialogAssets chocos_assets = LoadChocosDialogAssets(archive);
+  const presentation::SmallFont font = LoadSmallFont(archive);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
   RunState run_state;
 
-  // Verify START.EXE W1L0 @0 pagination lines verbatim.
+  // Verify Chocos overlay PCC dimensions and START.EXE W1L0 @0 pagination.
+  for (const assets::PccImage& tile : chocos_assets.frame) {
+    REQUIRE(tile.width == 16);
+    REQUIRE(tile.height == 16);
+  }
+
+  REQUIRE(chocos_assets.portrait.width == 80);
+  REQUIRE(chocos_assets.portrait.height == 80);
+  for (const assets::PccImage& mouth : chocos_assets.mouth) {
+    REQUIRE(mouth.width == 30);
+    REQUIRE(mouth.height == 22);
+  }
+
+  for (const assets::PccImage& hand : chocos_assets.hand) {
+    REQUIRE(hand.width == 22);
+    REQUIRE(hand.height == 27);
+  }
+
+  for (const assets::PccImage& eye : chocos_assets.eyes) {
+    REQUIRE(eye.width == 12);
+    REQUIRE(eye.height == 4);
+  }
+
   const auto pages0 = PaginateChocosDialog(chocos_assets.dialogs.at(0));
   REQUIRE(pages0.size() == 8U);
   REQUIRE(pages0[0].size() == 7U);
@@ -522,13 +583,7 @@ TEST_CASE(
       .audio = audio,
       .run_state = run_state,
     },
-    archive,
-    {
-      .hud = hud,
-      .sprites = gameplay_sprites,
-      .switch_booth = switch_booth_assets,
-      .chocos = chocos_assets,
-    }
+    archive
   );
 
   (void)screen.Enter(kTutorialLevelNumber);
@@ -605,15 +660,8 @@ TEST_CASE(
 ) {
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
-  const assets::MenuAssets menu_assets = assets::LoadMenuAssets(archive);
-  const assets::HudAssets hud = assets::LoadHudAssets(archive);
-  const assets::GameplaySpriteAssets gameplay_sprites =
-    assets::LoadGameplaySpriteAssets(archive);
-  const assets::SwitchBoothAssets switch_booth_assets =
-    assets::LoadSwitchBoothAssets(archive);
-  const assets::ChocosDialogAssets chocos_assets =
-    assets::LoadChocosDialogAssets(archive);
-  const assets::SmallFontAssets font = assets::LoadSmallFontAssets(archive);
+  const MenuAssets menu_assets = LoadMenuAssets(archive);
+  const presentation::SmallFont font = LoadSmallFont(archive);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
   RunState run_state;
@@ -626,13 +674,7 @@ TEST_CASE(
       .audio = audio,
       .run_state = run_state,
     },
-    archive,
-    {
-      .hud = hud,
-      .sprites = gameplay_sprites,
-      .switch_booth = switch_booth_assets,
-      .chocos = chocos_assets,
-    }
+    archive
   );
 
   // Level 8 (W2L1, Coco): plays Coco fanfare (subsong 12, 215 ticks), steps

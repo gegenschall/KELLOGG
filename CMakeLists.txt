@@ -38,8 +38,6 @@ target_include_directories(kellogg_engine PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(kellogg_engine PUBLIC kellogg_project_options)
 
 add_library(kellogg_assets STATIC
-    src/assets/asset_loaders.cc
-    src/assets/asset_types.cc
     src/assets/chocos_dialogs.cc
     src/assets/floppy_archive.cc
     src/assets/ico.cc
@@ -176,7 +174,7 @@ if(KELLOGG_BUILD_APP)
     )
 
     add_executable(kellogg_app
-        src/app/main.cc
+        src/main.cc
     )
     set_target_properties(kellogg_app PROPERTIES OUTPUT_NAME kellogg)
     target_link_libraries(kellogg_app

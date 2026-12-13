@@ -47,6 +47,14 @@ struct PccImage {
 // file without RLE-decoding the pixel stream.
 [[nodiscard]] VgaPalette6 DecodePccPalette6(std::span<const std::uint8_t> data);
 
+inline constexpr std::size_t kPccQuadrantCount = 4;
+
+// Stitches 4 equal-sized PCC quadrants (top-left, top-right, bottom-left,
+// bottom-right) into one 2x2 image using quadrant 0's palette.
+[[nodiscard]] PccImage StitchPccQuadrants(
+  std::span<const PccImage, kPccQuadrantCount> quadrants
+);
+
 struct GameplayPaletteSources {
   const VgaPalette6& character;
   const VgaPalette6& ants;
