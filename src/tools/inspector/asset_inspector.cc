@@ -729,12 +729,11 @@ struct AssetInspector::State {
     }
 
     auto load_title = [&]() {
-      const std::array<assets::PccImage, assets::kPccQuadrantCount> quadrants =
-        {
-          assets::LoadPcc(*archive, "KELL256A.PCC"),
-          assets::LoadPcc(*archive, "KELL256B.PCC"),
-          assets::LoadPcc(*archive, "KELL256C.PCC"),
-          assets::LoadPcc(*archive, "KELL256D.PCC"),
+      const std::array<assets::PccImage, assets::kPccQuadrantCount> quadrants{
+        assets::LoadPcc(*archive, "KELL256A.PCC"),
+        assets::LoadPcc(*archive, "KELL256B.PCC"),
+        assets::LoadPcc(*archive, "KELL256C.PCC"),
+        assets::LoadPcc(*archive, "KELL256D.PCC"),
       };
       return assets::StitchPccQuadrants(quadrants);
     };
