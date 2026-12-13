@@ -27,7 +27,7 @@
 #include "game/screens/gameplay_screen.h"
 #include "game/screens/screen.h"
 #include "game/screens/screen_helpers.h"
-#include "presentation/small_font_renderer.h"
+#include "presentation/font_renderer.h"
 #include "support/original_data.h"
 #include "world/enemies/enemy_types.h"
 #include "world/entity_ids.h"
@@ -45,7 +45,7 @@ TEST_CASE(
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
   const MenuAssets menu_assets = LoadMenuAssets(archive);
-  const presentation::SmallFont font = LoadSmallFont(archive);
+  const presentation::BitmapFont font = LoadSmallFont(archive);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
   RunState run_state;
@@ -195,7 +195,7 @@ TEST_CASE(
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
   const MenuAssets menu_assets = LoadMenuAssets(archive);
-  const presentation::SmallFont font = LoadSmallFont(archive);
+  const presentation::BitmapFont font = LoadSmallFont(archive);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
   RunState run_state;
@@ -461,7 +461,7 @@ TEST_CASE("ChocosDialogOverlay paginates, gates input, animates, and renders") {
     "eins zwei drei vier fuenf sechs sieben acht neun zehn elf zwoelf "
     "dreizehn vierzehn fuenfzehn sechzehn siebzehn achtzehn neunzehn zwanzig";
 
-  presentation::SmallFont font;
+  presentation::BitmapFont font;
   ChocosDialogOverlay overlay(
     std::move(assets),
     font,
@@ -539,7 +539,7 @@ TEST_CASE(
 
   const MenuAssets menu_assets = LoadMenuAssets(archive);
   const ChocosDialogAssets chocos_assets = LoadChocosDialogAssets(archive);
-  const presentation::SmallFont font = LoadSmallFont(archive);
+  const presentation::BitmapFont font = LoadSmallFont(archive);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
   RunState run_state;
@@ -661,7 +661,7 @@ TEST_CASE(
   KELLOGG_REQUIRE_ORIGINAL_ARCHIVE(archive);
 
   const MenuAssets menu_assets = LoadMenuAssets(archive);
-  const presentation::SmallFont font = LoadSmallFont(archive);
+  const presentation::BitmapFont font = LoadSmallFont(archive);
   audio::TfmxSynthesizer synth;
   AudioController audio(archive, synth);
   RunState run_state;
