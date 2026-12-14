@@ -1,8 +1,15 @@
 if(APPLE)
+    set(_kellogg_info_plist "${CMAKE_CURRENT_BINARY_DIR}/packaging/Info.plist")
+    configure_file(
+        "${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist.in"
+        "${_kellogg_info_plist}"
+        @ONLY
+    )
+
     install(TARGETS kellogg_app
         RUNTIME DESTINATION "Kellogg.app/Contents/MacOS"
     )
-    install(FILES "${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist"
+    install(FILES "${_kellogg_info_plist}"
         DESTINATION "Kellogg.app/Contents"
     )
     install(FILES

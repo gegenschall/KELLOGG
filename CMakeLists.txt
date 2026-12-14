@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(kellogg VERSION 0.1.0 LANGUAGES CXX)
+project(kellogg VERSION 1.0.0 LANGUAGES CXX)
 
 option(KELLOGG_BUILD_APP "Build the SDL3 platform layer and application" ON)
 option(KELLOGG_ENABLE_SANITIZERS "Enable ASan and UBSan on project targets" OFF)

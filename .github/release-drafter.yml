@@ -1,10 +1,20 @@
-name-template: 'v$NEXT_MAJOR_VERSION_MAJOR'
-tag-template: 'v$NEXT_MAJOR_VERSION_MAJOR'
+name-template: 'v$RESOLVED_VERSION'
+tag-template: 'v$RESOLVED_VERSION'
 version-resolver:
   major:
     labels:
-      - 'release'
-  default: major
+      - 'major'
+  minor:
+    labels:
+      - 'feature'
+      - 'enhancement'
+  patch:
+    labels:
+      - 'fix'
+      - 'bug'
+      - 'chore'
+      - 'ci'
+  default: patch
 categories:
   - title: 'Features'
     labels:
