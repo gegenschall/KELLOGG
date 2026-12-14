@@ -13,3 +13,11 @@ In `START.EXE` (`Code1:0x1067..0x1073`), pressing `ESC` during gameplay normally
 ## Cheat Level Select Down-Wrap
 
 In `START.EXE` (`Code1:0x0e89..0x0e92`), pressing Down on level `0` decrements `[0xc7e4]` to `0xFFFF`, which fails the unsigned `<= 21` check and resets back to `0` instead of wrapping to `21`. This reimplementation wraps symmetrically across `0..21` in both directions.
+
+## Krokodil Hit Count Persistence Across Lives
+
+In `START.EXE`, `FUN_1010_958e` (Krokodil spawn) does not reset `[0xc9e4]` (hit count); `[0xc9e4]` is only zeroed on initial level entry (`Code1:0x1508`). Unlike Schlange (`8f57`) and Dragon (`971d`), dying and respawning in `W1L7` preserves previous hits dealt to Krokodil. This reimplementation resets Krokodil's hit count on full level respawn for consistency with the other bosses.
+
+## Dragon Aim-Tier Threshold Order & Late-Death Guard
+
+In `START.EXE` (`Code3:0x9a1f..0x9a45`), after rolling a fireball-mode altitude `y` in `[250..344]`, the code tests `y > 280` (Tier 0) before `y > 310` (Tier 1), making Tier 1 (`vx = -1.25, vy = +0.5`, head pose `0x0392`, fireball sprites `0x039d..0x039f`) unreachable dead code. This reimplementation checks `y > 310` first so all three tiers are reachable, stores `aim_tier` per fireball instance instead of reading a single global, and guards the head stomp handler (`Code3:0x9696`) with `hp > 0` so the dragon cannot wrap `0 -> 0xFFFF` if stomped after its death flash expires.

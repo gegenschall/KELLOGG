@@ -78,6 +78,25 @@ void AwardEnemyDefeatScore(WorldFeedback& feedback) noexcept;
   WorldFeedback& feedback
 ) noexcept;
 
+// Resolves a falling player's feet point against a boss stomp weakpoint.
+// Bosses cannot be one-hit-killed by Milk Invincibility. On hit, bounces the
+// player upward and emits WorldEvent::kEnemyDefeated (SFX 7).
+[[nodiscard]] bool TryResolveBossStomp(
+  PlayerState& player,
+  const Box& stomp_box,
+  bool inclusive_bounds,
+  WorldFeedback& feedback
+) noexcept;
+
+// Resolves player hitbox overlap against a boss contact hurtbox (-2 HP +
+// knockback, SFX 14).
+bool TryApplyBossContactDamage(
+  PlayerState& player,
+  const Box& hurtbox,
+  int source_x,
+  WorldFeedback& feedback
+) noexcept;
+
 }  // namespace kellogg::world
 
 #endif

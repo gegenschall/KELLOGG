@@ -101,6 +101,9 @@ const assets::SpriteFrame* ResolveSpriteFrame(
     case world::SpriteBankId::kEnemies:
       sheet = &sprite_assets.enemy_sprites;
       break;
+    case world::SpriteBankId::kBoss:
+      sheet = &level_assets.boss_sprites;
+      break;
   }
 
   if (sheet == nullptr || sheet->Frames().empty()) {

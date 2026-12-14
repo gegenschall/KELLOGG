@@ -36,17 +36,21 @@ struct WorldAssetSpec {
 struct LevelAssets {
   WorldId world = WorldId::kWorld1;
   CharacterId character = CharacterId::kTony;
+  BossId boss = BossId::kNone;
   TileMap map;
   AreaData area;
   TileBank tiles;
   SpriteSheet character_sprites;
   SpriteSheet cereal_sprites;
+  SpriteSheet boss_sprites;
   Palette palette{};
 };
 
 [[nodiscard]] std::optional<WorldId> TryWorldFromStem(
   std::string_view stem
 ) noexcept;
+[[nodiscard]] BossId BossForLevelStem(std::string_view stem) noexcept;
+[[nodiscard]] std::string_view BossSrbFile(BossId boss) noexcept;
 [[nodiscard]] bool LevelUsesBossSnake(std::string_view stem) noexcept;
 
 [[nodiscard]] Palette LoadWorldGameplayPalette(

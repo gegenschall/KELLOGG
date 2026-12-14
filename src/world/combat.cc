@@ -78,4 +78,43 @@ CombatOutcome ResolvePlayerVsProjectile(
   );
 }
 
+bool TryResolveBossStomp(
+  PlayerState& player,
+  const Box& stomp_box,
+  bool inclusive_bounds,
+  WorldFeedback& feedback
+) noexcept {
+  if (!player.IsFalling() || player.IsInWater()) {
+    return false;
+  }
+
+  const int px = player.body.PixelX();
+  const int py = player.body.PixelY();
+  const bool hit = inclusive_bounds
+                     ? (px >= stomp_box.left && px <= stomp_box.right &&
+                         py >= stomp_box.top && py <= stomp_box.bottom)
+                     : (px > stomp_box.left && px < stomp_box.right &&
+                         py > stomp_box.top && py < stomp_box.bottom);
+  if (!hit) {
+    return false;
+  }
+
+  LaunchPlayerSpring(player, kPlayerJumpVy, /*uninterruptible=*/false);
+  feedback.Emit(WorldEvent::kEnemyDefeated);
+  return true;
+}
+
+bool TryApplyBossContactDamage(
+  PlayerState& player,
+  const Box& hurtbox,
+  int source_x,
+  WorldFeedback& feedback
+) noexcept {
+  if (!player.IsActive() || !BoxesOverlap(player.Hitbox(), hurtbox)) {
+    return false;
+  }
+
+  return ApplyPlayerDamage(player, kEnemyContactDamageHp, source_x, feedback);
+}
+
 }  // namespace kellogg::world
