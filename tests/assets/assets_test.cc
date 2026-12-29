@@ -819,6 +819,12 @@ TEST_CASE(
   };
   REQUIRE(FloppyArchive::FindDefaultDataDir(candidates) == temp_dir);
 
+  const std::array<std::filesystem::path, 2> file_candidates = {
+    temp_dir / "missing.set",
+    lower_file,
+  };
+  REQUIRE(FloppyArchive::FindDefaultDataDir(file_candidates) == lower_file);
+
   std::filesystem::remove_all(temp_dir, ec);
 }
 

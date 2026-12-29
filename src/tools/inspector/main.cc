@@ -24,9 +24,9 @@ void PrintUsage(std::ostream& out) {
     << "Debug-only asset inspector for Tony & Friends in Kellogg's Land.\n"
     << "\n"
     << "Options:\n"
-    << "  --data <dir>  Directory containing original PCKELL.SET floppy file\n"
+    << "  --data <dir>  Directory or file path for original PCKELL.SET\n"
     << "                (searches <exe>/original, ./original, ../original,\n"
-    << "                and user preferences dir by default).\n"
+    << "                user preferences dir, or prompts with a file dialog).\n"
     << "  -h, --help    Show this help message and exit.\n";
 }
 
@@ -74,11 +74,15 @@ int main(int argc, char* argv[]) {
       return EXIT_FAILURE;
     }
 
+    config.pref_dir =
+      kellogg::platform::PreferencesDirectory(kPrefOrg, kPrefApp);
+
     if (!explicit_data) {
       const auto candidates =
         kellogg::platform::DefaultDataCandidates(kPrefOrg, kPrefApp);
       config.data_dir =
         kellogg::assets::FloppyArchive::FindDefaultDataDir(candidates);
+      config.prompt_open_on_start = config.data_dir.empty();
     }
 
     kellogg::tools::AssetInspector inspector(std::move(config));

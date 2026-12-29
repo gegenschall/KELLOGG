@@ -3,40 +3,20 @@
 #include <SDL3/SDL.h>
 
 #include <filesystem>
+#include <fstream>
+#include <ios>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 #include <vector>
+
+#include "platform/sdl_session.h"
 
 namespace kellogg::platform {
 namespace {
 
-std::filesystem::path PathFromUtf8Internal(std::string_view utf8) {
-  if (utf8.empty()) {
-    return {};
-  }
-
-  std::u8string u8;
-  u8.reserve(utf8.size());
-  for (const char ch : utf8) {
-    u8.push_back(static_cast<char8_t>(static_cast<unsigned char>(ch)));
-  }
-
-  return {u8};
-}
-
-bool IsHeadlessVideoDriver() noexcept {
-  const char* driver = SDL_getenv("SDL_VIDEO_DRIVER");
-  if (driver == nullptr || *driver == '\0') {
-    driver = SDL_getenv("SDL_VIDEODRIVER");
-  }
-
-  if (driver == nullptr) {
-    return false;
-  }
-
-  const std::string_view value(driver);
-  return value == "dummy" || value == "offscreen";
-}
+constexpr std::string_view kSavedDataPathFile = "data_path.txt";
 
 }  // namespace
 
@@ -44,7 +24,7 @@ void ShowErrorMessageBox(
   std::string_view title,
   std::string_view message
 ) noexcept {
-  if (IsHeadlessVideoDriver()) {
+  if (detail::IsHeadlessVideoDriver()) {
     return;
   }
 
@@ -68,7 +48,7 @@ std::filesystem::path ExecutableDirectory() {
     return {};
   }
 
-  return PathFromUtf8Internal(base_path);
+  return detail::Utf8ToPath(base_path);
 }
 
 std::filesystem::path PreferencesDirectory(
@@ -82,9 +62,77 @@ std::filesystem::path PreferencesDirectory(
     return {};
   }
 
-  std::filesystem::path result = PathFromUtf8Internal(pref_path);
+  std::filesystem::path result = detail::Utf8ToPath(pref_path);
   SDL_free(pref_path);
   return result;
+}
+
+std::filesystem::path LoadSavedDataPath(const std::filesystem::path& pref_dir) {
+  if (pref_dir.empty()) {
+    return {};
+  }
+
+  std::ifstream input(pref_dir / kSavedDataPathFile, std::ios::binary);
+  if (!input) {
+    return {};
+  }
+
+  std::string line;
+  if (!std::getline(input, line)) {
+    return {};
+  }
+
+  while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) {
+    line.pop_back();
+  }
+
+  return detail::Utf8ToPath(line);
+}
+
+bool SaveDataPath(
+  const std::filesystem::path& pref_dir,
+  const std::filesystem::path& data_path
+) {
+  if (pref_dir.empty() || data_path.empty()) {
+    return false;
+  }
+
+  std::error_code dir_ec;
+  std::filesystem::create_directories(pref_dir, dir_ec);
+  if (dir_ec) {
+    return false;
+  }
+
+  const std::filesystem::path target = pref_dir / kSavedDataPathFile;
+  std::filesystem::path tmp_path = target;
+  tmp_path += ".tmp";
+
+  const std::string utf8 = detail::PathToUtf8(data_path);
+  {
+    std::ofstream output(tmp_path, std::ios::binary | std::ios::trunc);
+    if (!output) {
+      return false;
+    }
+
+    output.write(utf8.data(), static_cast<std::streamsize>(utf8.size()));
+    output.put('\n');
+    output.close();
+    if (output.fail()) {
+      std::error_code remove_ec;
+      std::filesystem::remove(tmp_path, remove_ec);
+      return false;
+    }
+  }
+
+  std::error_code rename_ec;
+  std::filesystem::rename(tmp_path, target, rename_ec);
+  if (rename_ec) {
+    std::error_code remove_ec;
+    std::filesystem::remove(tmp_path, remove_ec);
+    return false;
+  }
+
+  return true;
 }
 
 std::vector<std::filesystem::path> DefaultDataCandidates(
@@ -100,6 +148,9 @@ std::vector<std::filesystem::path> DefaultDataCandidates(
   candidates.emplace_back("../original");
   if (const auto pref_dir = PreferencesDirectory(org, app); !pref_dir.empty()) {
     candidates.push_back(pref_dir / "original");
+    if (auto saved = LoadSavedDataPath(pref_dir); !saved.empty()) {
+      candidates.push_back(std::move(saved));
+    }
   }
 
   return candidates;
