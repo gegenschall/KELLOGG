@@ -1,10 +1,12 @@
 #include <SDL3/SDL_main.h>
 
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -16,6 +18,7 @@
 #include "game/game_session.h"
 #include "platform/application.h"
 #include "platform/audio_output.h"
+#include "platform/file_dialog.h"
 #include "platform/system.h"
 
 namespace {
@@ -70,11 +73,11 @@ void PrintUsage(std::ostream& out) {
          "[-I] [-R] [-T] [-S] [--help]\n"
       << "\n"
       << "Options:\n"
-      << "  --data <dir>      Directory containing original PCKELL.SET floppy "
-         "file\n"
+      << "  --data <dir>      Directory or file path for original PCKELL.SET\n"
       << "                    (searches <exe>/original, ./original, "
          "../original,\n"
-      << "                    and user preferences dir by default).\n"
+      << "                    user preferences dir, or prompts with a file "
+         "dialog).\n"
       << "  --hiscore <file>  Path to HISCORE.DAT save file.\n"
       << "  --sync-display    Step one tick per display refresh (smooth 60 Hz "
          "scroll).\n"
@@ -84,6 +87,71 @@ void PrintUsage(std::ostream& out) {
       << "  -T, -t            Skip the hi-res title screen illustration.\n"
       << "  -S                Start with music and SFX muted.\n"
       << "  -h, --help        Show this help message and exit.\n";
+}
+
+constexpr std::string_view kArchiveDialogTitle = "Select original PCKELL.SET";
+constexpr std::array<kellogg::platform::FileDialogFilter, 1> kArchiveFilters = {
+  {
+    {.name = "Kellogg's Land Floppy Archive (PCKELL.SET)", .pattern = "set"},
+  }};
+
+enum class ArchiveLoadStatus {
+  kLoaded,
+  kCanceled,
+  kNotFound,
+};
+
+ArchiveLoadStatus LoadArchiveOrPrompt(
+  const std::filesystem::path& data_dir,
+  const std::filesystem::path& pref_dir,
+  std::filesystem::path& resolved_archive,
+  std::optional<kellogg::assets::FloppyArchive>& out_archive
+) {
+  if (!data_dir.empty()) {
+    resolved_archive = kellogg::assets::FloppyArchive::ResolvePath(data_dir);
+    out_archive.emplace(
+      kellogg::assets::FloppyArchive::LoadFromFile(resolved_archive)
+    );
+    return ArchiveLoadStatus::kLoaded;
+  }
+
+  const kellogg::platform::OpenFileDialogOptions dialog_options{
+    .title = kArchiveDialogTitle,
+    .filters = kArchiveFilters,
+    .default_location = {},
+  };
+  const kellogg::platform::FileDialogResult dialog =
+    kellogg::platform::PromptForValidFile(
+      dialog_options,
+      kAppTitle,
+      [&](const std::filesystem::path& selected_path) -> std::string {
+        resolved_archive =
+          kellogg::assets::FloppyArchive::ResolvePath(selected_path);
+        try {
+          out_archive.emplace(
+            kellogg::assets::FloppyArchive::LoadFromFile(resolved_archive)
+          );
+          (void)kellogg::platform::SaveDataPath(pref_dir, resolved_archive);
+          return {};
+        } catch (const std::exception& error) {
+          resolved_archive.clear();
+          const std::string msg =
+            std::string(error.what()) +
+            "\n\nPlease select the original PCKELL.SET floppy archive.";
+          std::cerr << "Error: " << msg << "\n";
+          return msg;
+        }
+      }
+    );
+  if (dialog.status == kellogg::platform::FileDialogStatus::kSelected) {
+    return ArchiveLoadStatus::kLoaded;
+  }
+
+  if (dialog.status == kellogg::platform::FileDialogStatus::kCanceled) {
+    return ArchiveLoadStatus::kCanceled;
+  }
+
+  return ArchiveLoadStatus::kNotFound;
 }
 
 }  // namespace
@@ -168,39 +236,42 @@ int main(int argc, char* argv[]) {
       return EXIT_FAILURE;
     }
 
+    const std::filesystem::path pref_dir =
+      kellogg::platform::PreferencesDirectory(kPrefOrg, kPrefApp);
+
     if (!explicit_data) {
       const auto candidates =
         kellogg::platform::DefaultDataCandidates(kPrefOrg, kPrefApp);
       data_dir = kellogg::assets::FloppyArchive::FindDefaultDataDir(candidates);
     }
 
-    if (data_dir.empty()) {
-      const std::string msg =
-        "PCKELL.SET not found. Start with --data <dir> pointing to the "
-        "original floppy files.";
-      std::cerr << "Error: " << msg << "\n";
-      kellogg::platform::ShowErrorMessageBox(kAppTitle, msg);
-      return EXIT_FAILURE;
-    }
-
-    if (game_cfg.hiscore_path.empty()) {
-      if (
-        const auto pref_dir =
-          kellogg::platform::PreferencesDirectory(kPrefOrg, kPrefApp);
-        !pref_dir.empty()
-      ) {
-        game_cfg.hiscore_path = pref_dir / "HISCORE.DAT";
+    std::optional<kellogg::assets::FloppyArchive> archive;
+    switch (
+      LoadArchiveOrPrompt(data_dir, pref_dir, resolved_archive, archive)
+    ) {
+      case ArchiveLoadStatus::kLoaded:
+        break;
+      case ArchiveLoadStatus::kCanceled:
+        return EXIT_SUCCESS;
+      case ArchiveLoadStatus::kNotFound: {
+        const std::string msg =
+          "PCKELL.SET not found. Start with --data <dir> pointing to the "
+          "original floppy files.";
+        std::cerr << "Error: " << msg << "\n";
+        kellogg::platform::ShowErrorMessageBox(kAppTitle, msg);
+        return EXIT_FAILURE;
       }
     }
 
-    resolved_archive = kellogg::assets::FloppyArchive::ResolvePath(data_dir);
-    const auto archive =
-      kellogg::assets::FloppyArchive::LoadFromFile(resolved_archive);
+    if (game_cfg.hiscore_path.empty() && !pref_dir.empty()) {
+      game_cfg.hiscore_path = pref_dir / "HISCORE.DAT";
+    }
+
     kellogg::audio::TfmxSynthesizer synthesizer(
       kellogg::audio::kDefaultSampleRate
     );
     kellogg::game::GameSession session(
-      archive,
+      *archive,
       synthesizer,
       std::move(game_cfg)
     );

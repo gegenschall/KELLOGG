@@ -165,6 +165,7 @@ if(KELLOGG_BUILD_APP)
     add_library(kellogg_platform STATIC
         src/platform/application.cc
         src/platform/audio_output.cc
+        src/platform/file_dialog.cc
         src/platform/system.cc
     )
     target_include_directories(kellogg_platform PUBLIC "${PROJECT_SOURCE_DIR}/src")
@@ -359,6 +360,7 @@ if(BUILD_TESTING)
     if(KELLOGG_BUILD_APP)
         add_executable(kellogg_platform_tests
             tests/platform/application_test.cc
+            tests/platform/file_dialog_test.cc
         )
         target_link_libraries(kellogg_platform_tests
             PRIVATE

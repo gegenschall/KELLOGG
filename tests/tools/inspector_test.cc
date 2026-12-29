@@ -12,6 +12,7 @@ TEST_CASE("AssetInspector iterates cleanly without an archive and quits") {
   InspectorConfig config;
   config.window_width = 640;
   config.window_height = 480;
+  config.prompt_open_on_start = true;
   AssetInspector inspector(config);
 
   REQUIRE(inspector.Iterate());

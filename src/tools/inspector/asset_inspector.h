@@ -15,6 +15,8 @@ struct InspectorConfig {
   int window_width = kInspectorWindowWidth;
   int window_height = kInspectorWindowHeight;
   std::filesystem::path data_dir;
+  std::filesystem::path pref_dir;
+  bool prompt_open_on_start = false;
 };
 
 class AssetInspector {

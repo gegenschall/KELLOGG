@@ -124,6 +124,11 @@ std::filesystem::path FloppyArchive::FindDefaultDataDir(
       continue;
     }
 
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(candidate, ec)) {
+      return candidate;
+    }
+
     if (!FindArchiveFileInDirectory(candidate).empty()) {
       return candidate;
     }

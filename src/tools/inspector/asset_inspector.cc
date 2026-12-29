@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -37,7 +38,9 @@
 #include "engine/blitter.h"
 #include "engine/framebuffer.h"
 #include "platform/audio_output.h"
+#include "platform/file_dialog.h"
 #include "platform/sdl_session.h"
+#include "platform/system.h"
 #include "presentation/font_renderer.h"
 #include "presentation/hud_renderer.h"
 #include "presentation/palette.h"
@@ -133,6 +136,7 @@ constexpr ImU32 kColorTurnaround = IM_COL32(255, 255, 40, 220);
 constexpr ImU32 kColorMeta = IM_COL32(255, 64, 255, 220);
 constexpr ImU32 kColorSpawn = IM_COL32(0, 255, 255, 255);
 constexpr ImU32 kColorEntity = IM_COL32(255, 220, 40, 220);
+constexpr ImVec4 kColorErrorText{1.0F, 0.4F, 0.4F, 1.0F};
 
 constexpr int kArchiveFilterAll = 0;
 constexpr int kArchiveFilterPcc = 1;
@@ -421,6 +425,10 @@ struct AssetInspector::State {
   platform::SdlSession sdl;
   platform::WindowHandle window;
   platform::RendererHandle renderer;
+  std::filesystem::path pref_dir;
+  std::filesystem::path last_dialog_location;
+  std::string load_error;
+  bool open_file_dialog_requested = false;
   bool imgui_initialized = false;
   bool running = true;
 
@@ -544,6 +552,8 @@ struct AssetInspector::State {
   explicit State(const InspectorConfig& config)
       : window(nullptr, &SDL_DestroyWindow),
         renderer(nullptr, &SDL_DestroyRenderer),
+        pref_dir(config.pref_dir),
+        open_file_dialog_requested(config.prompt_open_on_start),
         audio_synth(audio::kDefaultSampleRate) {
     audio_output = std::make_unique<platform::AudioOutput>(
       [this](std::span<std::int16_t> pcm) {
@@ -554,11 +564,10 @@ struct AssetInspector::State {
     );
 
     if (!config.data_dir.empty()) {
-      archive.emplace(
-        assets::FloppyArchive::LoadFromFile(
-          assets::FloppyArchive::ResolvePath(config.data_dir)
-        )
-      );
+      const std::filesystem::path resolved =
+        assets::FloppyArchive::ResolvePath(config.data_dir);
+      archive.emplace(assets::FloppyArchive::LoadFromFile(resolved));
+      last_dialog_location = resolved.parent_path();
       PopulateIndex();
     }
 
@@ -627,6 +636,10 @@ struct AssetInspector::State {
 
   void PopulateIndex() {
     all_files = archive->ListNames();
+    pcc_files.clear();
+    srb_files.clear();
+    ico_files.clear();
+    level_stems.clear();
     for (const std::string& name : all_files) {
       if (name.ends_with(".PCC")) {
         pcc_files.push_back(name);
@@ -642,8 +655,73 @@ struct AssetInspector::State {
       }
     }
 
-    if (level_stems.size() <= 1U) {
-      level_index = 0;
+    level_index = level_stems.size() <= 1U ? 0 : 1;
+  }
+
+  void ResetTabState() {
+    pcc_index = 0;
+    pcc_stitched_title = false;
+    pcc_dirty = true;
+    srb_index = 0;
+    srb_frame_index = 0;
+    srb_sheet_dirty = true;
+    srb_tex_dirty = true;
+    ico_index = 0;
+    ico_combined_bank = false;
+    ico_dirty = true;
+    level_data_dirty = true;
+    level_render_dirty = true;
+    fonts_loaded = false;
+    fonts_dirty = true;
+    hud_dirty = true;
+    hud_cached_char = -1;
+    audio_index = 0;
+    audio_dirty = true;
+  }
+
+  bool TryLoadArchive(const std::filesystem::path& path, bool persist_path) {
+    try {
+      const std::filesystem::path resolved =
+        assets::FloppyArchive::ResolvePath(path);
+      archive.emplace(assets::FloppyArchive::LoadFromFile(resolved));
+      PopulateIndex();
+      ResetTabState();
+      load_error.clear();
+      last_dialog_location = resolved.parent_path();
+      if (persist_path && !pref_dir.empty()) {
+        (void)platform::SaveDataPath(pref_dir, resolved);
+      }
+
+      return true;
+    } catch (const std::exception& error) {
+      load_error = error.what();
+      last_dialog_location = path.parent_path();
+      return false;
+    }
+  }
+
+  void PromptOpenArchive() {
+    open_file_dialog_requested = false;
+    constexpr std::array<platform::FileDialogFilter, 1> kFilters = {{
+      {
+        .name = "Kellogg's Land Floppy Archive (PCKELL.SET)",
+        .pattern = "set",
+      },
+    }};
+    const platform::FileDialogResult dialog = platform::ShowOpenFileDialog(
+      {
+        .title = "Select original PCKELL.SET",
+        .filters = kFilters,
+        .default_location = last_dialog_location,
+      }
+    );
+    if (dialog.status == platform::FileDialogStatus::kSelected) {
+      (void)TryLoadArchive(dialog.path, /*persist_path=*/true);
+    } else if (
+      dialog.status == platform::FileDialogStatus::kUnavailable &&
+      !dialog.error.empty()
+    ) {
+      load_error = dialog.error;
     }
   }
 
@@ -1069,6 +1147,15 @@ struct AssetInspector::State {
 
   void DrawArchiveTab() {
     ImGui::Text("PCKELL.SET / PCKELL.PRE — %zu files", all_files.size());
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Open PCKELL.SET...")) {
+      open_file_dialog_requested = true;
+    }
+
+    if (!load_error.empty()) {
+      ImGui::TextColored(kColorErrorText, "%s", load_error.c_str());
+    }
+
     ImGui::Separator();
 
     ImGui::SetNextItemWidth(kLeftPaneWidth);
@@ -2171,8 +2258,16 @@ struct AssetInspector::State {
     if (ImGui::Begin("##inspector_root", nullptr, kRootFlags)) {
       if (!archive) {
         ImGui::TextUnformatted(
-          "No floppy archive loaded. Pass --data <dir> containing PCKELL.SET."
+          "No floppy archive loaded. Select PCKELL.SET or pass --data <dir>."
         );
+        if (ImGui::Button("Open PCKELL.SET...")) {
+          open_file_dialog_requested = true;
+        }
+
+        if (!load_error.empty()) {
+          ImGui::Spacing();
+          ImGui::TextColored(kColorErrorText, "%s", load_error.c_str());
+        }
       } else if (ImGui::BeginTabBar("inspector_tabs")) {
         if (
           ImGui::BeginTabItem(
@@ -2302,6 +2397,10 @@ bool AssetInspector::Iterate() {
 
   if (!state_->running) {
     return false;
+  }
+
+  if (state_->open_file_dialog_requested) {
+    state_->PromptOpenArchive();
   }
 
   state_->Render();
