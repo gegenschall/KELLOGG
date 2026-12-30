@@ -48,13 +48,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
           DRAFT_BODY: ${{ needs.update_release_draft.outputs.body }}
         run: |
-          {
-            printf "Rolling pre-release built from \`main\` (\`%s\`).\n" "${GITHUB_SHA:0:7}"
-            if [[ -n "${DRAFT_BODY}" ]]; then
-              printf '\n%s\n' "${DRAFT_BODY}"
-            fi
-          } > release-notes.md
-
           gh release delete next --yes --cleanup-tag 2>/dev/null || true
           gh api -X DELETE "repos/${GH_REPO}/git/refs/tags/next" 2>/dev/null || true
           gh release create next \
@@ -63,4 +56,4 @@ jobs:
             --prerelease \
             --latest=false \
             --title "Preview" \
-            --notes-file release-notes.md
+            --notes "${DRAFT_BODY}"
