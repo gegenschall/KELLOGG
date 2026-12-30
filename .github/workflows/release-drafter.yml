@@ -21,7 +21,7 @@ jobs:
       pull-requests: write
     runs-on: ubuntu-latest
     outputs:
-      tag_name: ${{ steps.drafter.outputs.tag_name }}
+      body: ${{ steps.drafter.outputs.body }}
     steps:
       - id: drafter
         uses: release-drafter/release-drafter@v7
@@ -29,10 +29,9 @@ jobs:
   build:
     uses: ./.github/workflows/build.yml
 
-  upload_assets:
-    name: Upload Draft Release Binaries
+  publish_prerelease:
+    name: Publish Rolling Pre-release
     needs: [update_release_draft, build]
-    if: needs.update_release_draft.outputs.tag_name != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -43,10 +42,25 @@ jobs:
           path: release-artifacts
           merge-multiple: true
 
-      - name: Upload binaries to draft release
+      - name: Publish rolling pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          DRAFT_TAG: ${{ needs.update_release_draft.outputs.tag_name }}
+          DRAFT_BODY: ${{ needs.update_release_draft.outputs.body }}
         run: |
-          gh release upload "${DRAFT_TAG}" release-artifacts/* --clobber
+          {
+            printf "Rolling pre-release built from \`main\` (\`%s\`).\n" "${GITHUB_SHA:0:7}"
+            if [[ -n "${DRAFT_BODY}" ]]; then
+              printf '\n%s\n' "${DRAFT_BODY}"
+            fi
+          } > release-notes.md
+
+          gh release delete next --yes --cleanup-tag 2>/dev/null || true
+          gh api -X DELETE "repos/${GH_REPO}/git/refs/tags/next" 2>/dev/null || true
+          gh release create next \
+            release-artifacts/* \
+            --target "${GITHUB_SHA}" \
+            --prerelease \
+            --latest=false \
+            --title "Preview" \
+            --notes-file release-notes.md
