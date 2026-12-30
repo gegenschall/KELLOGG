@@ -14,12 +14,15 @@ permissions:
 jobs:
   check:
     uses: ./.github/workflows/check.yml
+    secrets: inherit
 
   test:
     uses: ./.github/workflows/test.yml
+    secrets: inherit
 
   build:
     uses: ./.github/workflows/build.yml
+    secrets: inherit
 
   publish:
     name: Publish GitHub Release

@@ -1,0 +1,46 @@
+name: Fetch Original Game Data
+description: Optionally downloads and extracts the original game archive for tests.
+
+inputs:
+  url:
+    required: false
+    default: ''
+
+outputs:
+  dir:
+    description: Directory containing extracted game data (empty if URL was not set)
+    value: ${{ steps.dir.outputs.dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare output directory
+      id: dir
+      if: inputs.url != ''
+      shell: bash
+      env:
+        OUT_DIR: ${{ runner.temp }}/kellogg-original
+      run: |
+        rm -rf "${OUT_DIR}" && mkdir -p "${OUT_DIR}"
+        echo "dir=${OUT_DIR}" >> "${GITHUB_OUTPUT}"
+
+    - name: Download archive
+      if: inputs.url != ''
+      shell: bash
+      env:
+        URL: ${{ inputs.url }}
+        OUT_DIR: ${{ steps.dir.outputs.dir }}
+      run: curl -fsSL --retry 3 --retry-delay 5 -o "${OUT_DIR}/archive.zip" "${URL}"
+
+    - name: Extract archive
+      if: inputs.url != ''
+      shell: bash
+      working-directory: ${{ steps.dir.outputs.dir }}
+      run: cmake -E tar xf archive.zip
+
+    - name: Clean up archive
+      if: inputs.url != ''
+      shell: bash
+      env:
+        OUT_DIR: ${{ steps.dir.outputs.dir }}
+      run: rm -f "${OUT_DIR}/archive.zip"

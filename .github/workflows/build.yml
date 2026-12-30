@@ -24,7 +24,16 @@ jobs:
       - name: Install Ninja
         run: brew install ninja
 
+      - name: Fetch original game data (optional)
+        id: original-data
+        uses: ./.github/actions/fetch-original-data
+        with:
+          url: ${{ secrets.KELLOGG_ORIGINAL_DATA_URL || vars.KELLOGG_ORIGINAL_DATA_URL }}
+
       - name: Build and test (release)
+        env:
+          KELLOGG_ORIGINAL_DIR: ${{ steps.original-data.outputs.dir }}
+          KELLOGG_REQUIRE_ORIGINAL_DATA: ${{ steps.original-data.outputs.dir != '' && '1' || '' }}
         run: |
           cmake --preset release
           cmake --build --preset release
@@ -54,8 +63,17 @@ jobs:
         with:
           arch: x64
 
+      - name: Fetch original game data (optional)
+        id: original-data
+        uses: ./.github/actions/fetch-original-data
+        with:
+          url: ${{ secrets.KELLOGG_ORIGINAL_DATA_URL || vars.KELLOGG_ORIGINAL_DATA_URL }}
+
       - name: Build and test (release)
         shell: pwsh
+        env:
+          KELLOGG_ORIGINAL_DIR: ${{ steps.original-data.outputs.dir }}
+          KELLOGG_REQUIRE_ORIGINAL_DATA: ${{ steps.original-data.outputs.dir != '' && '1' || '' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true

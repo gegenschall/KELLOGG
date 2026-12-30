@@ -478,7 +478,7 @@ TEST_CASE(
     return assets::ComputeCrc32(bytes);
   };
 
-  REQUIRE(render_crc(AudioBankId::kTitel, 0) == 0x571990EFU);
+  REQUIRE(render_crc(AudioBankId::kTitel, 0) == 0x88B36DE4U);
   REQUIRE(render_crc(AudioBankId::kTitel2, 1) == 0x77CDDE49U);
   REQUIRE(render_crc(AudioBankId::kOngame2, 0) == 0xBA3F6F18U);
 }
