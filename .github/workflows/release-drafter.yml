@@ -49,7 +49,6 @@ jobs:
           DRAFT_BODY: ${{ needs.update_release_draft.outputs.body }}
         run: |
           gh release delete next --yes --cleanup-tag 2>/dev/null || true
-          gh api -X DELETE "repos/${GH_REPO}/git/refs/tags/next" 2>/dev/null || true
           gh release create next \
             release-artifacts/* \
             --target "${GITHUB_SHA}" \
