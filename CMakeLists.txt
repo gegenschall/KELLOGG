@@ -7,7 +7,7 @@ if(CMAKE_HOST_APPLE
     set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS deployment target")
 endif()
 
-project(kellogg VERSION 1.0.1 LANGUAGES CXX)
+project(kellogg VERSION 1.0.2 LANGUAGES CXX)
 
 option(KELLOGG_BUILD_APP "Build the SDL3 platform layer and application" ON)
 option(KELLOGG_ENABLE_SANITIZERS "Enable ASan and UBSan on project targets" OFF)
