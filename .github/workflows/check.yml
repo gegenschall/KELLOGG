@@ -45,7 +45,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Fetch original game data (optional)
+        id: original-data
+        uses: ./.github/actions/fetch-original-data
+        with:
+          url: ${{ secrets.KELLOGG_ORIGINAL_DATA_URL || vars.KELLOGG_ORIGINAL_DATA_URL }}
+
       - name: Build and test (ASan + fatal UBSan)
+        env:
+          KELLOGG_ORIGINAL_DIR: ${{ steps.original-data.outputs.dir }}
+          KELLOGG_REQUIRE_ORIGINAL_DATA: ${{ steps.original-data.outputs.dir != '' && '1' || '' }}
         run: |
           cmake --preset sanitize \
             -DCMAKE_C_COMPILER=clang-22 \
@@ -53,12 +62,23 @@ jobs:
             -DKELLOGG_BUILD_APP=OFF \
             -DKELLOGG_ENABLE_DEBUG_UI=OFF
           cmake --build --preset sanitize
-          ctest --preset sanitize -LE original_data --output-on-failure
+          ctest_args=(--output-on-failure)
+          if [[ -z "${KELLOGG_ORIGINAL_DIR}" ]]; then
+            ctest_args+=(-LE original_data)
+          fi
+          ctest --preset sanitize "${ctest_args[@]}"
 
       - name: Build and test (TSan)
+        env:
+          KELLOGG_ORIGINAL_DIR: ${{ steps.original-data.outputs.dir }}
+          KELLOGG_REQUIRE_ORIGINAL_DATA: ${{ steps.original-data.outputs.dir != '' && '1' || '' }}
         run: |
           cmake --preset tsan \
             -DCMAKE_C_COMPILER=clang-22 \
             -DCMAKE_CXX_COMPILER=clang++-22
           cmake --build --preset tsan
-          setarch "$(uname -m)" -R ctest --preset tsan -LE original_data --output-on-failure
+          ctest_args=(--output-on-failure)
+          if [[ -z "${KELLOGG_ORIGINAL_DIR}" ]]; then
+            ctest_args+=(-LE original_data)
+          fi
+          setarch "$(uname -m)" -R ctest --preset tsan "${ctest_args[@]}"

@@ -16,7 +16,9 @@ option(KELLOGG_ENABLE_DEBUG_UI "Build standalone debug-only asset inspector app"
 option(KELLOGG_ENABLE_FUZZERS "Build libFuzzer harnesses for asset decoders (Clang only)" OFF)
 
 set(_kellogg_default_original_dir "${PROJECT_SOURCE_DIR}/original")
-if(NOT EXISTS "${_kellogg_default_original_dir}/PCKELL.SET" AND EXISTS "${PROJECT_SOURCE_DIR}/../original/PCKELL.SET")
+if(DEFINED ENV{KELLOGG_ORIGINAL_DIR} AND EXISTS "$ENV{KELLOGG_ORIGINAL_DIR}/PCKELL.SET")
+    get_filename_component(_kellogg_default_original_dir "$ENV{KELLOGG_ORIGINAL_DIR}" ABSOLUTE)
+elseif(NOT EXISTS "${_kellogg_default_original_dir}/PCKELL.SET" AND EXISTS "${PROJECT_SOURCE_DIR}/../original/PCKELL.SET")
     get_filename_component(_kellogg_default_original_dir "${PROJECT_SOURCE_DIR}/../original" ABSOLUTE)
 endif()
 set(KELLOGG_ORIGINAL_DIR "${_kellogg_default_original_dir}" CACHE PATH "Directory containing original PCKELL.SET floppy file")
