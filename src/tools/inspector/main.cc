@@ -16,6 +16,9 @@ namespace {
 constexpr std::string_view kPrefOrg = "Kellogg";
 constexpr std::string_view kPrefApp = "kellogg";
 constexpr std::string_view kDataPrefix = "--data=";
+#if defined(__APPLE__)
+constexpr std::string_view kMacPsnPrefix = "-psn_";
+#endif
 
 void PrintUsage(std::ostream& out) {
   out
@@ -68,6 +71,12 @@ int main(int argc, char* argv[]) {
         explicit_data = true;
         continue;
       }
+
+#if defined(__APPLE__)
+      if (arg.starts_with(kMacPsnPrefix)) {
+        continue;
+      }
+#endif
 
       std::cerr << "Unknown option: " << arg << "\n";
       PrintUsage(std::cerr);

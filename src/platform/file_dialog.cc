@@ -91,24 +91,9 @@ std::string FormatDefaultLocation(const std::filesystem::path& location) {
   return utf8;
 }
 
-}  // namespace
-
-FileDialogResult ShowOpenFileDialog(const OpenFileDialogOptions& options) {
-  if (detail::IsHeadlessVideoDriver()) {
-    return {.status = FileDialogStatus::kUnavailable, .path = {}, .error = {}};
-  }
-
-  const bool needs_video = (SDL_WasInit(SDL_INIT_VIDEO) & SDL_INIT_VIDEO) == 0U;
-  if (needs_video && !SDL_InitSubSystem(SDL_INIT_VIDEO)) {
-    return {
-      .status = FileDialogStatus::kUnavailable,
-      .path = {},
-      .error = SdlErrorMessage("Failed to initialize SDL3 video"),
-    };
-  }
-
-  const VideoSubSystemGuard video_guard{.owns_video = needs_video};
-
+FileDialogResult ShowOpenFileDialogWithVideo(
+  const OpenFileDialogOptions& options
+) {
   const PropertiesGuard props{.id = SDL_CreateProperties()};
   if (props.id == 0U) {
     return {
@@ -165,6 +150,12 @@ FileDialogResult ShowOpenFileDialog(const OpenFileDialogOptions& options) {
     );
   }
 
+  // Pump pending OS startup events and bring the app to the foreground before
+  // entering a modal file dialog without an existing window (critical on macOS
+  // when launched directly from Finder before Application creates a window).
+  SDL_PumpEvents();
+  detail::ActivateAppForDialog();
+
   OpenFileDialogState dialog_state;
   SDL_ShowFileDialogWithProperties(
     SDL_FILEDIALOG_OPENFILE,
@@ -178,8 +169,30 @@ FileDialogResult ShowOpenFileDialog(const OpenFileDialogOptions& options) {
     SDL_Delay(kDialogPollIntervalMs);
   }
 
+  SDL_PumpEvents();
+
   const std::scoped_lock lock(dialog_state.mutex);
   return std::move(dialog_state.result);
+}
+
+}  // namespace
+
+FileDialogResult ShowOpenFileDialog(const OpenFileDialogOptions& options) {
+  if (detail::IsHeadlessVideoDriver()) {
+    return {.status = FileDialogStatus::kUnavailable, .path = {}, .error = {}};
+  }
+
+  const bool needs_video = (SDL_WasInit(SDL_INIT_VIDEO) & SDL_INIT_VIDEO) == 0U;
+  if (needs_video && !SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+    return {
+      .status = FileDialogStatus::kUnavailable,
+      .path = {},
+      .error = SdlErrorMessage("Failed to initialize SDL3 video"),
+    };
+  }
+
+  const VideoSubSystemGuard video_guard{.owns_video = needs_video};
+  return ShowOpenFileDialogWithVideo(options);
 }
 
 FileDialogResult PromptForValidFile(
@@ -187,8 +200,23 @@ FileDialogResult PromptForValidFile(
   std::string_view error_title,
   const std::function<std::string(const std::filesystem::path&)>& try_accept
 ) {
+  if (detail::IsHeadlessVideoDriver()) {
+    return {.status = FileDialogStatus::kUnavailable, .path = {}, .error = {}};
+  }
+
+  const bool needs_video = (SDL_WasInit(SDL_INIT_VIDEO) & SDL_INIT_VIDEO) == 0U;
+  if (needs_video && !SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+    return {
+      .status = FileDialogStatus::kUnavailable,
+      .path = {},
+      .error = SdlErrorMessage("Failed to initialize SDL3 video"),
+    };
+  }
+
+  const VideoSubSystemGuard video_guard{.owns_video = needs_video};
+
   while (true) {
-    FileDialogResult dialog = ShowOpenFileDialog(options);
+    FileDialogResult dialog = ShowOpenFileDialogWithVideo(options);
     if (dialog.status != FileDialogStatus::kSelected) {
       return dialog;
     }
@@ -202,6 +230,7 @@ FileDialogResult PromptForValidFile(
       return dialog;
     }
 
+    detail::ActivateAppForDialog();
     ShowErrorMessageBox(error_title, error);
     options.default_location = dialog.path.parent_path();
   }

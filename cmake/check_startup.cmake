@@ -43,3 +43,19 @@ endif()
 if(NOT missing_err MATCHES "Failed to open floppy archive")
     message(FATAL_ERROR "Missing --data stderr did not report missing floppy archive: ${missing_err}")
 endif()
+
+# 4. macOS LaunchServices -psn_* process serial argument is ignored
+if(CMAKE_HOST_APPLE)
+    execute_process(
+        COMMAND "${KELLOGG_EXECUTABLE}" -psn_0_12345 --help
+        RESULT_VARIABLE psn_rc
+        OUTPUT_VARIABLE psn_out
+        ERROR_VARIABLE psn_err
+    )
+    if(NOT psn_rc EQUAL 0)
+        message(FATAL_ERROR "-psn_* --help failed (rc=${psn_rc}): ${psn_err}")
+    endif()
+    if(NOT psn_out MATCHES "Usage:")
+        message(FATAL_ERROR "-psn_* --help output missing Usage banner: ${psn_out}")
+    endif()
+endif()
