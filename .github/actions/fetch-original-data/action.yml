@@ -35,9 +35,8 @@ runs:
     - name: Extract archive
       if: inputs.url != ''
       shell: bash
-      env:
-        OUT_DIR: ${{ steps.dir.outputs.dir }}
-      run: unzip -q -o -j "${OUT_DIR}/archive.zip" -d "${OUT_DIR}"
+      working-directory: ${{ steps.dir.outputs.dir }}
+      run: cmake -E tar xf archive.zip
 
     - name: Clean up archive
       if: inputs.url != ''
