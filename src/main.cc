@@ -30,6 +30,9 @@ constexpr std::string_view kDataFlag = "--data";
 constexpr std::string_view kDataPrefix = "--data=";
 constexpr std::string_view kHiscoreFlag = "--hiscore";
 constexpr std::string_view kHiscorePrefix = "--hiscore=";
+#if defined(__APPLE__)
+constexpr std::string_view kMacPsnPrefix = "-psn_";
+#endif
 
 enum class OptionParseStatus {
   kNotMatched,
@@ -230,6 +233,12 @@ int main(int argc, char* argv[]) {
         game_cfg.boot.disable_sound = true;
         continue;
       }
+
+#if defined(__APPLE__)
+      if (arg.starts_with(kMacPsnPrefix)) {
+        continue;
+      }
+#endif
 
       std::cerr << "Unknown option: " << arg << "\n";
       PrintUsage(std::cerr);

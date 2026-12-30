@@ -50,6 +50,12 @@ namespace detail {
   return {reinterpret_cast<const char*>(u8.data()), u8.size()};
 }
 
+#if defined(__APPLE__)
+void ActivateAppForDialog() noexcept;
+#else
+inline void ActivateAppForDialog() noexcept {}
+#endif
+
 }  // namespace detail
 
 using WindowHandle = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>;

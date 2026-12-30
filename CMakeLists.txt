@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 3.25)
 
+if(CMAKE_HOST_APPLE
+   AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET
+   AND NOT DEFINED CMAKE_TOOLCHAIN_FILE
+   AND "$ENV{MACOSX_DEPLOYMENT_TARGET}" STREQUAL "")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS deployment target")
+endif()
+
 project(kellogg VERSION 1.0.1 LANGUAGES CXX)
 
 option(KELLOGG_BUILD_APP "Build the SDL3 platform layer and application" ON)
@@ -160,6 +167,10 @@ if(KELLOGG_BUILD_APP AND KELLOGG_ENABLE_DEBUG_UI AND NOT CMAKE_CONFIGURATION_TYP
 endif()
 
 if(KELLOGG_BUILD_APP)
+    if(APPLE)
+        enable_language(OBJCXX)
+    endif()
+
     kellogg_fetch_sdl()
 
     add_library(kellogg_platform STATIC
@@ -168,6 +179,11 @@ if(KELLOGG_BUILD_APP)
         src/platform/file_dialog.cc
         src/platform/system.cc
     )
+    if(APPLE)
+        target_sources(kellogg_platform PRIVATE
+            src/platform/platform_macos.mm
+        )
+    endif()
     target_include_directories(kellogg_platform PUBLIC "${PROJECT_SOURCE_DIR}/src")
     target_link_libraries(kellogg_platform
         PUBLIC

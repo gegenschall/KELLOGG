@@ -1,4 +1,10 @@
 if(APPLE)
+    if(CMAKE_OSX_DEPLOYMENT_TARGET)
+        set(KELLOGG_OSX_DEPLOYMENT_TARGET "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    else()
+        set(KELLOGG_OSX_DEPLOYMENT_TARGET "14.0")
+    endif()
+
     set(_kellogg_info_plist "${CMAKE_CURRENT_BINARY_DIR}/packaging/Info.plist")
     configure_file(
         "${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist.in"
